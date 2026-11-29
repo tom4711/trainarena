@@ -28,7 +28,7 @@ jobs:
             os: ubuntu-latest
             artifact: trainarena-linux-x64.tar.gz
           - rid: osx-universal
-            os: macos-14
+            os: macos-15
             artifact: trainarena-osx-universal.zip
 
     steps:
