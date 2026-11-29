@@ -138,5 +138,6 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           files: dist/${{ matrix.artifact }}
-          generate_release_notes: true
+          # Only one job adds generated notes; otherwise each job appends them again.
+          generate_release_notes: ${{ matrix.rid == 'linux-x64' }}
           fail_on_unmatched_files: true
