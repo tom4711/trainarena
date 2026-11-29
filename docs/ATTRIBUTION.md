@@ -12,3 +12,12 @@ TrainArena bundles local audio under `src/TrainArena/wwwroot/audio/` (no CDN req
 | `sfx-block.ogg` | Player: Schild blockt | CC0 (TrainArena original) | Generated sine tones (ffmpeg) |
 
 CC0 requires no attribution; credit is listed here for transparency.
+
+# Attribution — Fonts
+
+TrainArena bundles its UI fonts under `src/TrainArena/wwwroot/fonts/` (no CDN, works offline in the LAN).
+
+| File | Role | License | Source |
+|------|------|---------|--------|
+| `inter-latin-wght-normal.woff2` | Body text (variable weight) | [SIL OFL 1.1](src/TrainArena/wwwroot/fonts/OFL-Inter.txt) | [Inter](https://github.com/rsms/inter) via `@fontsource-variable/inter` 5.3.0 |
+| `space-grotesk-latin-wght-normal.woff2` | Headings, timer, room code | [SIL OFL 1.1](src/TrainArena/wwwroot/fonts/OFL-SpaceGrotesk.txt) | [Space Grotesk](https://github.com/floriankarsten/space-grotesk) via `@fontsource-variable/space-grotesk` 5.3.0 |
