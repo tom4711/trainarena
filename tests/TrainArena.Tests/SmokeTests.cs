@@ -11,6 +11,6 @@ public class SmokeTests
             .Single()
             .FrameworkName;
 
-        Assert.Contains("Version=v10.0", tfm);
+        Assert.Contains("Version=v11.0", tfm);
     }
 }

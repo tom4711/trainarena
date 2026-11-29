@@ -17,7 +17,7 @@ Ein ASP.NET-Core-Prozess: Host/Editor (Razor) · Player (HTML/JS) · SignalR · 
 
 ## Schnellstart
 
-Voraussetzung: [.NET 10 SDK](https://dotnet.microsoft.com/download).
+Voraussetzung: [.NET 11 SDK](https://dotnet.microsoft.com/download).
 
 ```bash
 dotnet run --project src/TrainArena

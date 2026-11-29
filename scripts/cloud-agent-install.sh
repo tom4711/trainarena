@@ -7,7 +7,7 @@
 # cached or snapshotted filesystem.
 set -euo pipefail
 
-DOTNET_CHANNEL="10.0"
+DOTNET_CHANNEL="11.0"
 DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
 
 log() { printf '[cloud-agent-install] %s\n' "$1"; }
