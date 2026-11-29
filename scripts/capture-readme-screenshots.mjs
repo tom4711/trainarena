@@ -2,7 +2,7 @@
  * Regenerates docs/screenshots/*.png for the README.
  * Usage:
  *   1. App bauen/starten (z. B. `dotnet run --project src/TrainArena`)
- *   2. Falls `/css/host.css` 404: `cp -a src/TrainArena/wwwroot src/TrainArena/bin/Debug/net10.0/`
+ *   2. Falls `/css/host.css` 404: `cp -a src/TrainArena/wwwroot src/TrainArena/bin/Debug/net11.0/`
  *   3. `cd scripts && npm install && node ../scripts/capture-readme-screenshots.mjs`
  *   Optional: `TRAINARENA_URL=http://127.0.0.1:5175`
  */
