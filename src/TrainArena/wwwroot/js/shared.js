@@ -76,10 +76,29 @@
     return { show };
   }
 
+  /** Shapes so answers stay distinguishable without colour (slot 0–5). */
+  const ANSWER_SHAPES = [
+    { name: "Dreieck", path: '<path d="M12 3 L22 20 H2 Z"></path>' },
+    { name: "Raute", path: '<path d="M12 2 L22 12 L12 22 L2 12 Z"></path>' },
+    { name: "Kreis", path: '<circle cx="12" cy="12" r="10"></circle>' },
+    { name: "Quadrat", path: '<rect x="3" y="3" width="18" height="18" rx="2"></rect>' },
+    { name: "Sechseck", path: '<path d="M12 2 L21 7 V17 L12 22 L3 17 V7 Z"></path>' },
+    { name: "Stern", path: '<path d="M12 2 L14.9 8.6 L22 9.3 L16.6 14 L18.2 21 L12 17.3 L5.8 21 L7.4 14 L2 9.3 L9.1 8.6 Z"></path>' },
+  ];
+
+  function answerShape(index) {
+    const shape = ANSWER_SHAPES[((index % ANSWER_SHAPES.length) + ANSWER_SHAPES.length) % ANSWER_SHAPES.length];
+    return {
+      name: shape.name,
+      svg: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">${shape.path}</svg>`,
+    };
+  }
+
   window.TrainArenaShared = {
     escapeHtml,
     setTimerUrgency,
     renderBoardList,
     createFxController,
+    answerShape,
   };
 })();

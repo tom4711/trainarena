@@ -494,7 +494,20 @@
     (msg.options || []).forEach((opt, i) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.textContent = opt;
+      btn.dataset.slot = String(i);
+      btn.className = "ans-tile";
+      const shape = window.TrainArenaShared?.answerShape?.(i);
+      if (shape) {
+        const badge = document.createElement("span");
+        badge.className = "ans-badge";
+        badge.setAttribute("aria-hidden", "true");
+        badge.innerHTML = shape.svg;
+        btn.appendChild(badge);
+      }
+      const label = document.createElement("span");
+      label.className = "ans-text";
+      label.textContent = opt;
+      btn.appendChild(label);
       btn.addEventListener("click", () => submit(i, btn));
       answers.appendChild(btn);
     });

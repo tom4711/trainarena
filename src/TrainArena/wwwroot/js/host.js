@@ -518,10 +518,14 @@
       questionImage.classList.add("hidden");
     }
     optionsEl.innerHTML = "";
+    optionsEl.classList.remove("is-revealed");
     (msg.options || []).forEach((opt, i) => {
       const li = document.createElement("li");
       li.dataset.index = String(i);
-      li.innerHTML = `<span class="opt-index">${i + 1}</span><span class="opt-text"></span>`;
+      li.dataset.slot = String(i);
+      li.className = "ans-tile";
+      const shape = window.TrainArenaShared?.answerShape?.(i);
+      li.innerHTML = `<span class="ans-badge" aria-hidden="true">${shape ? shape.svg : i + 1}</span><span class="visually-hidden">Option ${i + 1}${shape ? ` (${shape.name})` : ""}: </span><span class="opt-text"></span>`;
       li.querySelector(".opt-text").textContent = opt;
       optionsEl.appendChild(li);
     });
@@ -536,10 +540,17 @@
     stopTimer();
     timerEl.textContent = "0s";
     timerEl.classList.remove("is-urgent", "is-critical");
+    optionsEl.classList.add("is-revealed");
+    let correctText = "";
     [...optionsEl.querySelectorAll("li")].forEach((li) => {
-      li.classList.toggle("is-correct", Number(li.dataset.index) === msg.correctIndex);
+      const isCorrect = Number(li.dataset.index) === msg.correctIndex;
+      li.classList.toggle("is-correct", isCorrect);
+      if (isCorrect) correctText = li.querySelector(".opt-text")?.textContent ?? "";
     });
-    revealEl.textContent = `Richtige Antwort: Option ${msg.correctIndex + 1}`;
+    const correctShape = window.TrainArenaShared?.answerShape?.(msg.correctIndex);
+    revealEl.textContent = `Richtige Antwort: Option ${msg.correctIndex + 1}`
+      + (correctShape ? ` (${correctShape.name})` : "")
+      + (correctText ? ` — ${correctText}` : "");
     revealEl.classList.remove("hidden");
     const explEl = $("question-explanation");
     if (explEl) {
