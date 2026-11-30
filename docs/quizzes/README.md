@@ -6,6 +6,7 @@ Import im Editor unter einem Quiz: **Import CSV / JSON**.
 |-------|--------|---------|
 | [csharp-grundlagen-programmierung.json](./csharp-grundlagen-programmierung.json) | JSON | Fragetypen, Code-Fences (` ```csharp `), optional Base64-Bilder |
 | [csharp-grundlagen-programmierung.csv](./csharp-grundlagen-programmierung.csv) | CSV | Nur Multiple Choice (ohne Code-Highlight-Fences) |
+| [csharp-methoden-klassen-cleancode.json](./csharp-methoden-klassen-cleancode.json) | JSON | Vertiefung nach dem Grundlagen-Quiz: Methoden, Klassen, Unit Tests, DRY, Information Hiding, SRP, Clean Code. Erhöhte Schwierigkeit, Code zum Lesen. |
 
 ## JSON-Schema (kurz)
 

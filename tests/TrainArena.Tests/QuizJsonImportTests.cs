@@ -142,6 +142,41 @@ public class QuizJsonImportTests
         Assert.Contains(result.Questions, q => !string.IsNullOrWhiteSpace(q.Explanation));
     }
 
+    [Fact]
+    public void ParseJson_CleanCodeVertiefungPack_Succeeds()
+    {
+        var path = FindRepoFile("docs/quizzes/csharp-methoden-klassen-cleancode.json");
+        Assert.True(File.Exists(path), path);
+
+        var result = QuizJsonImport.Parse(File.ReadAllText(path, Encoding.UTF8));
+
+        Assert.Empty(result.Errors);
+        Assert.Equal(24, result.Questions.Count);
+        Assert.All(result.Questions, q =>
+        {
+            Assert.InRange(q.Text.Length, 1, 1000);
+            Assert.All(q.Options, o => Assert.InRange(o.Length, 1, 400));
+            Assert.InRange(q.TimeLimitSeconds, 5, 120);
+            Assert.True(q.Points > 0);
+            Assert.False(string.IsNullOrWhiteSpace(q.Explanation));
+            Assert.NotNull(q.Tags);
+            Assert.NotEmpty(q.Tags);
+        });
+
+        var tags = result.Questions.SelectMany(q => q.Tags!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var tag in new[]
+        {
+            "methoden", "klassen", "unittests", "dry", "information-hiding", "srp", "cleancode", "benennung",
+        })
+        {
+            Assert.Contains(tag, tags);
+        }
+
+        Assert.Contains(result.Questions, q => q.Text.Contains("```csharp"));
+        Assert.Equal(2, result.Questions.Count(q => q.DisplayKind == QuestionDisplayKind.TrueFalse));
+        Assert.Contains(result.Questions, q => q.CorrectIndex > 0);
+    }
+
     private static string FindRepoFile(string relativePath)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

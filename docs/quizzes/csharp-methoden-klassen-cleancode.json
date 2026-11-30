@@ -1,0 +1,416 @@
+{
+  "title": "C# Vertiefung — Methoden, Klassen, Tests, Clean Code",
+  "questions": [
+    {
+      "text": "Warum ist Withdraw keine reine Funktion?\n\n```csharp\nclass Wallet\n{\n    int balance = 100;\n\n    int Withdraw(int amount)\n    {\n        balance -= amount;\n        return balance;\n    }\n}\n```",
+      "displayKind": "mc",
+      "options": [
+        "Sie gibt int zurück, und jede Rückgabe ist ein Seiteneffekt",
+        "Rein wäre sie nur mit dem Rückgabetyp void",
+        "Sie ändert balance außerhalb und hängt nicht nur von ihren Parametern ab",
+        "Reine Funktionen dürfen keine Parameter haben"
+      ],
+      "correctIndex": 2,
+      "timeLimitSeconds": 55,
+      "tags": [
+        "methoden"
+      ],
+      "explanation": "Eine reine Funktion leitet ihr Ergebnis nur aus den Parametern ab und ändert keinen Zustand außerhalb. Withdraw schreibt balance um. return liefert nur den Wert, das ist kein Seiteneffekt.",
+      "points": 8
+    },
+    {
+      "text": "Was ist an Add aus Clean-Code-Sicht das größte Problem?\n\n```csharp\nint Add(int a, int b)\n{\n    Console.WriteLine(a + b);\n    return a + b;\n}\n```",
+      "displayKind": "mc",
+      "options": [
+        "Sie rechnet und schreibt zusätzlich auf die Konsole",
+        "Eine Methode darf höchstens einen Parameter haben",
+        "int-Methoden dürfen kein return nutzen",
+        "WriteLine ersetzt die Rückgabe, return läuft nie"
+      ],
+      "correctIndex": 0,
+      "timeLimitSeconds": 50,
+      "tags": [
+        "methoden",
+        "cleancode"
+      ],
+      "explanation": "Rechnen und Ausgeben sind zwei Aufgaben. Die Ausgabe koppelt Add an die Konsole und erschwert den Test. WriteLine hat den Rückgabetyp void und schluckt return nicht. Besser: Summe berechnen, Ausgabe dem Aufrufer überlassen.",
+      "points": 8
+    },
+    {
+      "text": "Was ist an diesem Namen falsch?\n\n```csharp\nCustomer LoadCustomer(int id)\n{\n    var customer = db.Find(id);\n    customer.LastSeen = DateTime.UtcNow;\n    db.Save(customer);\n    return customer;\n}\n```",
+      "displayKind": "mc",
+      "options": [
+        "Find darf nicht innerhalb einer Methode stehen",
+        "LastSeen müsste der Rückgabetyp sein",
+        "Eine Methode darf DateTime nicht lesen",
+        "Der Name verspricht nur Laden, die Methode speichert aber auch"
+      ],
+      "correctIndex": 3,
+      "timeLimitSeconds": 55,
+      "tags": [
+        "methoden",
+        "benennung",
+        "cleancode"
+      ],
+      "explanation": "LoadCustomer klingt nach einer Abfrage. Tatsächlich schreibt sie LastSeen und speichert. Aufrufer und Tests rechnen nicht mit dieser Änderung. Der Name muss die Schreiboperation zeigen, oder Lesen und Speichern werden getrennt.",
+      "points": 8
+    },
+    {
+      "text": "Register(string first, string last, string mail, string street, string zip, string city) ist leicht zu vertauschen. Was ist der sinnvollste erste Schritt?",
+      "displayKind": "mc",
+      "options": [
+        "Alle Werte in einem string mit Kommas übergeben",
+        "Person und Adresse als eigene Typen bündeln und damit aufrufen",
+        "Die Methode auf static umstellen",
+        "Die Parameter alphabetisch sortieren"
+      ],
+      "correctIndex": 1,
+      "timeLimitSeconds": 40,
+      "tags": [
+        "methoden",
+        "klassen"
+      ],
+      "explanation": "Viele lose Parameter verraten fehlende Begriffe. Ein Typ Address und ein Typ Person machen den Aufruf eindeutig und geben den Daten einen Ort für eigene Regeln. static oder die Sortierung ändert das Problem nicht.",
+      "points": 8
+    },
+    {
+      "text": "Warum ist static hier stimmig?\n\n```csharp\nclass Money\n{\n    public static decimal ToCents(decimal euro)\n        => euro * 100m;\n}\n```",
+      "displayKind": "mc",
+      "options": [
+        "static macht den Rückgabewert unveränderlich",
+        "static ist Pflicht, sobald decimal vorkommt",
+        "Die Methode nutzt keinen Zustand eines Money-Objekts",
+        "Nur static-Methoden dürfen von außen aufgerufen werden"
+      ],
+      "correctIndex": 2,
+      "timeLimitSeconds": 45,
+      "tags": [
+        "methoden",
+        "klassen"
+      ],
+      "explanation": "ToCents rechnet nur mit dem Parameter. Dafür braucht es kein Objekt, static passt. static heißt nicht privat, nicht unveränderlich und nicht „einzige sichtbare Methode“.",
+      "points": 6
+    },
+    {
+      "text": "Was verbessert diese Form gegenüber einem tief verschachtelten if?\n\n```csharp\ndecimal Discount(Customer c)\n{\n    if (c is null) return 0m;\n    if (!c.IsActive) return 0m;\n    if (c.Years < 5) return 0m;\n    return 0.10m;\n}\n```",
+      "displayKind": "mc",
+      "options": [
+        "Sonderfälle enden früh, der eigentliche Fall bleibt unten sichtbar",
+        "Nichts. Clean Code erlaubt nur ein return ganz am Ende",
+        "return 0m setzt Years automatisch auf 5",
+        "Drei ifs gelten zusammen als eine Schleife"
+      ],
+      "correctIndex": 0,
+      "timeLimitSeconds": 55,
+      "tags": [
+        "methoden",
+        "cleancode"
+      ],
+      "explanation": "Guard Clauses beenden die Sonderfälle sofort. Der Leser sieht den Normalfall ohne else-Treppe. Mehrere return sind erlaubt. Ob 0m fachlich richtig ist, ist eine andere Frage als die Lesbarkeit der Form.",
+      "points": 8
+    },
+    {
+      "text": "Welchen Wert hat b.Value?\n\n```csharp\nclass Counter\n{\n    public int Value { get; private set; }\n    public void Increment() => Value++;\n}\nvar a = new Counter();\nvar b = new Counter();\na.Increment();\n```",
+      "displayKind": "mc",
+      "options": [
+        "1 — gleiche Klasse heißt gleicher Value",
+        "0 — a und b sind zwei Objekte mit eigenem Zustand",
+        "1 — Increment trifft jede Instanz",
+        "null — private set lässt Value leer"
+      ],
+      "correctIndex": 1,
+      "timeLimitSeconds": 55,
+      "tags": [
+        "klassen"
+      ],
+      "explanation": "Die Klasse ist der Bauplan, new erzeugt ein eigenes Objekt. Increment ändert nur a. int startet bei 0, private set verhindert das nicht. Ein gemeinsamer Zähler wäre ein static-Feld.",
+      "points": 8
+    },
+    {
+      "text": "Wozu dient die Prüfung im Konstruktor?\n\n```csharp\nclass Account\n{\n    public decimal Balance { get; }\n    public Account(decimal opening)\n    {\n        if (opening < 0)\n            throw new ArgumentOutOfRangeException(nameof(opening));\n        Balance = opening;\n    }\n}\n```",
+      "displayKind": "mc",
+      "options": [
+        "Die Exception speichert das Konto mit Balance 0",
+        "Eine get-only Property verbietet jede Prüfung",
+        "Konstruktoren laufen nur in Unit Tests",
+        "Es entsteht kein Account mit negativem Startsaldo"
+      ],
+      "correctIndex": 3,
+      "timeLimitSeconds": 55,
+      "tags": [
+        "klassen"
+      ],
+      "explanation": "Der Konstruktor ist die Tür zum Objekt. Wirft er, gibt es kein Konto. Die Invariante „Saldo ist nie negativ beim Start“ lässt sich später nicht versehentlich umgehen. get-only schützt Balance nach dem Setzen, ersetzt die Prüfung aber nicht.",
+      "points": 8
+    },
+    {
+      "text": "Wohin gehört die Fläche, wenn Daten und ihre Regel zusammenbleiben sollen?\n\n```csharp\nclass Rectangle\n{\n    public double Width { get; }\n    public double Height { get; }\n}\nstatic double Area(Rectangle r)\n    => r.Width * r.Height;\n```",
+      "displayKind": "mc",
+      "options": [
+        "In Program, damit Rectangle keine Methoden hat",
+        "Auf Rectangle, sie hängt nur an Width und Height",
+        "In ein öffentliches Feld, das Aufrufer selbst pflegen",
+        "Nirgendwo. Fläche darf nur eingegeben werden"
+      ],
+      "correctIndex": 1,
+      "timeLimitSeconds": 50,
+      "tags": [
+        "klassen"
+      ],
+      "explanation": "Width und Height allein ergeben die Fläche. Liegt Area auf Rectangle, müssen Aufrufer die Formel nicht kennen. Eine lose Funktion koppelt sich an die Darstellung und muss bei jeder Änderung mitgezogen werden.",
+      "points": 8
+    },
+    {
+      "text": "Alle Objekte einer Klasse teilen sich dieselben Feldwerte. Ändert eine Instanz ein Feld, sehen das die anderen sofort.",
+      "displayKind": "trueFalse",
+      "correctIndex": 1,
+      "timeLimitSeconds": 30,
+      "tags": [
+        "klassen"
+      ],
+      "explanation": "Falsch. Instanzfelder gehören zum einzelnen Objekt. Nur static-Felder liegen einmal an der Klasse und sind damit für alle Instanzen gemeinsam.",
+      "points": 6
+    },
+    {
+      "text": "Was kann Cart nicht mehr zusichern?\n\n```csharp\nclass Cart\n{\n    public List<string> Items = new();\n}\ncart.Items.Clear();\ncart.Items = null;\n```",
+      "displayKind": "mc",
+      "options": [
+        "Dass ein string in einer Liste liegen darf",
+        "Dass Clear in C# kompiliert",
+        "Dass eine Liste da ist und nur die Klasse sie ändert",
+        "Dass das Feld einen Namen hat"
+      ],
+      "correctIndex": 2,
+      "timeLimitSeconds": 50,
+      "tags": [
+        "information-hiding",
+        "klassen"
+      ],
+      "explanation": "Ein öffentliches Feld legt die Darstellung offen. Aufrufer können Clear aufrufen oder null setzen, ohne dass Cart mitbekommt. Information Hiding heißt: Feld privat, Änderungen nur über Methoden, die leere oder ungültige Zustände abwehren.",
+      "points": 8
+    },
+    {
+      "text": "Jemand ruft team.Members.Clear() auf. Was passiert?\n\n```csharp\nclass Team\n{\n    private readonly List<string> members = new();\n    public List<string> Members => members;\n    public void Add(string name) => members.Add(name);\n}\n```",
+      "displayKind": "mc",
+      "options": [
+        "Die private Liste wird geleert, Members gibt sie heraus",
+        "readonly wirft, Clear ändert nichts",
+        "Clear arbeitet auf einer Kopie, members bleibt voll",
+        "Der Aufruf kompiliert nicht, die Liste ist private"
+      ],
+      "correctIndex": 0,
+      "timeLimitSeconds": 60,
+      "tags": [
+        "information-hiding"
+      ],
+      "explanation": "private schützt nur den direkten Zugriff auf das Feld. Die Property liefert dasselbe List-Objekt, Clear trifft also members. readonly schützt die Referenz, nicht den Inhalt. Nach außen eine Nur-Lese-Sicht liefern oder Änderungen nur über Add und Remove erlauben.",
+      "points": 10
+    },
+    {
+      "text": "ScoreBoard speichert intern um: von einer Liste auf ein Dictionary. Aufrufer nutzen nur Add(name, points) und Total(name). Was gilt?",
+      "displayKind": "mc",
+      "options": [
+        "Jeder Aufrufer muss auf Dictionary umgebaut werden",
+        "Die Liste muss public bleiben, sonst ist der Umbau unfair",
+        "Total muss nach dem Umbau absichtlich andere Werte liefern",
+        "Aufrufer bleiben gültig, wenn Add und Total sich gleich verhalten"
+      ],
+      "correctIndex": 3,
+      "timeLimitSeconds": 45,
+      "tags": [
+        "information-hiding"
+      ],
+      "explanation": "Information Hiding trennt Verhalten von Speicherung. Wer die Liste nie sieht, merkt den Umbau nicht, solange Add und Total dasselbe leisten. Public zu lassen würde Aufrufer an die alte Darstellung ketten.",
+      "points": 8
+    },
+    {
+      "text": "Warum verletzt InvoiceJob das Single-Responsibility-Prinzip (SRP)?\n\n```csharp\nclass InvoiceJob\n{\n    public string ToCsv(Invoice invoice) { /* formatieren */ return \"\"; }\n    public void Save(string path, string csv) { /* Datei */ }\n    public void Mail(string to, string csv) { /* SMTP */ }\n}\n```",
+      "displayKind": "mc",
+      "options": [
+        "SRP erlaubt einer Klasse nur eine Methode",
+        "Format, Dateisystem und Mail sind drei Änderungsgründe",
+        "string darf nicht zwischen Methoden weitergegeben werden",
+        "Kommentare machen die Klasse für alles zuständig"
+      ],
+      "correctIndex": 1,
+      "timeLimitSeconds": 55,
+      "tags": [
+        "srp",
+        "klassen"
+      ],
+      "explanation": "SRP fragt nach dem Grund einer Änderung, nicht nach der Methodenanzahl. CSV-Layout, Pfade und SMTP ändern sich unabhängig. Drei kleine Typen halten jeden Grund für sich. Eine Klasse darf mehrere Methoden haben, wenn sie derselben Verantwortung dienen.",
+      "points": 10
+    },
+    {
+      "text": "Das Single-Responsibility-Prinzip ist erfüllt, sobald jede Methode höchstens zehn Zeilen hat.",
+      "displayKind": "trueFalse",
+      "correctIndex": 1,
+      "timeLimitSeconds": 30,
+      "tags": [
+        "srp",
+        "cleancode"
+      ],
+      "explanation": "Falsch. Kürze ist kein SRP. Eine kurze Klasse kann trotzdem formatieren, speichern und mailen. SRP ist verletzt, wenn es mehr als einen Grund gibt, die Klasse zu ändern.",
+      "points": 6
+    },
+    {
+      "text": "Was ist hier der passende DRY-Schritt?\n\n```csharp\nvoid CreateUser(string name)\n{\n    if (string.IsNullOrWhiteSpace(name))\n        throw new ArgumentException(\"Name fehlt.\");\n    db.Users.Add(name);\n}\nvoid RenameUser(User user, string name)\n{\n    if (string.IsNullOrWhiteSpace(name))\n        throw new ArgumentException(\"Name fehlt.\");\n    user.Name = name;\n}\n```",
+      "displayKind": "mc",
+      "options": [
+        "RenameUser löschen, Umbenennen entfällt",
+        "Den Text leicht ändern, dann ist es kein Duplikat",
+        "Dieselbe Namensprüfung in eine Methode ziehen",
+        "DRY gilt nur für Klassen, nicht für Methoden"
+      ],
+      "correctIndex": 2,
+      "timeLimitSeconds": 60,
+      "tags": [
+        "dry",
+        "methoden"
+      ],
+      "explanation": "Dieselbe Regel steht zweimal. Ändert sich die Prüfung, muss man beide Stellen treffen. Eine Methode RequireName(name) hält die Regel an einem Ort. Ein anderer Fehlertext beseitigt die Doppelung nicht. Die beiden Anwendungsfälle bleiben getrennt.",
+      "points": 8
+    },
+    {
+      "text": "Warum ist eine gemeinsame Methode Times20Percent hier meistens falsch?\n\n```csharp\ndecimal IncomeTax(decimal gross) => gross * 0.2m;\ndecimal Vat(decimal net) => net * 0.2m;\n```",
+      "displayKind": "mc",
+      "options": [
+        "Der Faktor ist nur zufällig gleich und ändert sich getrennt",
+        "DRY verbietet jede Multiplikation mit decimal",
+        "Zwei Methoden dürfen nicht beide decimal liefern",
+        "0.2m darf im Programm nur ein einziges Mal stehen"
+      ],
+      "correctIndex": 0,
+      "timeLimitSeconds": 50,
+      "tags": [
+        "dry"
+      ],
+      "explanation": "DRY meint Wissen, das aus demselben Grund existiert, nicht ähnlich aussehenden Code. Lohnsteuer und MwSt. sind verschiedene Fachregeln. Zieht man sie zusammen, koppelt eine Steueränderung die andere mit. Gleiche Zeilen sind noch keine Wiederholung desselben Wissens.",
+      "points": 10
+    },
+    {
+      "text": "Welche Signatur sagt am klarsten, was geprüft wird?",
+      "displayKind": "mc",
+      "options": [
+        "bool Check(DateTime d)",
+        "bool Flag(DateTime x)",
+        "bool Process(DateTime t)",
+        "bool IsOverdue(DateTime due)"
+      ],
+      "correctIndex": 3,
+      "timeLimitSeconds": 30,
+      "tags": [
+        "benennung",
+        "cleancode",
+        "methoden"
+      ],
+      "explanation": "IsOverdue nennt das Ergebnis und das Fachwort. Check, Flag und Process können alles heißen. Ein bool-Name als Frage oder Aussage (Is…, Has…, Can…) macht die Bedingung an der Aufrufstelle lesbar.",
+      "points": 6
+    },
+    {
+      "text": "Was bringt die Konstante an dieser Stelle?\n\n```csharp\nconst int MinPasswordLength = 12;\n\nif (password.Length < MinPasswordLength)\n    return \"zu kurz\";\n```",
+      "displayKind": "mc",
+      "options": [
+        "Der Vergleich wird zur Compile-Zeit entfernt",
+        "Der Name sagt, wofür die 12 steht",
+        "Length darf sonst keine Zahl als Grenze haben",
+        "Die Konstante ersetzt den Unit Test dieser Regel"
+      ],
+      "correctIndex": 1,
+      "timeLimitSeconds": 40,
+      "tags": [
+        "cleancode",
+        "benennung"
+      ],
+      "explanation": "12 allein sagt nicht, ob es Zeichen, Versuche oder Tage sind. MinPasswordLength dokumentiert die Regel und bündelt den Wert. Der Vergleich bleibt zur Laufzeit. Getestet wird das Verhalten trotzdem.",
+      "points": 6
+    },
+    {
+      "text": "IsActive ist genau das Gegenteil von IsNotActive. Welche Fassung von if (!user.IsNotActive) ist klarer und meint dasselbe?",
+      "displayKind": "mc",
+      "options": [
+        "if (user.IsNotActive)",
+        "if (!user.IsActive)",
+        "if (user.IsActive)",
+        "if (!!user.IsNotActive)"
+      ],
+      "correctIndex": 2,
+      "timeLimitSeconds": 40,
+      "tags": [
+        "benennung",
+        "cleancode"
+      ],
+      "explanation": "!IsNotActive ist eine doppelte Verneinung und bedeutet aktiv. Ein positiver Name IsActive lässt die Bedingung ohne Kopfrechnen. !IsActive wäre das Gegenteil. !! hebt sich nur optisch auf und bleibt unleserlich.",
+      "points": 8
+    },
+    {
+      "text": "Was ist mit diesem Test belegt?\n\n```csharp\n[Fact]\npublic void Add_TwoPositives_ReturnsSum()\n{\n    var calc = new Calculator();\n    Assert.Equal(5, calc.Add(2, 3));\n}\n```",
+      "displayKind": "mc",
+      "options": [
+        "Add ist für alle int-Werte korrekt",
+        "Add(2, 3) liefert hier 5. Andere Eingaben sind offen",
+        "Calculator hat keine Felder",
+        "Fact prüft automatisch jede Methode der Klasse"
+      ],
+      "correctIndex": 1,
+      "timeLimitSeconds": 50,
+      "tags": [
+        "unittests"
+      ],
+      "explanation": "Ein Assert deckt das Beispiel ab, das er nennt. Überlauf, negative Zahlen oder 0 sind eigene Fälle und brauchen eigene Tests. Der Name Add_TwoPositives_ReturnsSum grenzt den Anspruch ehrlich ein.",
+      "points": 10
+    },
+    {
+      "text": "Warum schützt der Test nicht vor einem Fehler in Add?\n\n```csharp\n[Fact]\npublic void Add_Works()\n{\n    var calc = new Calculator();\n    calc.Add(2, 3);\n}\n```",
+      "displayKind": "mc",
+      "options": [
+        "Fact ignoriert Methoden mit lokalen Variablen",
+        "Add muss static sein, sonst überspringt xUnit den Test",
+        "Ein Test kompiliert nur, wenn er eine einzige Zeile hat",
+        "Es gibt kein Assert. Ein falsches Ergebnis bleibt grün"
+      ],
+      "correctIndex": 3,
+      "timeLimitSeconds": 45,
+      "tags": [
+        "unittests"
+      ],
+      "explanation": "Ohne Zusicherung ist „läuft durch“ kein Beleg. Add kann 0 oder 99 liefern, der Test bleibt grün. Mindestens ein Assert muss das erwartete Verhalten festnageln.",
+      "points": 8
+    },
+    {
+      "text": "Normalize ist private in Importer. Ein Test ruft sie per Reflection auf. Was ist die bessere Richtung?",
+      "displayKind": "mc",
+      "options": [
+        "Das sichtbare Verhalten von Importer testen, Normalize bleibt Detail",
+        "Jede private Methode braucht einen Reflection-Test",
+        "Private Methoden laufen nie und brauchen keine Tests",
+        "Reflection ist Pflicht, wenn die Methode kürzer als drei Zeilen ist"
+      ],
+      "correctIndex": 0,
+      "timeLimitSeconds": 50,
+      "tags": [
+        "unittests",
+        "information-hiding"
+      ],
+      "explanation": "Der Test soll fallen, wenn sich das Ergebnis des Imports ändert, nicht wenn ein innerer Schritt umgebaut wird. Private Methoden werden über die öffentliche Methode mitgeprüft. Sind Fälle von außen unerreichbar, gehört die Regel in einen kleinen Typ mit eigener öffentlicher Methode.",
+      "points": 10
+    },
+    {
+      "text": "First_GetsId1 ist allein grün und rot, sobald ein anderer Test nextId vorher erhöht. Ursache?\n\n```csharp\npublic class IdTests\n{\n    static int nextId = 1;\n\n    [Fact]\n    public void First_GetsId1()\n    {\n        Assert.Equal(1, nextId);\n        nextId++;\n    }\n}\n```",
+      "displayKind": "mc",
+      "options": [
+        "Assert.Equal ist bei dem Wert 1 absichtlich zufällig",
+        "xUnit führt einen grünen Test kein zweites Mal aus",
+        "Veränderlicher Zustand außerhalb koppelt die Testreihenfolge",
+        "static in einem Testprojekt ist immer rot"
+      ],
+      "correctIndex": 2,
+      "timeLimitSeconds": 60,
+      "tags": [
+        "unittests"
+      ],
+      "explanation": "nextId liegt auf der Klasse und überlebt den einzelnen Test. Wer ihn erhöht, verändert die Vorbedingung der anderen. Jeder Test baut seinen Zustand selbst auf und räumt gemeinsame Ressourcen ab. Ein Zähler, der sich merkt, gehört nicht in ein static-Feld des Testprojekts.",
+      "points": 10
+    }
+  ]
+}
