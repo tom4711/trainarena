@@ -2,6 +2,21 @@
 @using TrainArena.Data
 @using TrainArena.Data.Entities
 @model TrainArena.Pages.Editor.EditModel
+@functions {
+    private static readonly (string Name, string Path)[] AnswerShapes =
+    {
+        ("Dreieck", "<path d=\"M12 3 L22 20 H2 Z\"></path>"),
+        ("Raute", "<path d=\"M12 2 L22 12 L12 22 L2 12 Z\"></path>"),
+        ("Kreis", "<circle cx=\"12\" cy=\"12\" r=\"10\"></circle>"),
+        ("Quadrat", "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"></rect>"),
+        ("Sechseck", "<path d=\"M12 2 L21 7 V17 L12 22 L3 17 V7 Z\"></path>"),
+        ("Stern", "<path d=\"M12 2 L14.9 8.6 L22 9.3 L16.6 14 L18.2 21 L12 17.3 L5.8 21 L7.4 14 L2 9.3 L9.1 8.6 Z\"></path>"),
+    };
+
+    // Same shapes as wwwroot/js/shared.js (answerShape) so editor and live game match.
+    private static string ShapeSvg(int index) =>
+        $"<svg viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\" focusable=\"false\">{AnswerShapes[index].Path}</svg>";
+}
 @{
     Layout = null;
     var quiz = Model.Quiz!;
@@ -42,7 +57,7 @@
     }
 
     <section class="panel">
-        <form method="post" asp-page-handler="SaveTitle">
+        <form method="post" asp-page-handler="SaveTitle" class="title-form">
             <input type="hidden" name="id" value="@quiz.Id" />
             <label>Titel
                 <input name="title" value="@quiz.Title" required maxlength="200" />
@@ -76,99 +91,122 @@
             var isEditing = Model.EditingQuestionId == q.Id;
             var qTags = QuestionTags.Parse(q.Tags);
             var tagsDisplay = qTags.Count > 0 ? string.Join(", ", qTags) : "";
-            <div class="q-card">
+            <div class="q-card@(isEditing ? " is-editing" : "")">
                 @if (isEditing)
                 {
-                    <form method="post" asp-page-handler="UpdateQuestion" enctype="multipart/form-data" class="edit-question-form" data-edit-form>
+                    <form method="post" asp-page-handler="UpdateQuestion" enctype="multipart/form-data" class="edit-question-form q-form" data-edit-form>
                         <input type="hidden" name="id" value="@quiz.Id" />
                         <input type="hidden" name="questionId" value="@q.Id" />
-                        <p class="muted">Frage @(q.SortOrder + 1) bearbeiten</p>
+                        <p class="q-form-title">Frage @(q.SortOrder + 1) bearbeiten</p>
                         <label class="question-text-field">Fragetext
                             <div class="question-compose">
-                                <textarea name="text" class="js-question-text-input" required rows="4">@q.Text</textarea>
+                                <textarea name="text" class="js-question-text-input" required rows="8">@q.Text</textarea>
                                 <div class="question-preview-panel">
                                     <p class="question-preview-label muted">Vorschau (wie Teilnehmer)</p>
                                     <div class="q-text js-question-preview" aria-live="polite"></div>
                                 </div>
                             </div>
                         </label>
-                        <label>Fragetyp
-                            <select name="displayKind" id="edit-displayKind-@q.Id">
-                                @if (q.DisplayKind == QuestionDisplayKind.Mc)
-                                {
-                                    <option value="Mc" selected>Multiple Choice</option>
-                                    <option value="TrueFalse">Wahr/Falsch</option>
-                                }
-                                else
-                                {
-                                    <option value="Mc">Multiple Choice</option>
-                                    <option value="TrueFalse" selected>Wahr/Falsch</option>
-                                }
-                            </select>
-                        </label>
-                        @if (!string.IsNullOrEmpty(q.ImagePath))
-                        {
-                            <img class="q-thumb" src="@q.ImagePath" alt="" />
-                            <label>
-                                <input type="checkbox" name="removeImage" value="true" />
-                                Bild entfernen
-                            </label>
-                        }
-                        <label>Bild (optional, max. 2&nbsp;MB — JPEG/PNG/WebP/GIF)
-                            <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" />
-                        </label>
-                        <div id="edit-mc-options-@q.Id" class="js-mc-options">
-                            <label>Option A<input class="mc-option" name="option0" data-required-mc="true" required value="@q.Option0" /></label>
-                            <label>Option B<input class="mc-option" name="option1" data-required-mc="true" required value="@q.Option1" /></label>
-                            <label>Option C<input class="mc-option" name="option2" value="@q.Option2" /></label>
-                            <label>Option D<input class="mc-option" name="option3" value="@q.Option3" /></label>
-                            <label>Option E<input class="mc-option" name="option4" value="@q.Option4" /></label>
-                            <label>Option F<input class="mc-option" name="option5" value="@q.Option5" /></label>
-                            <label>Richtige Antwort
-                                <select name="correctIndex" class="js-correct-select">
-                                    @for (var ci = 0; ci < 6; ci++)
+                        <div class="q-form-meta">
+                            <label>Fragetyp
+                                <select name="displayKind" id="edit-displayKind-@q.Id">
+                                    @if (q.DisplayKind == QuestionDisplayKind.Mc)
                                     {
-                                        if (q.CorrectIndex == ci)
-                                        {
-                                            <option value="@ci" selected>@((char)('A' + ci))</option>
-                                        }
-                                        else
-                                        {
-                                            <option value="@ci">@((char)('A' + ci))</option>
-                                        }
+                                        <option value="Mc" selected>Multiple Choice</option>
+                                        <option value="TrueFalse">Wahr/Falsch</option>
+                                    }
+                                    else
+                                    {
+                                        <option value="Mc">Multiple Choice</option>
+                                        <option value="TrueFalse" selected>Wahr/Falsch</option>
                                     }
                                 </select>
                             </label>
+                            <label>Zeitlimit (Sekunden)
+                                <input name="timeLimitSeconds" type="number" min="5" max="120" value="@q.TimeLimitSeconds" />
+                            </label>
+                            <label>IHK-Gewicht (optional, 0 = gleichmäßig)
+                                <input name="points" type="number" min="0" max="100" value="@q.Points" />
+                            </label>
                         </div>
-                        <div id="edit-tf-options-@q.Id" class="js-tf-options" hidden>
-                            <p class="muted">Antworten: Wahr und Falsch (fest)</p>
-                            <div class="tf-row">
-                                @if (q.CorrectIndex == 0)
+                        <fieldset class="q-answers">
+                            <legend>Antworten</legend>
+                            <div id="edit-mc-options-@q.Id" class="js-mc-options">
+                                <div class="q-options">
+                                    @{ var editOptions = new[] { q.Option0, q.Option1, q.Option2, q.Option3, q.Option4, q.Option5 }; }
+                                    @for (var oi = 0; oi < 6; oi++)
+                                    {
+                                        <label class="q-option" data-slot="@oi">
+                                            <span class="visually-hidden">Option @((char)('A' + oi))</span>
+                                            <span class="ans-badge" title="Option @((char)('A' + oi)) (@AnswerShapes[oi].Name)">@Html.Raw(ShapeSvg(oi))</span><span class="q-option-letter" aria-hidden="true">@((char)('A' + oi))</span>
+                                            @if (oi < 2)
+                                            {
+                                                <input class="mc-option" name="option@(oi)" data-required-mc="true" required value="@editOptions[oi]" placeholder="Pflichtfeld" />
+                                            }
+                                            else
+                                            {
+                                                <input class="mc-option" name="option@(oi)" value="@editOptions[oi]" placeholder="optional" />
+                                            }
+                                        </label>
+                                    }
+                                </div>
+                                <label class="q-correct">Richtige Antwort
+                                    <select name="correctIndex" class="js-correct-select">
+                                        @for (var ci = 0; ci < 6; ci++)
+                                        {
+                                            if (q.CorrectIndex == ci)
+                                            {
+                                                <option value="@ci" selected>@((char)('A' + ci))</option>
+                                            }
+                                            else
+                                            {
+                                                <option value="@ci">@((char)('A' + ci))</option>
+                                            }
+                                        }
+                                    </select>
+                                </label>
+                            </div>
+                            <div id="edit-tf-options-@q.Id" class="js-tf-options" hidden>
+                                <p class="muted">Antworten: Wahr und Falsch (fest)</p>
+                                <div class="tf-row">
+                                    @if (q.CorrectIndex == 0)
+                                    {
+                                        <label><input type="radio" name="correctIndex" value="0" checked /> Wahr</label>
+                                        <label><input type="radio" name="correctIndex" value="1" /> Falsch</label>
+                                    }
+                                    else
+                                    {
+                                        <label><input type="radio" name="correctIndex" value="0" /> Wahr</label>
+                                        <label><input type="radio" name="correctIndex" value="1" checked /> Falsch</label>
+                                    }
+                                </div>
+                            </div>
+                        </fieldset>
+                        <div class="q-form-extra">
+                            <label>Erklärung (optional)
+                                <textarea name="explanation" rows="3" maxlength="2000" placeholder="Wird nach der Auflösung gezeigt (im Prüfungsmodus erst in der Abschluss-Review)">@q.Explanation</textarea>
+                            </label>
+                            <div>
+                                <label>Tags (optional, kommagetrennt)
+                                    <input name="tags" maxlength="400" placeholder="z. B. sql, join, netzwerk" value="@tagsDisplay" />
+                                </label>
+                                @if (!string.IsNullOrEmpty(q.ImagePath))
                                 {
-                                    <label><input type="radio" name="correctIndex" value="0" checked /> Wahr</label>
-                                    <label><input type="radio" name="correctIndex" value="1" /> Falsch</label>
+                                    <img class="q-thumb" src="@q.ImagePath" alt="" />
+                                    <label class="q-inline-check">
+                                        <input type="checkbox" name="removeImage" value="true" />
+                                        Bild entfernen
+                                    </label>
                                 }
-                                else
-                                {
-                                    <label><input type="radio" name="correctIndex" value="0" /> Wahr</label>
-                                    <label><input type="radio" name="correctIndex" value="1" checked /> Falsch</label>
-                                }
+                                <label>Bild (optional, max. 2&nbsp;MB — JPEG/PNG/WebP/GIF)
+                                    <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" />
+                                </label>
                             </div>
                         </div>
-                        <label>Zeitlimit (Sekunden)
-                            <input name="timeLimitSeconds" type="number" min="5" max="120" value="@q.TimeLimitSeconds" />
-                        </label>
-                        <label>Erklärung (optional)
-                            <textarea name="explanation" rows="2" maxlength="2000" placeholder="Wird nach der Auflösung gezeigt (im Prüfungsmodus erst in der Abschluss-Review)">@q.Explanation</textarea>
-                        </label>
-                        <label>Tags (optional, kommagetrennt)
-                            <input name="tags" maxlength="400" placeholder="z. B. sql, join, netzwerk" value="@tagsDisplay" />
-                        </label>
-                        <label>IHK-Gewicht (optional, 0 = gleichmäßig)
-                            <input name="points" type="number" min="0" max="100" value="@q.Points" />
-                        </label>
-                        <button type="submit">Änderungen speichern</button>
-                        <a class="secondary" href="/Editor/Edit/@quiz.Id">Abbrechen</a>
+                        <div class="q-form-actions">
+                            <button type="submit">Änderungen speichern</button>
+                            <a class="secondary" href="/Editor/Edit/@quiz.Id">Abbrechen</a>
+                        </div>
                     </form>
                 }
                 else
@@ -206,12 +244,14 @@
                         <p class="explanation"><strong>Erklärung:</strong> @q.Explanation</p>
                     }
                     <p class="muted">Zeit: @q.TimeLimitSeconds s@(q.Points > 0 ? $" · IHK-Gewicht: {q.Points}" : "")</p>
-                    <a class="secondary" asp-page="/Editor/Edit" asp-route-id="@quiz.Id" asp-route-edit="@q.Id">Bearbeiten</a>
-                    <form method="post" asp-page-handler="DeleteQuestion">
-                        <input type="hidden" name="id" value="@quiz.Id" />
-                        <input type="hidden" name="questionId" value="@q.Id" />
-                        <button type="submit" class="danger">Frage löschen</button>
-                    </form>
+                    <div class="q-card-actions">
+                        <a class="secondary" asp-page="/Editor/Edit" asp-route-id="@quiz.Id" asp-route-edit="@q.Id">Bearbeiten</a>
+                        <form method="post" asp-page-handler="DeleteQuestion">
+                            <input type="hidden" name="id" value="@quiz.Id" />
+                            <input type="hidden" name="questionId" value="@q.Id" />
+                            <button type="submit" class="danger">Frage löschen</button>
+                        </form>
+                    </div>
                 }
             </div>
         }
@@ -220,62 +260,84 @@
 
     <section class="panel">
         <h2>Frage hinzufügen</h2>
-        <form method="post" asp-page-handler="AddQuestion" enctype="multipart/form-data" id="add-question-form">
+        <form method="post" asp-page-handler="AddQuestion" enctype="multipart/form-data" id="add-question-form" class="q-form">
             <input type="hidden" name="id" value="@quiz.Id" />
             <label class="question-text-field">Fragetext
                 <div class="question-compose">
-                    <textarea name="text" class="js-question-text-input" required rows="4"></textarea>
+                    <textarea name="text" class="js-question-text-input" required rows="8" placeholder="Frage eingeben … Code mit ```csharp … ``` einrahmen"></textarea>
                     <div class="question-preview-panel">
                         <p class="question-preview-label muted">Vorschau (wie Teilnehmer)</p>
                         <div class="q-text js-question-preview" aria-live="polite"></div>
                     </div>
                 </div>
             </label>
-            <label>Fragetyp
-                <select name="displayKind" id="displayKind">
-                    <option value="Mc">Multiple Choice</option>
-                    <option value="TrueFalse">Wahr/Falsch</option>
-                </select>
-            </label>
-            <label>Bild (optional, max. 2&nbsp;MB — JPEG/PNG/WebP/GIF)
-                <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" />
-            </label>
-            <div id="mc-options" class="js-mc-options">
-                <label>Option A<input class="mc-option" name="option0" data-required-mc="true" required /></label>
-                <label>Option B<input class="mc-option" name="option1" data-required-mc="true" required /></label>
-                <label>Option C<input class="mc-option" name="option2" /></label>
-                <label>Option D<input class="mc-option" name="option3" /></label>
-                <label>Option E<input class="mc-option" name="option4" /></label>
-                <label>Option F<input class="mc-option" name="option5" /></label>
-                <label>Richtige Antwort
-                    <select name="correctIndex" id="correctIndexSelect" class="js-correct-select">
-                        <option value="0">A</option>
-                        <option value="1">B</option>
-                        <option value="2">C</option>
-                        <option value="3">D</option>
+            <div class="q-form-meta">
+                <label>Fragetyp
+                    <select name="displayKind" id="displayKind">
+                        <option value="Mc">Multiple Choice</option>
+                        <option value="TrueFalse">Wahr/Falsch</option>
                     </select>
                 </label>
+                <label>Zeitlimit (Sekunden)
+                    <input name="timeLimitSeconds" type="number" min="5" max="120" value="20" />
+                </label>
+                <label>IHK-Gewicht (optional, 0 = gleichmäßig)
+                    <input name="points" type="number" min="0" max="100" value="0" />
+                </label>
             </div>
-            <div id="tf-options" class="js-tf-options" hidden>
-                <p class="muted">Antworten: Wahr und Falsch (fest)</p>
-                <div class="tf-row">
-                    <label><input type="radio" name="correctIndex" value="0" checked /> Wahr</label>
-                    <label><input type="radio" name="correctIndex" value="1" /> Falsch</label>
+            <fieldset class="q-answers">
+                <legend>Antworten</legend>
+                <div id="mc-options" class="js-mc-options">
+                    <div class="q-options">
+                        @for (var oi = 0; oi < 6; oi++)
+                        {
+                            <label class="q-option" data-slot="@oi">
+                                <span class="visually-hidden">Option @((char)('A' + oi))</span>
+                                <span class="ans-badge" title="Option @((char)('A' + oi)) (@AnswerShapes[oi].Name)">@Html.Raw(ShapeSvg(oi))</span><span class="q-option-letter" aria-hidden="true">@((char)('A' + oi))</span>
+                                @if (oi < 2)
+                                {
+                                    <input class="mc-option" name="option@(oi)" data-required-mc="true" required placeholder="Pflichtfeld" />
+                                }
+                                else
+                                {
+                                    <input class="mc-option" name="option@(oi)" placeholder="optional" />
+                                }
+                            </label>
+                        }
+                    </div>
+                    <label class="q-correct">Richtige Antwort
+                        <select name="correctIndex" id="correctIndexSelect" class="js-correct-select">
+                            <option value="0">A</option>
+                            <option value="1">B</option>
+                            <option value="2">C</option>
+                            <option value="3">D</option>
+                        </select>
+                    </label>
+                </div>
+                <div id="tf-options" class="js-tf-options" hidden>
+                    <p class="muted">Antworten: Wahr und Falsch (fest)</p>
+                    <div class="tf-row">
+                        <label><input type="radio" name="correctIndex" value="0" checked /> Wahr</label>
+                        <label><input type="radio" name="correctIndex" value="1" /> Falsch</label>
+                    </div>
+                </div>
+            </fieldset>
+            <div class="q-form-extra">
+                <label>Erklärung (optional)
+                    <textarea name="explanation" rows="3" maxlength="2000" placeholder="Wird nach der Auflösung gezeigt (im Prüfungsmodus erst in der Abschluss-Review)"></textarea>
+                </label>
+                <div>
+                    <label>Tags (optional, kommagetrennt)
+                        <input name="tags" maxlength="400" placeholder="z. B. sql, join, netzwerk" />
+                    </label>
+                    <label>Bild (optional, max. 2&nbsp;MB — JPEG/PNG/WebP/GIF)
+                        <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" />
+                    </label>
                 </div>
             </div>
-            <label>Zeitlimit (Sekunden)
-                <input name="timeLimitSeconds" type="number" min="5" max="120" value="20" />
-            </label>
-            <label>Erklärung (optional)
-                <textarea name="explanation" rows="2" maxlength="2000" placeholder="Wird nach der Auflösung gezeigt (im Prüfungsmodus erst in der Abschluss-Review)"></textarea>
-            </label>
-            <label>Tags (optional, kommagetrennt)
-                <input name="tags" maxlength="400" placeholder="z. B. sql, join, netzwerk" />
-            </label>
-            <label>IHK-Gewicht (optional, 0 = gleichmäßig)
-                <input name="points" type="number" min="0" max="100" value="0" />
-            </label>
-            <button type="submit">Frage speichern</button>
+            <div class="q-form-actions">
+                <button type="submit">Frage speichern</button>
+            </div>
         </form>
     </section>
 

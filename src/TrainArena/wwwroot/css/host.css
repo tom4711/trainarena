@@ -29,7 +29,7 @@ body.is-shutting-down {
   }
 
   .host.editor {
-    max-width: min(76rem, 96vw);
+    max-width: min(92rem, 96vw);
   }
 }
 
@@ -953,6 +953,9 @@ button.danger:hover:not(:disabled) {
   font-size: 1rem;
   resize: vertical;
 }
+.editor textarea[hidden] {
+  display: none;
+}
 .editor textarea:focus {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -1039,6 +1042,16 @@ button.danger:hover:not(:disabled) {
 .editor .q-card form {
   margin-top: 0.55rem;
 }
+.editor .q-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.55rem;
+}
+.editor .q-card-actions form {
+  margin: 0;
+}
 .editor .q-card button {
   min-height: 2.35rem;
   padding: 0.45rem 0.85rem;
@@ -1063,6 +1076,17 @@ button.danger:hover:not(:disabled) {
 
   .editor .questions-grid .q-card {
     margin-top: 0;
+  }
+
+  /* The question being edited gets the full row instead of half a column. */
+  .editor .questions-grid .q-card.is-editing {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1500px) {
+  .editor .questions-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -1116,16 +1140,182 @@ button.danger:hover:not(:disabled) {
   min-width: 0;
 }
 
-@media (min-width: 720px) {
+.editor .question-compose textarea {
+  min-height: 11rem;
+  line-height: 1.5;
+}
+
+@media (min-width: 900px) {
   .editor .question-compose {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     gap: 0.85rem 1.25rem;
-    align-items: start;
+    align-items: stretch;
   }
 
   .editor .question-compose textarea {
-    min-height: 9rem;
+    min-height: 14rem;
+    height: 100%;
+  }
+}
+
+/* —— Question form (add + edit) —— */
+.editor .q-card.is-editing {
+  padding: 1.1rem 1.25rem 1.25rem;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--panel-border));
+  background: var(--panel);
+}
+
+.editor .q-form-title {
+  margin: 0 0 0.25rem;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--text);
+}
+
+.editor .q-form-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0 1.25rem;
+}
+
+.editor .q-form-meta label {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.editor .q-answers {
+  margin: 0.85rem 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.editor .q-answers legend {
+  padding: 0;
+  margin-bottom: 0.15rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.editor .q-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem 1rem;
+  margin-top: 0.4rem;
+}
+
+@media (min-width: 720px) {
+  .editor .q-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.editor .q-option {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.35rem 0.35rem 0.35rem 0.45rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--input-border);
+  border-left: 4px solid var(--ans, var(--input-border));
+  background: var(--input-bg);
+}
+
+.editor .q-option:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.editor .q-option .ans-badge {
+  width: 2.5rem;
+  height: 2.5rem;
+  background: var(--ans);
+  color: var(--ans-ink);
+}
+
+.editor .q-option-letter {
+  flex: 0 0 1.1rem;
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: var(--text);
+  text-align: center;
+}
+
+.editor .q-option input.mc-option {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  min-height: 3rem;
+  border: 0;
+  background: transparent;
+  font-size: 1.08rem;
+}
+
+.editor .q-option input.mc-option:focus {
+  outline: none;
+}
+
+.editor .q-option:has(input:disabled) {
+  opacity: 0.5;
+}
+
+.editor .q-correct {
+  max-width: 16rem;
+}
+
+.editor .q-form-extra {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 1.25rem;
+}
+
+@media (min-width: 900px) {
+  .editor .q-form-extra {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.editor .q-form-extra textarea {
+  min-height: 6.5rem;
+}
+
+.editor .q-inline-check {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.editor .q-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.editor .q-form-actions button {
+  min-height: var(--touch);
+  padding: 0.7rem 1.4rem;
+  font-size: 1rem;
+}
+
+.editor .title-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 1rem;
+  align-items: end;
+}
+
+@media (min-width: 720px) {
+  .editor .title-form {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .editor .title-form button {
+    margin-bottom: 0.85rem;
   }
 }
 
