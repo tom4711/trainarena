@@ -81,66 +81,21 @@ public sealed class EditModel : PageModel
             return NotFound();
         }
 
-        var kind = string.Equals(displayKind, "TrueFalse", StringComparison.OrdinalIgnoreCase)
-            ? QuestionDisplayKind.TrueFalse
-            : QuestionDisplayKind.Mc;
+        var question = new Question { Id = Guid.NewGuid(), QuizId = id };
+        var form = new QuestionForm(
+            text, displayKind, [option0, option1, option2, option3, option4, option5],
+            correctIndex, timeLimitSeconds, explanation, tags, points);
 
-        if (kind == QuestionDisplayKind.TrueFalse)
-        {
-            option0 = QuizRules.TrueLabel;
-            option1 = QuizRules.FalseLabel;
-            option2 = option3 = option4 = option5 = "";
-        }
-
-        var options = QuizRules.CollectOptions([option0, option1, option2, option3, option4, option5]);
-
-        var error = QuizRules.ValidateQuestion(text, options, correctIndex, kind);
+        var error = await ApplyQuestionFormAsync(question, form, image, removeImage: false);
         if (error is not null)
         {
-            ErrorMessage = error;
-            Quiz = await LoadAsync(id);
-            return Page();
-        }
-
-        string? imagePath = null;
-        if (image is { Length: > 0 })
-        {
-            try
-            {
-                await using var stream = image.OpenReadStream();
-                imagePath = await _images.SaveAsync(stream, image.FileName, image.ContentType);
-            }
-            catch (InvalidOperationException ex)
-            {
-                ErrorMessage = ex.Message;
-                Quiz = await LoadAsync(id);
-                return Page();
-            }
+            return await ShowErrorAsync(id, error, editingQuestionId: null);
         }
 
         var maxSort = await _db.Questions
             .Where(q => q.QuizId == id)
             .MaxAsync(q => (int?)q.SortOrder);
-        var tagStorage = QuestionTags.NormalizeStorage(tags);
-        var question = new Question
-        {
-            Id = Guid.NewGuid(),
-            QuizId = id,
-            Text = text.Trim(),
-            DisplayKind = kind,
-            CorrectIndex = correctIndex,
-            TimeLimitSeconds = timeLimitSeconds <= 0 ? 20 : timeLimitSeconds,
-            SortOrder = maxSort is null ? 0 : maxSort.Value + 1,
-            ImagePath = imagePath,
-            Explanation = string.IsNullOrWhiteSpace(explanation) ? null : explanation.Trim(),
-            Tags = string.IsNullOrEmpty(tagStorage) ? null : tagStorage,
-            Points = points < 0 ? 0 : points,
-        };
-        if (question.Explanation is { Length: > 2000 })
-        {
-            question.Explanation = question.Explanation[..2000];
-        }
-        QuizRules.ApplyOptions(question, options);
+        question.SortOrder = maxSort is null ? 0 : maxSort.Value + 1;
         _db.Questions.Add(question);
         await _db.SaveChangesAsync();
         return RedirectToPage(new { id });
@@ -171,26 +126,56 @@ public sealed class EditModel : PageModel
             return NotFound();
         }
 
-        var kind = string.Equals(displayKind, "TrueFalse", StringComparison.OrdinalIgnoreCase)
+        var form = new QuestionForm(
+            text, displayKind, [option0, option1, option2, option3, option4, option5],
+            correctIndex, timeLimitSeconds, explanation, tags, points);
+
+        var error = await ApplyQuestionFormAsync(question, form, image, removeImage);
+        if (error is not null)
+        {
+            return await ShowErrorAsync(id, error, questionId);
+        }
+
+        await _db.SaveChangesAsync();
+        return RedirectToPage(new { id });
+    }
+
+    /// <summary>Form fields shared by the add and update question handlers.</summary>
+    private sealed record QuestionForm(
+        string Text,
+        string? DisplayKind,
+        string?[] RawOptions,
+        int CorrectIndex,
+        int TimeLimitSeconds,
+        string? Explanation,
+        string? Tags,
+        int Points);
+
+    /// <summary>
+    /// Shared path for adding and updating a question: validates the form, handles the
+    /// image (upload replaces, <paramref name="removeImage"/> clears) and copies all fields
+    /// onto <paramref name="question"/>. Returns an error message and leaves the question
+    /// untouched when validation or the image upload fails.
+    /// </summary>
+    private async Task<string?> ApplyQuestionFormAsync(
+        Question question,
+        QuestionForm form,
+        IFormFile? image,
+        bool removeImage)
+    {
+        var kind = string.Equals(form.DisplayKind, "TrueFalse", StringComparison.OrdinalIgnoreCase)
             ? QuestionDisplayKind.TrueFalse
             : QuestionDisplayKind.Mc;
 
-        if (kind == QuestionDisplayKind.TrueFalse)
-        {
-            option0 = QuizRules.TrueLabel;
-            option1 = QuizRules.FalseLabel;
-            option2 = option3 = option4 = option5 = "";
-        }
+        string?[] raw = kind == QuestionDisplayKind.TrueFalse
+            ? [QuizRules.TrueLabel, QuizRules.FalseLabel, "", "", "", ""]
+            : form.RawOptions;
+        var options = QuizRules.CollectOptions(raw);
 
-        var options = QuizRules.CollectOptions([option0, option1, option2, option3, option4, option5]);
-
-        var error = QuizRules.ValidateQuestion(text, options, correctIndex, kind);
+        var error = QuizRules.ValidateQuestion(form.Text, options, form.CorrectIndex, kind);
         if (error is not null)
         {
-            ErrorMessage = error;
-            EditingQuestionId = questionId;
-            Quiz = await LoadAsync(id);
-            return Page();
+            return error;
         }
 
         if (removeImage)
@@ -209,29 +194,31 @@ public sealed class EditModel : PageModel
             }
             catch (InvalidOperationException ex)
             {
-                ErrorMessage = ex.Message;
-                EditingQuestionId = questionId;
-                Quiz = await LoadAsync(id);
-                return Page();
+                return ex.Message;
             }
         }
 
-        question.Text = text.Trim();
+        question.Text = form.Text.Trim();
         question.DisplayKind = kind;
-        question.CorrectIndex = correctIndex;
-        question.TimeLimitSeconds = timeLimitSeconds <= 0 ? 20 : timeLimitSeconds;
-        question.Explanation = string.IsNullOrWhiteSpace(explanation) ? null : explanation.Trim();
-        if (question.Explanation is { Length: > 2000 })
-        {
-            question.Explanation = question.Explanation[..2000];
-        }
+        question.CorrectIndex = form.CorrectIndex;
+        question.TimeLimitSeconds = form.TimeLimitSeconds <= 0 ? 20 : form.TimeLimitSeconds;
 
-        var tagStorage = QuestionTags.NormalizeStorage(tags);
+        var explanation = string.IsNullOrWhiteSpace(form.Explanation) ? null : form.Explanation.Trim();
+        question.Explanation = explanation is { Length: > 2000 } ? explanation[..2000] : explanation;
+
+        var tagStorage = QuestionTags.NormalizeStorage(form.Tags);
         question.Tags = string.IsNullOrEmpty(tagStorage) ? null : tagStorage;
-        question.Points = points < 0 ? 0 : points;
+        question.Points = form.Points < 0 ? 0 : form.Points;
         QuizRules.ApplyOptions(question, options);
-        await _db.SaveChangesAsync();
-        return RedirectToPage(new { id });
+        return null;
+    }
+
+    private async Task<IActionResult> ShowErrorAsync(Guid id, string error, Guid? editingQuestionId)
+    {
+        ErrorMessage = error;
+        EditingQuestionId = editingQuestionId;
+        Quiz = await LoadAsync(id);
+        return Page();
     }
 
     public async Task<IActionResult> OnPostDeleteQuestionAsync(Guid id, Guid questionId)
