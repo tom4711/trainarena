@@ -103,11 +103,75 @@ public sealed class GameSession
     public string Code { get; }
     public string HostConnectionId { get; private set; }
     public Guid QuizId { get; }
-    public GamePhase Phase { get; private set; } = GamePhase.Lobby;
-    public QuizQuestion? CurrentQuestion { get; private set; }
-    public DateTimeOffset? QuestionStartedAtUtc { get; private set; }
-    public DateTimeOffset? QuestionEndsAtUtc { get; private set; }
-    public int QuestionIndex { get; private set; } = -1;
+    // Round state is written under _gate; the getters lock too, so readers never see torn
+    // DateTimeOffset? values (Monitor is reentrant, so internal use under the lock is fine).
+    private GamePhase _phase = GamePhase.Lobby;
+    private QuizQuestion? _currentQuestion;
+    private DateTimeOffset? _questionStartedAtUtc;
+    private DateTimeOffset? _questionEndsAtUtc;
+    private int _questionIndex = -1;
+
+    public GamePhase Phase
+    {
+        get { lock (_gate) { return _phase; } }
+        private set => _phase = value;
+    }
+
+    public QuizQuestion? CurrentQuestion
+    {
+        get { lock (_gate) { return _currentQuestion; } }
+        private set => _currentQuestion = value;
+    }
+
+    public DateTimeOffset? QuestionStartedAtUtc
+    {
+        get { lock (_gate) { return _questionStartedAtUtc; } }
+        private set => _questionStartedAtUtc = value;
+    }
+
+    public DateTimeOffset? QuestionEndsAtUtc
+    {
+        get { lock (_gate) { return _questionEndsAtUtc; } }
+        private set => _questionEndsAtUtc = value;
+    }
+
+    public int QuestionIndex
+    {
+        get { lock (_gate) { return _questionIndex; } }
+        private set => _questionIndex = value;
+    }
+
+    /// <summary>
+    /// The active sync-round question with its timing, read in one step under the lock, or null
+    /// when no question is active.
+    /// </summary>
+    public ActiveQuestion? GetActiveQuestion()
+    {
+        lock (_gate)
+        {
+            if (_phase != GamePhase.QuestionActive || _currentQuestion is null
+                || _questionStartedAtUtc is null || _questionEndsAtUtc is null)
+            {
+                return null;
+            }
+
+            return new ActiveQuestion(
+                _questionIndex,
+                _quizQuestions.Count,
+                _currentQuestion,
+                _questionStartedAtUtc.Value,
+                _questionEndsAtUtc.Value);
+        }
+    }
+
+    /// <summary>Leaderboard position (index, count, more questions) read in one step under the lock.</summary>
+    public RoundProgress GetRoundProgress()
+    {
+        lock (_gate)
+        {
+            return new RoundProgress(_questionIndex, _quizQuestions.Count, _questionIndex + 1 < _quizQuestions.Count);
+        }
+    }
 
     public IReadOnlyList<QuestionReviewStat> Review
     {
@@ -481,21 +545,44 @@ public sealed class GameSession
     {
         lock (_gate)
         {
-            if (Phase != GamePhase.QuestionActive || CurrentQuestion is null)
+            return CloseQuestionUnlocked();
+        }
+    }
+
+    /// <summary>
+    /// <see cref="CloseQuestion"/>, but only when the active question is due at
+    /// <paramref name="nowUtc"/> (clock ran out or every connected player answered). Check and close
+    /// happen under one lock, so a stale timer or a late caller cannot close a newer question early.
+    /// </summary>
+    public QuestionClosed? CloseQuestionIfDue(DateTimeOffset nowUtc)
+    {
+        lock (_gate)
+        {
+            if (!CanEndQuestionNow(nowUtc))
             {
                 return null;
             }
 
-            var question = CurrentQuestion;
-            var grants = RevealCurrentQuestion();
-            Phase = GamePhase.Leaderboard;
-            return new QuestionClosed(
-                question.CorrectIndex,
-                QuestionIndex,
-                _quizQuestions.Count,
-                ExamMode ? null : question.Explanation,
-                grants);
+            return CloseQuestionUnlocked();
         }
+    }
+
+    private QuestionClosed? CloseQuestionUnlocked()
+    {
+        if (_phase != GamePhase.QuestionActive || _currentQuestion is null)
+        {
+            return null;
+        }
+
+        var question = _currentQuestion;
+        var grants = RevealCurrentQuestion();
+        _phase = GamePhase.Leaderboard;
+        return new QuestionClosed(
+            question.CorrectIndex,
+            _questionIndex,
+            _quizQuestions.Count,
+            ExamMode ? null : question.Explanation,
+            grants);
     }
 
     public void ShowLeaderboard()

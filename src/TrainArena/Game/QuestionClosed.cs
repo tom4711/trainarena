@@ -15,3 +15,14 @@ public sealed record QuestionClosed(
 
 /// <summary>A power-up granted for a correct-answer streak.</summary>
 public sealed record StreakGrant(string Nickname, PowerUpId PowerUpId);
+
+/// <summary>The active sync-round question with its timing, captured atomically.</summary>
+public sealed record ActiveQuestion(
+    int Index,
+    int Count,
+    QuizQuestion Question,
+    DateTimeOffset StartedAtUtc,
+    DateTimeOffset EndsAtUtc);
+
+/// <summary>Where the room stands in the quiz, captured atomically.</summary>
+public sealed record RoundProgress(int QuestionIndex, int QuestionCount, bool HasMoreQuestions);
