@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Concurrent;
 using TrainArena.Game.PowerUps;
 
@@ -27,13 +28,7 @@ public sealed class GameSessionStore
         bool examMode = false,
         bool asyncRaceEnabled = false)
     {
-        var mode = (examMode, asyncRaceEnabled) switch
-        {
-            (true, true) => throw new ArgumentException("Exam and AsyncRace are mutually exclusive."),
-            (true, false) => GameMode.Exam,
-            (false, true) => GameMode.AsyncRace,
-            _ => GameMode.Classic,
-        };
+        var mode = GameModes.Resolve(examMode, asyncRaceEnabled);
         return Create(hostConnectionId, quizId, powerUps, autoAdvance, mode);
     }
 
@@ -64,7 +59,7 @@ public sealed class GameSessionStore
         throw new InvalidOperationException("Could not allocate a unique room code.");
     }
 
-    public bool TryGet(string code, out GameSession? session)
+    public bool TryGet(string code, [NotNullWhen(true)] out GameSession? session)
     {
         if (string.IsNullOrWhiteSpace(code))
         {
@@ -75,7 +70,7 @@ public sealed class GameSessionStore
         return _sessions.TryGetValue(code.Trim(), out session);
     }
 
-    public bool TryGetByConnection(string connectionId, out GameSession? session)
+    public bool TryGetByConnection(string connectionId, [NotNullWhen(true)] out GameSession? session)
     {
         session = null;
         if (!_connectionToCode.TryGetValue(connectionId, out var code))

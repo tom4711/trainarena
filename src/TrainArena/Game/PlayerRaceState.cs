@@ -1,6 +1,6 @@
 namespace TrainArena.Game;
 
-public sealed class PlayerRaceState
+internal sealed class PlayerRaceState
 {
     public required IReadOnlyList<QuizQuestion> Order { get; init; }
     public int Index { get; set; } // 0..Order.Count (Count means finished)

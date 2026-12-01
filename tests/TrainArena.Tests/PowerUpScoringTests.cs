@@ -5,7 +5,7 @@ namespace TrainArena.Tests;
 
 public class PowerUpScoringTests
 {
-    private static int TotalInventory(PlayerPowerUpState state) =>
+    private static int TotalInventory(PowerUpStateSnapshot state) =>
         PowerUpCatalog.PlayerIds.Sum(id => state.Inventory[id]);
 
     private static (GameSession s, QuizQuestion q, DateTimeOffset t0) ActiveRoom(
@@ -85,24 +85,23 @@ public class PowerUpScoringTests
             TimeLimitSeconds = 20,
         };
         var t0 = DateTimeOffset.UtcNow;
-        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg);
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, random: new Random(0));
         s.TryJoin("Ada", "p1");
         s.SetQuestions([q1, q2]);
 
         Assert.True(s.StartQuestion(q1, t0).ok);
         s.SubmitAnswer("p1", 0, t0.AddSeconds(1));
-        s.ForceEndQuestion();
-        var grants1 = s.ApplyStreakRewards(new Random(0));
-        Assert.Empty(grants1);
+        var closed1 = s.CloseQuestion();
+        Assert.NotNull(closed1);
+        Assert.Empty(closed1!.StreakGrants);
         Assert.Equal(1, s.GetPowerUpState("Ada")!.Streak);
+        Assert.Equal(GamePhase.Leaderboard, s.Phase);
 
-        s.ShowLeaderboard();
         var t1 = t0.AddMinutes(1);
         Assert.True(s.StartQuestion(q2, t1).ok);
         var before = TotalInventory(s.GetPowerUpState("Ada")!);
         s.SubmitAnswer("p1", 0, t1.AddSeconds(1));
-        s.ForceEndQuestion();
-        var grants2 = s.ApplyStreakRewards(new Random(0));
+        var grants2 = s.CloseQuestion()!.StreakGrants;
 
         Assert.Single(grants2);
         Assert.Equal("Ada", grants2[0].Nickname);
