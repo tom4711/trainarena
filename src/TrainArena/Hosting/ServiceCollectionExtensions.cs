@@ -29,6 +29,7 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<GameCoordinator>();
         services.AddSingleton(sp =>
             new QuestionImageStore(sp.GetRequiredService<IWebHostEnvironment>().ContentRootPath));
+        services.AddScoped<QuizEditorService>();
 
         var dbPath = Environment.GetEnvironmentVariable("TRAINARENA_DB")
             ?? Path.Combine(dataRoot, "trainarena.db");
