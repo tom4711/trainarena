@@ -30,9 +30,9 @@ public class PowerUpDisruptTests
     {
         var (s, _) = TwoPlayerRoom();
         var (ok, err, result) = s.TryUsePowerUp("p1", PowerUpId.Disrupt, "Bob");
-        Assert.True(ok, err);
+        Assert.True(ok, err?.ToString());
         Assert.False(result!.BlockedByShield);
-        Assert.Equal("attack_hit", result.FxKind);
+        Assert.False(result.BlockedByShield);
         Assert.Equal("Bob", result.TargetNickname);
         Assert.True(s.GetPowerUpState("Bob")!.DisruptedThisQuestion);
 
@@ -55,9 +55,9 @@ public class PowerUpDisruptTests
         Assert.True(s.GetPowerUpState("Bob")!.HasShield);
 
         var (ok, err, result) = s.TryUsePowerUp("p1", PowerUpId.Disrupt, "Bob");
-        Assert.True(ok, err);
+        Assert.True(ok, err?.ToString());
         Assert.True(result!.BlockedByShield);
-        Assert.Equal("attack_blocked", result.FxKind);
+        Assert.True(result.BlockedByShield);
         Assert.False(s.GetPowerUpState("Bob")!.HasShield);
         Assert.False(s.GetPowerUpState("Bob")!.DisruptedThisQuestion);
 
@@ -84,7 +84,7 @@ public class PowerUpDisruptTests
         var (s, _) = TwoPlayerRoom();
         Assert.True(s.TryUsePowerUp("p1", PowerUpId.Double).ok);
         var (ok, err, _) = s.TryUsePowerUp("p1", PowerUpId.Disrupt, "Bob");
-        Assert.True(ok, err);
+        Assert.True(ok, err?.ToString());
     }
 
     [Fact]

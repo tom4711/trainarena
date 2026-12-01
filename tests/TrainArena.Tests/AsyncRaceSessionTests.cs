@@ -193,7 +193,7 @@ public class AsyncRaceSessionTests
 
         var (ok, err, _) = s.TryUsePowerUp("c2", PowerUpId.Disrupt, "Ada");
         Assert.False(ok);
-        Assert.Equal(GameErrors.InvalidTarget, err);
+        Assert.Equal(GameError.InvalidTarget, err);
     }
 
     [Fact]
@@ -231,7 +231,7 @@ public class AsyncRaceSessionTests
         Assert.Null(s.GetPowerUpState("Ada")!.MaskedWrongIndexes);
 
         var (ok, useErr, result) = s.TryUsePowerUp("c1", PowerUpId.FiftyFifty);
-        Assert.True(ok, useErr);
+        Assert.True(ok, useErr?.ToString());
         Assert.NotNull(result!.MaskedWrongIndexes);
     }
 
@@ -258,7 +258,7 @@ public class AsyncRaceSessionTests
 
         var before = s.GetRaceState("Ada")!.EndsAtUtc!.Value;
         var (ok, err, result) = s.TryUsePowerUp("c1", PowerUpId.ExtraTime);
-        Assert.True(ok, err);
+        Assert.True(ok, err?.ToString());
         Assert.Equal(before.AddSeconds(5), s.GetRaceState("Ada")!.EndsAtUtc);
         Assert.Equal(before.AddSeconds(5), result!.NewEndsAtUtc);
     }
@@ -285,7 +285,7 @@ public class AsyncRaceSessionTests
         var before = s.GetRaceState("Ada")!.EndsAtUtc!.Value;
 
         var (ok, err, result) = s.TryUsePowerUp("c1", PowerUpId.ExtraTime);
-        Assert.True(ok, err);
+        Assert.True(ok, err?.ToString());
         Assert.Equal(before.AddSeconds(5), s.GetRaceState("Ada")!.EndsAtUtc);
         Assert.Equal(before.AddSeconds(5), result!.NewEndsAtUtc);
     }
@@ -300,7 +300,7 @@ public class AsyncRaceSessionTests
         Assert.True(s.SubmitRaceAnswer("Ada", adaQ.CorrectIndex, now, expectedQuestionIndex: 0).Ok);
         var r = s.SubmitRaceAnswer("Ada", 0, now, expectedQuestionIndex: 0);
         Assert.False(r.Ok);
-        Assert.Equal(GameErrors.QuestionAlreadyAdvanced, r.Error);
+        Assert.Equal(GameError.QuestionAlreadyAdvanced, r.Error);
     }
 
     [Fact]
@@ -311,7 +311,7 @@ public class AsyncRaceSessionTests
         var endsAt = s.GetRaceState("Ada")!.EndsAtUtc!.Value;
         var r = s.SubmitRaceAnswer("Ada", 0, endsAt);
         Assert.False(r.Ok);
-        Assert.Equal(GameErrors.QuestionEnded, r.Error);
+        Assert.Equal(GameError.QuestionEnded, r.Error);
     }
 
     [Fact]

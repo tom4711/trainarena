@@ -41,7 +41,7 @@ public class GameSessionTests
         var (ok, error) = session.TryJoin("azubi1", "conn-b");
 
         Assert.False(ok);
-        Assert.Equal(GameErrors.NicknameTaken, error);
+        Assert.Equal(GameError.NicknameTaken, error);
         Assert.Single(session.Players);
     }
 
@@ -54,7 +54,7 @@ public class GameSessionTests
         var (ok, error) = session.TryJoin("   ", "conn-a");
 
         Assert.False(ok);
-        Assert.Equal(GameErrors.NicknameRequired, error);
+        Assert.Equal(GameError.NicknameRequired, error);
         Assert.Empty(session.Players);
     }
 

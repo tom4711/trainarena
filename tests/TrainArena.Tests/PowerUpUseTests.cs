@@ -20,7 +20,7 @@ public class PowerUpUseTests
     {
         var (s, _) = ActiveRoom();
         var (ok, err, result) = s.TryUsePowerUp("p1", PowerUpId.FiftyFifty);
-        Assert.True(ok, err);
+        Assert.True(ok, err?.ToString());
         Assert.NotNull(result!.MaskedWrongIndexes);
         Assert.Equal(2, result.MaskedWrongIndexes!.Length);
         Assert.DoesNotContain(0, result.MaskedWrongIndexes);
@@ -35,7 +35,7 @@ public class PowerUpUseTests
         s.SubmitAnswer("p1", 0, DateTimeOffset.UtcNow);
         var (ok, err, _) = s.TryUsePowerUp("p1", PowerUpId.Double);
         Assert.False(ok);
-        Assert.Equal(GameErrors.AlreadyAnswered, err);
+        Assert.Equal(GameError.AlreadyAnswered, err);
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public class PowerUpUseTests
         var (s, _) = ActiveRoom();
         Assert.True(s.TryUsePowerUp("p1", PowerUpId.Double).ok);
         var (ok, err, _) = s.TryUsePowerUp("p1", PowerUpId.Shield);
-        Assert.True(ok, err);
+        Assert.True(ok, err?.ToString());
         Assert.True(s.GetPowerUpState("Ada")!.HasShield);
     }
 
@@ -87,7 +87,7 @@ public class PowerUpUseTests
         s.SetQuestions([q]);
         Assert.True(s.StartQuestion(q, DateTimeOffset.UtcNow).ok);
         var (ok, err, result) = s.TryUsePowerUp("p1", PowerUpId.FiftyFifty);
-        Assert.True(ok, err);
+        Assert.True(ok, err?.ToString());
         Assert.NotNull(result!.MaskedWrongIndexes);
         Assert.Single(result.MaskedWrongIndexes!);
         Assert.DoesNotContain(0, result.MaskedWrongIndexes);
@@ -103,7 +103,7 @@ public class PowerUpUseTests
         Assert.True(s.StartQuestion(q, DateTimeOffset.UtcNow).ok);
         var (ok, err, _) = s.TryUsePowerUp("p1", PowerUpId.FiftyFifty);
         Assert.False(ok);
-        Assert.Contains("50/50", err!, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(GameError.FiftyFiftyNeedsOptions, err);
         Assert.Equal(1, s.GetPowerUpState("Ada")!.Inventory[PowerUpId.FiftyFifty]);
     }
 

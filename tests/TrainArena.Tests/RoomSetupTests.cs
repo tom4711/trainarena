@@ -22,14 +22,14 @@ public class RoomSetupTests
     public void ExamAndAsyncRace_Rejected()
     {
         var (_, error) = RoomSetup.FromRequest(null, null, new ExamConfigDto(true), new AsyncRaceConfigDto(true));
-        Assert.Equal(GameErrors.RaceExamIncompatible, error);
+        Assert.Equal(GameErrorMessages.For(GameError.RaceExamIncompatible), error);
     }
 
     [Fact]
     public void AsyncRaceWithAutoAdvance_Rejected()
     {
         var (_, error) = RoomSetup.FromRequest(null, new AutoAdvanceConfigDto(true, 5), null, new AsyncRaceConfigDto(true));
-        Assert.Equal(GameErrors.RaceAutoAdvanceIncompatible, error);
+        Assert.Equal(GameErrorMessages.For(GameError.RaceAutoAdvanceIncompatible), error);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public class RoomSetupTests
     {
         var dto = new PowerUpConfigDto(true, new Dictionary<string, int> { ["nope"] = 1 }, 2, 3, true, 1);
         var (_, error) = RoomSetup.FromRequest(dto, null, null, null);
-        Assert.StartsWith(GameErrors.UnknownPowerUp, error);
+        Assert.StartsWith(GameErrorMessages.For(GameError.UnknownPowerUp), error);
     }
 
     [Fact]

@@ -116,7 +116,7 @@ public class PowerUpScoringTests
         var (s, _, _) = ActiveRoom();
         var before = s.QuestionEndsAtUtc!.Value;
         var (ok1, err1, newEnds) = s.TryHostArenaEvent("host", PowerUpId.TimePlus);
-        Assert.True(ok1, err1);
+        Assert.True(ok1, err1?.ToString());
         Assert.Equal(before.AddSeconds(5), newEnds);
         Assert.Equal(before.AddSeconds(5), s.QuestionEndsAtUtc);
 

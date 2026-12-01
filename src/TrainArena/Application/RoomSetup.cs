@@ -24,7 +24,7 @@ public static class RoomSetup
         var asyncRaceEnabled = asyncRace?.Enabled == true;
         if (asyncRaceEnabled && examMode)
         {
-            return (null, GameErrors.RaceExamIncompatible);
+            return (null, GameErrorMessages.For(GameError.RaceExamIncompatible));
         }
 
         // Exam mode always runs without power-ups, so the power-up settings are ignored there.
@@ -63,7 +63,7 @@ public static class RoomSetup
 
         if (asyncRaceEnabled && autoAdvanceOptions is { Enabled: true })
         {
-            return (null, GameErrors.RaceAutoAdvanceIncompatible);
+            return (null, GameErrorMessages.For(GameError.RaceAutoAdvanceIncompatible));
         }
 
         // The tag filter applies whenever tags are set (also outside exam mode).
@@ -86,7 +86,7 @@ public static class RoomSetup
             {
                 if (!PowerUpIdParser.TryParse(wire, out var id))
                 {
-                    return (null, $"{GameErrors.UnknownPowerUp}: {wire}");
+                    return (null, $"{GameErrorMessages.For(GameError.UnknownPowerUp)}: {wire}");
                 }
 
                 starter[id] = count;

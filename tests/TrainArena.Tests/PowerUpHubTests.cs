@@ -1,3 +1,4 @@
+using TrainArena.Application;
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
 using TrainArena.Contracts;
@@ -74,7 +75,7 @@ public class PowerUpHubTests : IClassFixture<TrainArenaWebAppFactory>
         await player1.InvokeAsync("UsePowerUp", "double", null);
         var err = await powerUpError;
 
-        Assert.Equal(GameErrors.AlreadyAnswered, err.Error);
+        Assert.Equal(GameErrorMessages.For(GameError.AlreadyAnswered), err.Error);
     }
 
     [Fact]

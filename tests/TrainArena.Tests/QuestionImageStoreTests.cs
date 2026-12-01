@@ -35,7 +35,7 @@ public class QuestionImageStoreTests
             var store = new QuestionImageStore(root, maxBytes: 16);
             await using var stream = new MemoryStream(new byte[32]);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<ImageRejectedException>(() =>
                 store.SaveAsync(stream, "big.png", "image/png"));
         }
         finally
@@ -54,7 +54,7 @@ public class QuestionImageStoreTests
             var store = new QuestionImageStore(root, maxBytes: 1024);
             await using var stream = new MemoryStream([1, 2, 3]);
 
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<ImageRejectedException>(() =>
                 store.SaveAsync(stream, "x.txt", "text/plain"));
         }
         finally

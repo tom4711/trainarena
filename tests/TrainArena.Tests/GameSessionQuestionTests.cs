@@ -32,7 +32,7 @@ public class GameSessionQuestionTests
         Assert.True(s.StartQuestion(q, DateTimeOffset.UtcNow).ok);
         var (ok, err, _) = s.SubmitAnswer("p1", 2, DateTimeOffset.UtcNow);
         Assert.False(ok);
-        Assert.Equal(GameErrors.InvalidOption, err);
+        Assert.Equal(GameError.InvalidOption, err);
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public class GameSessionQuestionTests
         var session = new GameSessionStore(new RoomCodeGenerator()).Create("host", Guid.Parse("11111111-1111-1111-1111-111111111111"));
         var (ok, error) = session.StartQuestion(Demo(), DateTimeOffset.UtcNow);
         Assert.False(ok);
-        Assert.Equal(GameErrors.NeedPlayer, error);
+        Assert.Equal(GameError.NeedPlayer, error);
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public class GameSessionQuestionTests
         var (ok, error, _) = session.SubmitAnswer("p1", 3, start.AddSeconds(25));
 
         Assert.False(ok);
-        Assert.Equal(GameErrors.QuestionEnded, error);
+        Assert.Equal(GameError.QuestionEnded, error);
     }
 
     [Fact]
