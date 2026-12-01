@@ -23,7 +23,7 @@ public sealed class EditorImageLifecycleTests : IDisposable
         _dbPath = Path.Combine(_root, "test.db");
         _images = new QuestionImageStore(_root, maxBytes: 1024 * 1024);
         using var db = CreateDb();
-        db.Database.EnsureCreated();
+        db.Database.Migrate();
         db.Quizzes.Add(new Quiz { Id = _quizId, Title = "Q" });
         db.SaveChanges();
     }

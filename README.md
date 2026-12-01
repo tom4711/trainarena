@@ -216,6 +216,17 @@ Wettbewerbs-Power-Ups (Schild / Störimpuls) senden Full-Screen-Overlays an Host
 
 **Nicht im Scope:** öffentliche Demo-/Cloud-Hosting-Instanz · App-Store · Marketplace · Aula-Scale · SSO.
 
+## Datenbank-Schema (EF-Core-Migrations)
+
+Das Schema wird beim Start per `Database.Migrate()` aktuell gehalten. Ältere Datenbanken (vor den Migrations, erstellt mit `EnsureCreated`) werden einmalig auf den Stand von `InitialCreate` gebracht und als migriert markiert; Daten bleiben erhalten.
+
+Schemaänderung: Entity und `AppDbContext` anpassen, dann
+
+```bash
+dotnet tool install --global dotnet-ef
+dotnet ef migrations add <Name> --project src/TrainArena --output-dir Data/Migrations
+```
+
 ## CI / Release
 
 | Workflow | Trigger | Inhalt |
