@@ -1,0 +1,852 @@
+using Microsoft.AspNetCore.SignalR;
+using TrainArena.Contracts;
+using TrainArena.Game;
+using TrainArena.Game.PowerUps;
+using TrainArena.Hubs;
+
+namespace TrainArena.Application;
+
+/// <summary>
+/// Application service for live rooms: runs the game flow (start, answer, reveal, advance, finish),
+/// owns the room timers and broadcasts results. A singleton that sends exclusively through
+/// <see cref="IHubContext{THub,T}"/>, so timer callbacks never touch a disposed hub instance.
+/// <see cref="GameHub"/> only forwards client calls here together with the caller's connection id.
+/// </summary>
+public sealed class GameCoordinator
+{
+    private readonly GameSessionStore _sessions;
+    private readonly IHubContext<GameHub, IGameClient> _hub;
+    private readonly RoomScheduler _scheduler;
+    private readonly IQuizQuestionSource _questions;
+    private readonly TimeProvider _time;
+
+    public GameCoordinator(
+        GameSessionStore sessions,
+        IHubContext<GameHub, IGameClient> hub,
+        RoomScheduler scheduler,
+        IQuizQuestionSource questions,
+        TimeProvider time)
+    {
+        _sessions = sessions;
+        _hub = hub;
+        _scheduler = scheduler;
+        _questions = questions;
+        _time = time;
+    }
+
+    // ── Rooms and connections ─────────────────────────────────────────────
+
+    public async Task CreateRoomAsync(
+        string connectionId,
+        Guid quizId,
+        PowerUpConfigDto? powerUpConfig,
+        AutoAdvanceConfigDto? autoAdvance,
+        ExamConfigDto? exam,
+        AsyncRaceConfigDto? asyncRace)
+    {
+        var caller = Client(connectionId);
+        var (options, setupError) = RoomSetup.FromRequest(powerUpConfig, autoAdvance, exam, asyncRace);
+        if (setupError is not null)
+        {
+            await caller.JoinError(new JoinErrorMessage(setupError));
+            return;
+        }
+
+        var (questions, loadError) = await _questions.LoadForRoomAsync(quizId, options!.QuestionTags);
+        if (loadError is not null)
+        {
+            await caller.JoinError(new JoinErrorMessage(loadError));
+            return;
+        }
+
+        var session = _sessions.Create(connectionId, quizId, options.PowerUps, options.AutoAdvance, options.Mode);
+        session.SetQuestions(questions);
+
+        await _hub.Groups.AddToGroupAsync(connectionId, GameHub.RoomGroup(session.Code));
+        await caller.RoomCreated(new RoomCreatedMessage(session.Code));
+        await caller.LobbyState(ToLobbyState(session));
+    }
+
+    public async Task JoinRoomAsync(string connectionId, string code, string nickname)
+    {
+        var caller = Client(connectionId);
+        if (!_sessions.TryGet(code, out var session))
+        {
+            await caller.JoinError(new JoinErrorMessage(GameErrors.RoomNotFound));
+            return;
+        }
+
+        var (ok, error) = session.TryJoin(nickname, connectionId);
+        if (!ok)
+        {
+            await caller.JoinError(new JoinErrorMessage(error ?? GameErrors.JoinFailed));
+            return;
+        }
+
+        await AttachToRoomAsync(connectionId, session);
+        await Room(session).PlayerJoined(new PlayerJoinedMessage(nickname.Trim(), session.ConnectedPlayerCount));
+        await Room(session).LobbyState(ToLobbyState(session));
+        await SendInventoryUpdateAsync(session, nickname.Trim());
+    }
+
+    /// <summary>Re-attach a player after SignalR reconnect (same room + nickname).</summary>
+    public async Task RejoinRoomAsync(string connectionId, string code, string nickname)
+    {
+        var caller = Client(connectionId);
+        if (!_sessions.TryGet(code, out var session))
+        {
+            await caller.JoinError(new JoinErrorMessage(GameErrors.RoomNotFound));
+            return;
+        }
+
+        var (ok, error) = session.TryRejoin(nickname, connectionId);
+        if (!ok)
+        {
+            await caller.JoinError(new JoinErrorMessage(error ?? GameErrors.ReconnectFailed));
+            return;
+        }
+
+        await AttachToRoomAsync(connectionId, session);
+        await Room(session).LobbyState(ToLobbyState(session));
+        await SendInventoryUpdateAsync(session, nickname.Trim());
+        await SyncToCurrentPhaseAsync(session, connectionId);
+    }
+
+    /// <summary>Re-attach the host after SignalR reconnect.</summary>
+    public async Task RejoinHostAsync(string connectionId, string code)
+    {
+        var caller = Client(connectionId);
+        if (!_sessions.TryGet(code, out var session))
+        {
+            await caller.JoinError(new JoinErrorMessage(GameErrors.RoomNotFound));
+            return;
+        }
+
+        session.TryRebindHost(connectionId);
+        await AttachToRoomAsync(connectionId, session);
+        await caller.RoomCreated(new RoomCreatedMessage(session.Code));
+        await Room(session).LobbyState(ToLobbyState(session));
+        await SyncToCurrentPhaseAsync(session, connectionId);
+    }
+
+    public async Task HandleDisconnectAsync(string connectionId)
+    {
+        if (!_sessions.TryGetByConnection(connectionId, out var session))
+        {
+            return;
+        }
+
+        var isHost = session.IsHost(connectionId);
+        var wasPlayer = session.MarkDisconnected(connectionId);
+        _sessions.UnbindConnection(connectionId);
+
+        if (isHost)
+        {
+            await CancelAutoAdvanceAsync(session.Code, announce: true);
+        }
+
+        if (wasPlayer)
+        {
+            await Room(session).LobbyState(ToLobbyState(session));
+        }
+    }
+
+    // ── Host flow ─────────────────────────────────────────────────────────
+
+    /// <summary>Phase 0 single-question demo (ignores the quiz's question list).</summary>
+    public async Task StartDemoAsync(string connectionId)
+    {
+        if (!TryGetHostSession(connectionId, out var session))
+        {
+            return;
+        }
+
+        session.SetQuestions([SeedQuestions.ClassicDemo]);
+        await StartNextQuestionAsync(session, notifyConnectionId: connectionId);
+    }
+
+    /// <summary>Start the selected quiz from the first question (or start the async race).</summary>
+    public async Task StartGameAsync(string connectionId)
+    {
+        if (!TryGetHostSession(connectionId, out var session))
+        {
+            return;
+        }
+
+        if (session.QuestionCount == 0)
+        {
+            await Client(connectionId).JoinError(new JoinErrorMessage(GameErrors.QuizHasNoQuestions));
+            return;
+        }
+
+        if (session.AsyncRaceEnabled)
+        {
+            await StartRaceAsync(session, connectionId);
+            return;
+        }
+
+        await StartNextQuestionAsync(session, notifyConnectionId: connectionId);
+    }
+
+    public async Task NextQuestionAsync(string connectionId)
+    {
+        if (!TryGetHostSession(connectionId, out var session))
+        {
+            return;
+        }
+
+        await CancelAutoAdvanceAsync(session.Code, announce: true);
+        await AdvanceFromLeaderboardAsync(session, notifyConnectionId: connectionId);
+    }
+
+    public async Task HostArenaEventAsync(string connectionId, string powerUpId)
+    {
+        var caller = Client(connectionId);
+        if (!_sessions.TryGetByConnection(connectionId, out var session))
+        {
+            await caller.PowerUpError(new PowerUpErrorMessage(GameErrors.NotInRoom));
+            return;
+        }
+
+        if (!session.IsHost(connectionId))
+        {
+            await caller.PowerUpError(new PowerUpErrorMessage(GameErrors.HostOnly));
+            return;
+        }
+
+        if (!PowerUpIdParser.TryParse(powerUpId, out var id))
+        {
+            await caller.PowerUpError(new PowerUpErrorMessage(GameErrors.UnknownPowerUp));
+            return;
+        }
+
+        var (ok, error, newEndsAt) = session.TryHostArenaEvent(connectionId, id);
+        if (!ok)
+        {
+            await caller.PowerUpError(new PowerUpErrorMessage(error ?? GameErrors.ArenaEventFailed));
+            return;
+        }
+
+        await Room(session).ArenaEvent(new ArenaEventMessage(PowerUpIdParser.ToWire(id), newEndsAt));
+        if (newEndsAt is not null)
+        {
+            ScheduleQuestionEnd(session.Code, newEndsAt.Value);
+        }
+    }
+
+    // ── Player actions ────────────────────────────────────────────────────
+
+    public async Task SubmitAnswerAsync(string connectionId, int optionIndex, int? questionIndex)
+    {
+        var caller = Client(connectionId);
+        if (!_sessions.TryGetByConnection(connectionId, out var session))
+        {
+            await caller.AnswerAccepted(new AnswerAcceptedMessage(false, GameErrors.NotInRoom, 0));
+            return;
+        }
+
+        var now = _time.GetUtcNow();
+        if (session.Phase == GamePhase.AsyncRacing)
+        {
+            await SubmitRaceAnswerAsync(session, connectionId, optionIndex, questionIndex, now);
+            return;
+        }
+
+        var (ok, error, points) = session.SubmitAnswer(connectionId, optionIndex, now);
+        await caller.AnswerAccepted(new AnswerAcceptedMessage(ok, error, points));
+        if (!ok)
+        {
+            return;
+        }
+
+        var player = session.FindPlayerByConnection(connectionId);
+        if (player is not null)
+        {
+            await Room(session).ScoreUpdate(new ScoreUpdateMessage(player.Nickname, player.Score, points));
+        }
+
+        if (session.ShouldEndQuestion(now))
+        {
+            await CloseQuestionAsync(session);
+        }
+    }
+
+    /// <summary>Eligible Störimpuls targets during async race (open question, not self).</summary>
+    public string[] ListRaceDisruptTargets(string connectionId) =>
+        _sessions.TryGetByConnection(connectionId, out var session)
+            ? session.GetAsyncDisruptTargets(connectionId).ToArray()
+            : [];
+
+    public async Task UsePowerUpAsync(string connectionId, string powerUpId, string? targetNickname)
+    {
+        var caller = Client(connectionId);
+        if (!_sessions.TryGetByConnection(connectionId, out var session))
+        {
+            await caller.PowerUpError(new PowerUpErrorMessage(GameErrors.NotInRoom));
+            return;
+        }
+
+        if (!PowerUpIdParser.TryParse(powerUpId, out var id))
+        {
+            await caller.PowerUpError(new PowerUpErrorMessage(GameErrors.UnknownPowerUp));
+            return;
+        }
+
+        var (ok, error, result) = session.TryUsePowerUp(connectionId, id, targetNickname);
+        if (!ok || result is null)
+        {
+            await caller.PowerUpError(new PowerUpErrorMessage(error ?? GameErrors.PowerUpFailed));
+            return;
+        }
+
+        var wire = PowerUpIdParser.ToWire(result.Id);
+        var used = new PowerUpUsedMessage(
+            wire,
+            true,
+            result.MaskedWrongIndexes,
+            result.NewEndsAtUtc,
+            result.ActorNickname,
+            result.TargetNickname,
+            result.BlockedByShield,
+            result.FxKind);
+        await caller.PowerUpUsed(used);
+
+        if (result.ActorNickname is not null)
+        {
+            await SendInventoryUpdateAsync(session, result.ActorNickname);
+        }
+
+        var room = Room(session);
+        var others = _hub.Clients.GroupExcept(GameHub.RoomGroup(session.Code), connectionId);
+        if (result.Id == PowerUpId.Shield)
+        {
+            await room.PowerUpFx(new PowerUpFxMessage("shield_up", wire, result.ActorNickname, null));
+        }
+        else if (result.Id == PowerUpId.Disrupt)
+        {
+            await room.PowerUpFx(new PowerUpFxMessage("attack_launch", wire, result.ActorNickname, result.TargetNickname));
+            if (result.BlockedByShield)
+            {
+                await room.PowerUpFx(new PowerUpFxMessage("shield_break", "shield", result.TargetNickname, result.ActorNickname));
+                await room.PowerUpFx(new PowerUpFxMessage("attack_blocked", wire, result.ActorNickname, result.TargetNickname));
+            }
+            else
+            {
+                await room.PowerUpFx(new PowerUpFxMessage("attack_hit", wire, result.ActorNickname, result.TargetNickname));
+            }
+
+            // Others (host + opponents) see the attack outcome; the caller already got PowerUpUsed.
+            await others.PowerUpUsed(used);
+        }
+
+        if (result.NewEndsAtUtc is not null)
+        {
+            if (session.Phase == GamePhase.AsyncRacing)
+            {
+                ScheduleRaceTimeouts(session.Code);
+            }
+            else
+            {
+                await others.PowerUpUsed(used);
+                ScheduleQuestionEnd(session.Code, result.NewEndsAtUtc.Value);
+            }
+        }
+    }
+
+    // ── Sync round flow ───────────────────────────────────────────────────
+
+    /// <summary>
+    /// Start the next quiz question. <paramref name="notifyConnectionId"/> receives errors when the
+    /// host triggered the start; timer-driven starts (auto-advance) pass null and fail silently.
+    /// </summary>
+    private async Task StartNextQuestionAsync(GameSession session, string? notifyConnectionId)
+    {
+        await CancelAutoAdvanceAsync(session.Code, announce: false);
+
+        var next = session.PeekNextQuestion();
+        if (next is null)
+        {
+            await NotifyErrorAsync(notifyConnectionId, GameErrors.NoQuestionAvailable);
+            return;
+        }
+
+        var (ok, error) = session.StartQuestion(next, _time.GetUtcNow());
+        if (!ok)
+        {
+            await NotifyErrorAsync(notifyConnectionId, error ?? GameErrors.CannotStart);
+            return;
+        }
+
+        await Room(session).QuestionStarted(ToQuestionStartedMessage(session, next));
+        ScheduleQuestionEnd(session.Code, session.QuestionEndsAtUtc!.Value);
+    }
+
+    /// <summary>Reveal the active question, grant streak rewards and show the leaderboard.</summary>
+    private async Task CloseQuestionAsync(GameSession session)
+    {
+        var closed = session.CloseQuestion();
+        if (closed is null)
+        {
+            return;
+        }
+
+        var room = Room(session);
+        await room.QuestionEnded(new QuestionEndedMessage(
+            closed.CorrectIndex,
+            closed.QuestionIndex,
+            closed.QuestionCount,
+            closed.Explanation));
+        await BroadcastInventoryUpdatesAsync(session);
+        await room.Leaderboard(ToLeaderboard(session));
+
+        _scheduler.CancelQuestionOrAsync(session.Code);
+        await ScheduleAutoAdvanceAsync(session);
+    }
+
+    private async Task AdvanceFromLeaderboardAsync(GameSession session, string? notifyConnectionId)
+    {
+        if (session.Phase != GamePhase.Leaderboard)
+        {
+            return;
+        }
+
+        await CancelAutoAdvanceAsync(session.Code, announce: false);
+
+        if (session.HasMoreQuestions)
+        {
+            await StartNextQuestionAsync(session, notifyConnectionId);
+            return;
+        }
+
+        var (ok, error) = session.TryFinish();
+        if (!ok)
+        {
+            await NotifyErrorAsync(notifyConnectionId, error ?? GameErrors.FinishFailed);
+            return;
+        }
+
+        await Room(session).GameFinished(ToFinished(session));
+        ScheduleRoomCleanup(session.Code);
+    }
+
+    /// <summary>
+    /// Replaces any prior question-end timer for this room. Concurrent extensions can race briefly
+    /// if two timers fire close together; <see cref="GameSession.CloseQuestion"/> is atomic, so only
+    /// one transition to the leaderboard happens.
+    /// </summary>
+    private void ScheduleQuestionEnd(string code, DateTimeOffset endsAtUtc)
+    {
+        _scheduler.ScheduleQuestionOrAsync(code, endsAtUtc - _time.GetUtcNow(), async _ =>
+        {
+            if (_sessions.TryGet(code, out var session) && session.Phase == GamePhase.QuestionActive)
+            {
+                await CloseQuestionAsync(session);
+            }
+        });
+    }
+
+    private async Task ScheduleAutoAdvanceAsync(GameSession session)
+    {
+        if (!session.AutoAdvance.Enabled || session.Phase != GamePhase.Leaderboard)
+        {
+            return;
+        }
+
+        var code = session.Code;
+        await CancelAutoAdvanceAsync(code, announce: false);
+
+        var delay = TimeSpan.FromSeconds(session.AutoAdvance.DelaySeconds);
+        _scheduler.ScheduleAutoAdvance(code, delay, async _ =>
+        {
+            if (_sessions.TryGet(code, out var live))
+            {
+                await AdvanceFromLeaderboardAsync(live, notifyConnectionId: null);
+            }
+        });
+
+        await Room(session).AutoAdvanceScheduled(new AutoAdvanceScheduledMessage(_time.GetUtcNow() + delay));
+    }
+
+    private async Task CancelAutoAdvanceAsync(string code, bool announce)
+    {
+        if (_scheduler.CancelAutoAdvance(code) && announce)
+        {
+            await _hub.Clients.Group(GameHub.RoomGroup(code)).AutoAdvanceCancelled(new AutoAdvanceCancelledMessage());
+        }
+    }
+
+    // ── Async race flow ───────────────────────────────────────────────────
+
+    private async Task StartRaceAsync(GameSession session, string hostConnectionId)
+    {
+        await CancelAutoAdvanceAsync(session.Code, announce: false);
+
+        var (ok, error) = session.StartAsyncRace(_time.GetUtcNow());
+        if (!ok)
+        {
+            await NotifyErrorAsync(hostConnectionId, error ?? GameErrors.CannotStart);
+            return;
+        }
+
+        foreach (var player in session.Players.Where(p => p.IsConnected && p.ConnectionId.Length > 0))
+        {
+            var race = session.GetRaceState(player.Nickname);
+            if (race?.Current is not null && !race.Finished)
+            {
+                await Client(player.ConnectionId).QuestionStarted(ToRaceQuestionStartedMessage(race));
+            }
+        }
+
+        await BroadcastRaceScoreboardAsync(session);
+        ScheduleRaceTimeouts(session.Code);
+    }
+
+    private async Task SubmitRaceAnswerAsync(
+        GameSession session,
+        string connectionId,
+        int optionIndex,
+        int? questionIndex,
+        DateTimeOffset now)
+    {
+        var caller = Client(connectionId);
+        var player = session.FindPlayerByConnection(connectionId);
+        if (player is null)
+        {
+            await caller.AnswerAccepted(new AnswerAcceptedMessage(false, GameErrors.NotAPlayer, 0));
+            return;
+        }
+
+        var result = session.SubmitAsyncAnswer(player.Nickname, optionIndex, now, questionIndex);
+        await caller.AnswerAccepted(new AnswerAcceptedMessage(result.Ok, result.Error, result.PointsAwarded));
+        if (!result.Ok)
+        {
+            return;
+        }
+
+        await SendInventoryUpdateAsync(session, player.Nickname);
+        await DeliverRaceResultAsync(session, player, result, announceRaceFinish: true);
+        if (session.Phase != GamePhase.Finished)
+        {
+            await BroadcastRaceScoreboardAsync(session);
+        }
+
+        await ProcessRaceTimeoutsAsync(session);
+        ScheduleRaceTimeouts(session.Code);
+    }
+
+    /// <summary>Send the player the reveal of their answered question and, if any, their next question.</summary>
+    private async Task DeliverRaceResultAsync(
+        GameSession session,
+        PlayerSnapshot player,
+        AsyncSubmitResult result,
+        bool announceRaceFinish)
+    {
+        if (string.IsNullOrEmpty(player.ConnectionId))
+        {
+            return;
+        }
+
+        var client = Client(player.ConnectionId);
+        await client.QuestionEnded(new QuestionEndedMessage(
+            result.CorrectIndex,
+            result.NextIndex - 1,
+            result.Total,
+            result.Explanation));
+
+        if (!result.PlayerFinished && result.NextQuestion is not null
+            && result.NextStartedAtUtc is not null && result.NextEndsAtUtc is not null)
+        {
+            await client.QuestionStarted(new QuestionStartedMessage(
+                result.NextIndex,
+                result.Total,
+                result.NextQuestion.Text,
+                result.NextQuestion.Options,
+                result.NextStartedAtUtc.Value,
+                result.NextEndsAtUtc.Value,
+                result.NextQuestion.ImageUrl));
+        }
+
+        if (announceRaceFinish && result.RaceFinished)
+        {
+            await FinishRaceAsync(session);
+        }
+    }
+
+    /// <summary>Time out every player whose race question expired; finish the race if all are done.</summary>
+    private async Task ProcessRaceTimeoutsAsync(GameSession session)
+    {
+        var now = _time.GetUtcNow();
+        var anyTimeout = false;
+        var raceFinished = false;
+        foreach (var player in session.Players)
+        {
+            var (timedOut, result) = session.TryTimeoutAsyncPlayer(player.Nickname, now);
+            if (!timedOut || result is null)
+            {
+                continue;
+            }
+
+            anyTimeout = true;
+            raceFinished |= result.RaceFinished;
+
+            if (player.IsConnected && !string.IsNullOrEmpty(player.ConnectionId))
+            {
+                await SendInventoryUpdateAsync(session, player.Nickname);
+                await DeliverRaceResultAsync(session, player, result, announceRaceFinish: false);
+            }
+        }
+
+        if (raceFinished)
+        {
+            await FinishRaceAsync(session);
+        }
+        else if (anyTimeout)
+        {
+            await BroadcastRaceScoreboardAsync(session);
+        }
+    }
+
+    private void ScheduleRaceTimeouts(string code)
+    {
+        _scheduler.CancelQuestionOrAsync(code);
+        if (!_sessions.TryGet(code, out var session))
+        {
+            return;
+        }
+
+        var deadline = session.GetNextRaceDeadline();
+        if (deadline is null)
+        {
+            return;
+        }
+
+        _scheduler.ScheduleQuestionOrAsync(code, deadline.Value - _time.GetUtcNow(), async _ =>
+        {
+            if (!_sessions.TryGet(code, out var live) || live.Phase != GamePhase.AsyncRacing)
+            {
+                return;
+            }
+
+            await ProcessRaceTimeoutsAsync(live);
+            ScheduleRaceTimeouts(code);
+        });
+    }
+
+    private async Task FinishRaceAsync(GameSession session)
+    {
+        await Room(session).GameFinished(ToRaceFinished(session));
+        ScheduleRoomCleanup(session.Code);
+    }
+
+    private Task BroadcastRaceScoreboardAsync(GameSession session) =>
+        Room(session).AsyncScoreboard(new AsyncScoreboardMessage(ToRaceScoreboard(session)));
+
+    // ── Reconnect sync ────────────────────────────────────────────────────
+
+    private async Task SyncToCurrentPhaseAsync(GameSession session, string connectionId)
+    {
+        var caller = Client(connectionId);
+        switch (session.Phase)
+        {
+            case GamePhase.QuestionActive when session.CurrentQuestion is not null
+                && session.QuestionStartedAtUtc is not null
+                && session.QuestionEndsAtUtc is not null:
+                await caller.QuestionStarted(ToQuestionStartedMessage(session, session.CurrentQuestion));
+                break;
+            case GamePhase.Reveal:
+            case GamePhase.Leaderboard:
+                await caller.Leaderboard(ToLeaderboard(session));
+                break;
+            case GamePhase.Finished:
+                await caller.GameFinished(session.AsyncRaceEnabled ? ToRaceFinished(session) : ToFinished(session));
+                break;
+            case GamePhase.AsyncRacing:
+                await SyncToRacePhaseAsync(session, connectionId);
+                break;
+        }
+    }
+
+    private async Task SyncToRacePhaseAsync(GameSession session, string connectionId)
+    {
+        var caller = Client(connectionId);
+        var scoreboard = new AsyncScoreboardMessage(ToRaceScoreboard(session));
+        if (session.IsHost(connectionId))
+        {
+            await caller.AsyncScoreboard(scoreboard);
+            return;
+        }
+
+        var player = session.FindPlayerByConnection(connectionId);
+        var race = player is null ? null : session.GetRaceState(player.Nickname);
+        if (race is null)
+        {
+            return;
+        }
+
+        if (race.Finished)
+        {
+            await caller.AsyncScoreboard(scoreboard);
+            if (race.Index > 0)
+            {
+                var last = race.Order[race.Index - 1];
+                await caller.QuestionEnded(new QuestionEndedMessage(
+                    last.CorrectIndex,
+                    race.Index - 1,
+                    race.Order.Count,
+                    last.Explanation));
+            }
+
+            return;
+        }
+
+        if (race.Current is null || race.QuestionStartedAtUtc is null || race.EndsAtUtc is null)
+        {
+            return;
+        }
+
+        await caller.AsyncScoreboard(scoreboard);
+        await caller.QuestionStarted(ToRaceQuestionStartedMessage(race));
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────
+
+    private IGameClient Client(string connectionId) => _hub.Clients.Client(connectionId);
+
+    private IGameClient Room(GameSession session) => _hub.Clients.Group(GameHub.RoomGroup(session.Code));
+
+    private async Task AttachToRoomAsync(string connectionId, GameSession session)
+    {
+        _sessions.BindConnection(connectionId, session.Code);
+        await _hub.Groups.AddToGroupAsync(connectionId, GameHub.RoomGroup(session.Code));
+    }
+
+    private bool TryGetHostSession(string connectionId, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out GameSession? session) =>
+        _sessions.TryGetByConnection(connectionId, out session) && session.IsHost(connectionId);
+
+    private Task NotifyErrorAsync(string? connectionId, string error) =>
+        connectionId is null
+            ? Task.CompletedTask
+            : Client(connectionId).JoinError(new JoinErrorMessage(error));
+
+    /// <summary>
+    /// Stop gameplay timers and schedule deferred store removal so host/player can still
+    /// <c>RejoinHost</c>/<c>RejoinRoom</c> briefly to restore the Finished/review payload.
+    /// </summary>
+    private void ScheduleRoomCleanup(string code)
+    {
+        _scheduler.CancelGameplay(code);
+        _scheduler.ScheduleCleanup(code, RoomScheduler.FinishedRetention, _ =>
+        {
+            _sessions.Remove(code);
+            return Task.CompletedTask;
+        });
+    }
+
+    private async Task SendInventoryUpdateAsync(GameSession session, string nickname)
+    {
+        var state = session.GetPowerUpState(nickname);
+        var player = session.FindPlayer(nickname);
+        if (state is null || player is null || string.IsNullOrEmpty(player.ConnectionId))
+        {
+            return;
+        }
+
+        await Client(player.ConnectionId).InventoryUpdate(ToInventoryUpdateMessage(state));
+    }
+
+    private async Task BroadcastInventoryUpdatesAsync(GameSession session)
+    {
+        foreach (var player in session.Players.Where(p => p.IsConnected && p.ConnectionId.Length > 0))
+        {
+            var state = session.GetPowerUpState(player.Nickname);
+            if (state is not null)
+            {
+                await Client(player.ConnectionId).InventoryUpdate(ToInventoryUpdateMessage(state));
+            }
+        }
+    }
+
+    // ── Message mapping ───────────────────────────────────────────────────
+
+    private static QuestionStartedMessage ToQuestionStartedMessage(GameSession session, QuizQuestion q) =>
+        new(
+            session.QuestionIndex,
+            session.QuestionCount,
+            q.Text,
+            q.Options,
+            session.QuestionStartedAtUtc!.Value,
+            session.QuestionEndsAtUtc!.Value,
+            q.ImageUrl);
+
+    private static QuestionStartedMessage ToRaceQuestionStartedMessage(PlayerRaceSnapshot race) =>
+        new(
+            race.Index,
+            race.Order.Count,
+            race.Current!.Text,
+            race.Current.Options,
+            race.QuestionStartedAtUtc!.Value,
+            race.EndsAtUtc!.Value,
+            race.Current.ImageUrl);
+
+    private static LobbyStateMessage ToLobbyState(GameSession session)
+    {
+        var players = session.Players;
+        return new LobbyStateMessage(
+            players.Select(p => new LobbyPlayerDto(p.Nickname, p.IsConnected)).ToList(),
+            players.Count(p => p.IsConnected));
+    }
+
+    private static LeaderboardMessage ToLeaderboard(GameSession session) =>
+        new(
+            ToLeaderboardEntries(session),
+            session.QuestionIndex,
+            session.QuestionCount,
+            session.HasMoreQuestions);
+
+    private static List<LeaderboardEntryDto> ToLeaderboardEntries(GameSession session) =>
+        session.GetLeaderboard()
+            .Select(e => new LeaderboardEntryDto(e.Nickname, e.Score))
+            .ToList();
+
+    private static IReadOnlyList<AsyncScoreboardEntryDto> ToRaceScoreboard(GameSession session) =>
+        session.GetAsyncScoreboard()
+            .Select(e => new AsyncScoreboardEntryDto(e.Nickname, e.Score, e.AnsweredCount, e.Total))
+            .ToList();
+
+    private static IReadOnlyList<QuestionReviewDto> ToReview(GameSession session) =>
+        session.Review.Select(r => new QuestionReviewDto(
+            r.QuestionIndex,
+            r.Text,
+            r.Options,
+            r.CorrectIndex,
+            r.Counts,
+            r.AnsweredCount,
+            r.PlayerCount,
+            r.CorrectCount,
+            r.Explanation,
+            r.Tags.ToList(),
+            r.IhkPoints)).ToList();
+
+    private static GameFinishedMessage ToFinished(GameSession session)
+    {
+        IReadOnlyList<IhkResultDto>? ihk = null;
+        if (session.ExamMode)
+        {
+            ihk = session.GetIhkResults()
+                .Select(r => new IhkResultDto(r.Nickname, r.Points, r.Grade, r.Passed))
+                .ToList();
+        }
+
+        return new GameFinishedMessage(ToLeaderboardEntries(session), ToReview(session), session.ExamMode, ihk);
+    }
+
+    private static GameFinishedMessage ToRaceFinished(GameSession session) =>
+        new(ToLeaderboardEntries(session), ToReview(session), false, null);
+
+    private static InventoryUpdateMessage ToInventoryUpdateMessage(PowerUpStateSnapshot state) =>
+        new(
+            state.Inventory.ToDictionary(
+                kv => PowerUpIdParser.ToWire(kv.Key),
+                kv => kv.Value),
+            state.Streak);
+}

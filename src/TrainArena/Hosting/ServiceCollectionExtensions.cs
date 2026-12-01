@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TrainArena.Application;
 using TrainArena.Data;
 using TrainArena.Game;
 
@@ -6,7 +7,7 @@ namespace TrainArena.Hosting;
 
 internal static class ServiceCollectionExtensions
 {
-    /// <summary>Registers Razor Pages, SignalR, game services, image store and the SQLite database.</summary>
+    /// <summary>Registers Razor Pages, SignalR, game services (coordinator, store, scheduler), image store and the SQLite database.</summary>
     public static IServiceCollection AddTrainArena(
         this IServiceCollection services,
         IHostEnvironment environment,
@@ -23,6 +24,9 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<RoomCodeGenerator>();
         services.AddSingleton<GameSessionStore>();
         services.AddSingleton<RoomScheduler>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IQuizQuestionSource, EfQuizQuestionSource>();
+        services.AddSingleton<GameCoordinator>();
         services.AddSingleton(sp =>
             new QuestionImageStore(sp.GetRequiredService<IWebHostEnvironment>().ContentRootPath));
 
