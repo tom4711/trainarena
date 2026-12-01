@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using TrainArena.Application;
 using TrainArena.Data;
 using TrainArena.Data.Entities;
 using TrainArena.Pages.Editor;
@@ -131,7 +132,7 @@ public sealed class EditorImageLifecycleTests : IDisposable
 
         await using (var db = CreateDb())
         {
-            await new IndexModel(db, _images).OnPostDeleteAsync(_quizId);
+            await new IndexModel(new QuizEditorService(db, _images)).OnPostDeleteAsync(_quizId);
         }
 
         Assert.False(FileExists(path));
@@ -157,7 +158,7 @@ public sealed class EditorImageLifecycleTests : IDisposable
         return (await db.Questions.SingleAsync(q => q.Id == questionId)).ImagePath!;
     }
 
-    private EditModel Page(AppDbContext db) => new(db, _images);
+    private EditModel Page(AppDbContext db) => new(new QuizEditorService(db, _images));
 
     private AppDbContext CreateDb() =>
         new(new DbContextOptionsBuilder<AppDbContext>()

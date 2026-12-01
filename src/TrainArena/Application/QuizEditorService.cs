@@ -1,0 +1,338 @@
+using Microsoft.EntityFrameworkCore;
+using TrainArena.Data;
+using TrainArena.Data.Entities;
+
+namespace TrainArena.Application;
+
+/// <summary>Editor form fields for one question, as the host typed them.</summary>
+public sealed record QuestionInput(
+    string Text,
+    string? DisplayKind,
+    IReadOnlyList<string?> RawOptions,
+    int CorrectIndex,
+    int TimeLimitSeconds,
+    string? Explanation,
+    string? Tags,
+    int Points);
+
+/// <summary>An uploaded image file (stream, client file name and content type).</summary>
+public sealed record ImageUpload(Stream Content, string FileName, string ContentType);
+
+/// <summary>Outcome of an editor command: done, the quiz/question does not exist, or a user-facing error.</summary>
+public sealed record EditorResult(bool NotFound = false, string? Error = null, string? Info = null)
+{
+    public static readonly EditorResult Ok = new();
+    public static readonly EditorResult Missing = new(NotFound: true);
+    public static EditorResult Fail(string error) => new(Error: error);
+}
+
+/// <summary>
+/// Use cases of the quiz editor (#64): create, rename and delete quizzes; add, update, delete and
+/// import questions. Owns the persistence and keeps image files consistent with the database: new
+/// files are written before the save and removed again if it fails; replaced files are deleted only
+/// after the save succeeded (#66).
+/// </summary>
+public sealed class QuizEditorService
+{
+    private readonly AppDbContext _db;
+    private readonly QuestionImageStore _images;
+
+    public QuizEditorService(AppDbContext db, QuestionImageStore images)
+    {
+        _db = db;
+        _images = images;
+    }
+
+    // ── Quizzes ───────────────────────────────────────────────────────────
+
+    public Task<List<Quiz>> ListQuizzesAsync() =>
+        _db.Quizzes
+            .AsNoTracking()
+            .Include(q => q.Questions)
+            .OrderBy(q => q.Title)
+            .ToListAsync();
+
+    public Task<Quiz?> LoadQuizAsync(Guid id) =>
+        _db.Quizzes
+            .AsNoTracking()
+            .Include(q => q.Questions)
+            .FirstOrDefaultAsync(q => q.Id == id);
+
+    public async Task<(Guid? Id, string? Error)> CreateQuizAsync(string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            return (null, "Titel ist Pflicht.");
+        }
+
+        var quiz = new Quiz { Id = Guid.NewGuid(), Title = title.Trim() };
+        _db.Quizzes.Add(quiz);
+        await _db.SaveChangesAsync();
+        return (quiz.Id, null);
+    }
+
+    public async Task<EditorResult> RenameQuizAsync(Guid id, string? title)
+    {
+        var quiz = await _db.Quizzes.FindAsync(id);
+        if (quiz is null)
+        {
+            return EditorResult.Missing;
+        }
+
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            return EditorResult.Fail("Titel ist Pflicht.");
+        }
+
+        quiz.Title = title.Trim();
+        await _db.SaveChangesAsync();
+        return EditorResult.Ok;
+    }
+
+    /// <summary>Delete a quiz; its questions go by cascade, their images after the save.</summary>
+    public async Task DeleteQuizAsync(Guid id)
+    {
+        var quiz = await _db.Quizzes.FindAsync(id);
+        if (quiz is null)
+        {
+            return;
+        }
+
+        var images = new ImageChanges();
+        var paths = await _db.Questions
+            .Where(q => q.QuizId == id && q.ImagePath != null)
+            .Select(q => q.ImagePath!)
+            .ToListAsync();
+        paths.ForEach(images.MarkObsolete);
+        _db.Quizzes.Remove(quiz);
+        await SaveWithImagesAsync(images);
+    }
+
+    // ── Questions ─────────────────────────────────────────────────────────
+
+    public async Task<EditorResult> AddQuestionAsync(Guid quizId, QuestionInput input, ImageUpload? image)
+    {
+        if (!await _db.Quizzes.AnyAsync(q => q.Id == quizId))
+        {
+            return EditorResult.Missing;
+        }
+
+        var question = new Question { Id = Guid.NewGuid(), QuizId = quizId };
+        var images = new ImageChanges();
+        var error = await ApplyInputAsync(question, input, image, removeImage: false, images);
+        if (error is not null)
+        {
+            return EditorResult.Fail(error);
+        }
+
+        await SaveWithImagesAsync(images, async () =>
+        {
+            var maxSort = await _db.Questions
+                .Where(q => q.QuizId == quizId)
+                .MaxAsync(q => (int?)q.SortOrder);
+            question.SortOrder = maxSort is null ? 0 : maxSort.Value + 1;
+            _db.Questions.Add(question);
+        });
+        return EditorResult.Ok;
+    }
+
+    public async Task<EditorResult> UpdateQuestionAsync(
+        Guid quizId,
+        Guid questionId,
+        QuestionInput input,
+        ImageUpload? image,
+        bool removeImage)
+    {
+        var question = await _db.Questions.FirstOrDefaultAsync(q => q.Id == questionId && q.QuizId == quizId);
+        if (question is null)
+        {
+            return EditorResult.Missing;
+        }
+
+        var images = new ImageChanges();
+        var error = await ApplyInputAsync(question, input, image, removeImage, images);
+        if (error is not null)
+        {
+            return EditorResult.Fail(error);
+        }
+
+        await SaveWithImagesAsync(images);
+        return EditorResult.Ok;
+    }
+
+    public async Task DeleteQuestionAsync(Guid quizId, Guid questionId)
+    {
+        var question = await _db.Questions.FirstOrDefaultAsync(q => q.Id == questionId && q.QuizId == quizId);
+        if (question is null)
+        {
+            return;
+        }
+
+        // Delete the file only after the row is gone, so a failed save keeps the image.
+        var images = new ImageChanges();
+        images.MarkObsolete(question.ImagePath);
+        _db.Questions.Remove(question);
+        await SaveWithImagesAsync(images);
+    }
+
+    /// <summary>Import questions from a CSV or JSON file; all or nothing.</summary>
+    public async Task<EditorResult> ImportAsync(Guid quizId, string fileName, string content)
+    {
+        var quiz = await _db.Quizzes.Include(q => q.Questions).FirstOrDefaultAsync(q => q.Id == quizId);
+        if (quiz is null)
+        {
+            return EditorResult.Missing;
+        }
+
+        var parsed = QuizImport.ParseFile(fileName, content);
+        if (parsed.Questions.Count == 0)
+        {
+            return EditorResult.Fail(parsed.Errors.Count > 0
+                ? string.Join(" ", parsed.Errors)
+                : "Keine Fragen importiert.");
+        }
+
+        var sort = quiz.Questions.Count == 0 ? 0 : quiz.Questions.Max(q => q.SortOrder) + 1;
+        var images = new ImageChanges();
+        foreach (var q in parsed.Questions)
+        {
+            string? imagePath = null;
+            if (q.Image is not null)
+            {
+                try
+                {
+                    await using var ms = new MemoryStream(q.Image.Bytes);
+                    imagePath = await _images.SaveAsync(ms, q.Image.FileName, q.Image.ContentType);
+                    images.Written.Add(imagePath);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    // Nothing is saved for this import, so drop the images written so far.
+                    DeleteImages(images.Written);
+                    _db.ChangeTracker.Clear();
+                    return EditorResult.Fail($"Bild bei „{q.Text}“: {ex.Message}");
+                }
+            }
+
+            // Must use DbSet.Add (like AddQuestion): navigation Add + client Guid keys
+            // makes EF issue UPDATE for non-existent rows → DbUpdateConcurrencyException / HTTP 500.
+            _db.Questions.Add(QuizImport.ToEntity(q, quizId, sort++, imagePath));
+        }
+
+        await SaveWithImagesAsync(images);
+        var info = $"{parsed.Questions.Count} Fragen importiert."
+            + (parsed.Errors.Count > 0 ? $" ({parsed.Errors.Count} Einträge übersprungen.)" : "");
+        return new EditorResult(Info: info);
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Validates the input, handles the image (upload replaces, <paramref name="removeImage"/>
+    /// clears) and copies all fields onto <paramref name="question"/>. Returns an error message and
+    /// leaves the question untouched when validation or the image upload fails. Files are only
+    /// recorded in <paramref name="images"/>; <see cref="SaveWithImagesAsync"/> deletes them.
+    /// </summary>
+    private async Task<string?> ApplyInputAsync(
+        Question question,
+        QuestionInput input,
+        ImageUpload? image,
+        bool removeImage,
+        ImageChanges images)
+    {
+        var kind = string.Equals(input.DisplayKind, "TrueFalse", StringComparison.OrdinalIgnoreCase)
+            ? QuestionDisplayKind.TrueFalse
+            : QuestionDisplayKind.Mc;
+
+        IReadOnlyList<string?> raw = kind == QuestionDisplayKind.TrueFalse
+            ? [QuizRules.TrueLabel, QuizRules.FalseLabel, "", "", "", ""]
+            : input.RawOptions;
+        var options = QuizRules.CollectOptions(raw);
+
+        var error = QuizRules.ValidateQuestion(input.Text, options, input.CorrectIndex, kind);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        if (removeImage)
+        {
+            images.MarkObsolete(question.ImagePath);
+            question.ImagePath = null;
+        }
+        else if (image is not null)
+        {
+            try
+            {
+                var newPath = await _images.SaveAsync(image.Content, image.FileName, image.ContentType);
+                images.Written.Add(newPath);
+                images.MarkObsolete(question.ImagePath);
+                question.ImagePath = newPath;
+            }
+            catch (InvalidOperationException ex)
+            {
+                return ex.Message;
+            }
+        }
+
+        question.Text = input.Text.Trim();
+        question.DisplayKind = kind;
+        question.CorrectIndex = input.CorrectIndex;
+        question.TimeLimitSeconds = QuizRules.NormalizeTimeLimit(input.TimeLimitSeconds);
+        question.Explanation = QuizRules.NormalizeExplanation(input.Explanation);
+
+        var tagStorage = QuestionTags.NormalizeStorage(input.Tags);
+        question.Tags = string.IsNullOrEmpty(tagStorage) ? null : tagStorage;
+        question.Points = QuizRules.NormalizePoints(input.Points);
+        QuizRules.ApplyOptions(question, options);
+        return null;
+    }
+
+    /// <summary>
+    /// Run <paramref name="beforeSave"/> and save. If anything fails, the files written for this
+    /// request are removed again (no orphans) and the old files stay (no lost images); on success the
+    /// replaced files are deleted.
+    /// </summary>
+    private async Task SaveWithImagesAsync(ImageChanges images, Func<Task>? beforeSave = null)
+    {
+        try
+        {
+            if (beforeSave is not null)
+            {
+                await beforeSave();
+            }
+
+            await _db.SaveChangesAsync();
+        }
+        catch
+        {
+            DeleteImages(images.Written);
+            throw;
+        }
+
+        DeleteImages(images.Obsolete);
+    }
+
+    private void DeleteImages(IEnumerable<string> paths)
+    {
+        foreach (var path in paths)
+        {
+            _images.TryDelete(path);
+        }
+    }
+
+    /// <summary>Image files touched by one editor command.</summary>
+    private sealed class ImageChanges
+    {
+        public List<string> Written { get; } = [];
+        public List<string> Obsolete { get; } = [];
+
+        public void MarkObsolete(string? path)
+        {
+            if (!string.IsNullOrWhiteSpace(path))
+            {
+                Obsolete.Add(path);
+            }
+        }
+    }
+}
