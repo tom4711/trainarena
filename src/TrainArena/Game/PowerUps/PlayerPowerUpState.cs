@@ -1,6 +1,6 @@
 namespace TrainArena.Game.PowerUps;
 
-public sealed class PlayerPowerUpState
+internal sealed class PlayerPowerUpState
 {
     public Dictionary<PowerUpId, int> Inventory { get; } = new();
     public int Streak { get; set; }

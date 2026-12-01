@@ -315,10 +315,10 @@ public class AsyncRaceSessionTests
     }
 
     [Fact]
-    public void ApplyStreakRewardForPlayer_GrantsAfterAsyncCorrectStreak()
+    public void SubmitAsyncAnswer_GrantsStreakRewardAfterCorrectStreak()
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
-        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, asyncRaceEnabled: true);
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, asyncRaceEnabled: true, random: new Random(0));
         s.SetQuestions(
         [
             new QuizQuestion { Text = "Q1", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 },
@@ -328,15 +328,40 @@ public class AsyncRaceSessionTests
         Assert.True(s.StartAsyncRace(DateTimeOffset.UtcNow).ok);
         var now = DateTimeOffset.UtcNow;
         var q1 = s.GetRaceState("Ada")!.Current!;
-        Assert.True(s.SubmitAsyncAnswer("Ada", q1.CorrectIndex, now).Ok);
-        s.ApplyStreakRewardForPlayer("Ada", true, new Random(0));
+        var first = s.SubmitAsyncAnswer("Ada", q1.CorrectIndex, now);
+        Assert.True(first.Ok);
+        Assert.Null(first.StreakGrant);
         Assert.Equal(1, s.GetPowerUpState("Ada")!.Streak);
 
         var q2 = s.GetRaceState("Ada")!.Current!;
-        Assert.True(s.SubmitAsyncAnswer("Ada", q2.CorrectIndex, now).Ok);
-        var grants = s.ApplyStreakRewardForPlayer("Ada", true, new Random(0));
-        Assert.Single(grants);
+        var second = s.SubmitAsyncAnswer("Ada", q2.CorrectIndex, now);
+        Assert.True(second.Ok);
+        Assert.NotNull(second.StreakGrant);
+        Assert.Equal("Ada", second.StreakGrant!.Nickname);
         Assert.Equal(2, s.GetPowerUpState("Ada")!.Streak);
+    }
+
+    [Fact]
+    public void TryTimeoutAsyncPlayer_ResetsStreak()
+    {
+        var cfg = PowerUpRoomConfig.CreateDefault();
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, asyncRaceEnabled: true);
+        s.SetQuestions(
+        [
+            new QuizQuestion { Text = "Q1", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 },
+            new QuizQuestion { Text = "Q2", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 },
+            new QuizQuestion { Text = "Q3", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 },
+        ]);
+        s.TryJoin("Ada", "c1");
+        Assert.True(s.StartAsyncRace(DateTimeOffset.UtcNow).ok);
+        var q1 = s.GetRaceState("Ada")!.Current!;
+        Assert.True(s.SubmitAsyncAnswer("Ada", q1.CorrectIndex, DateTimeOffset.UtcNow).Ok);
+        Assert.Equal(1, s.GetPowerUpState("Ada")!.Streak);
+
+        var endsAt = s.GetRaceState("Ada")!.EndsAtUtc!.Value;
+        var (timedOut, _) = s.TryTimeoutAsyncPlayer("Ada", endsAt);
+        Assert.True(timedOut);
+        Assert.Equal(0, s.GetPowerUpState("Ada")!.Streak);
     }
 
     [Fact]
