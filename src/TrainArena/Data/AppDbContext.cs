@@ -43,75 +43,13 @@ public sealed class AppDbContext : DbContext
     }
 
     /// <summary>
-    /// EnsureCreated does not add columns to existing DBs — patch ImagePath if missing.
+    /// Bring the database to the current schema with EF Core migrations (#74). Databases created by
+    /// the old EnsureCreated setup have no migration history; they are patched to the InitialCreate
+    /// schema once, marked as migrated, and then follow the normal migration path.
     /// </summary>
     public async Task EnsureSchemaAsync(CancellationToken ct = default)
     {
-        await Database.EnsureCreatedAsync(ct);
-        await using var conn = Database.GetDbConnection();
-        if (conn.State != System.Data.ConnectionState.Open)
-        {
-            await conn.OpenAsync(ct);
-        }
-
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "PRAGMA table_info('Questions');";
-        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using (var reader = await cmd.ExecuteReaderAsync(ct))
-        {
-            while (await reader.ReadAsync(ct))
-            {
-                columns.Add(reader.GetString(1));
-            }
-        }
-
-        if (!columns.Contains("ImagePath"))
-        {
-            await using var alter = conn.CreateCommand();
-            alter.CommandText = "ALTER TABLE Questions ADD COLUMN ImagePath TEXT NULL;";
-            await alter.ExecuteNonQueryAsync(ct);
-        }
-
-        if (!columns.Contains("Option4"))
-        {
-            await using var alter = conn.CreateCommand();
-            alter.CommandText = "ALTER TABLE Questions ADD COLUMN Option4 TEXT NOT NULL DEFAULT '';";
-            await alter.ExecuteNonQueryAsync(ct);
-        }
-
-        if (!columns.Contains("Option5"))
-        {
-            await using var alter = conn.CreateCommand();
-            alter.CommandText = "ALTER TABLE Questions ADD COLUMN Option5 TEXT NOT NULL DEFAULT '';";
-            await alter.ExecuteNonQueryAsync(ct);
-        }
-
-        if (!columns.Contains("DisplayKind"))
-        {
-            await using var alter = conn.CreateCommand();
-            alter.CommandText = "ALTER TABLE Questions ADD COLUMN DisplayKind INTEGER NOT NULL DEFAULT 0;";
-            await alter.ExecuteNonQueryAsync(ct);
-        }
-
-        if (!columns.Contains("Explanation"))
-        {
-            await using var alter = conn.CreateCommand();
-            alter.CommandText = "ALTER TABLE Questions ADD COLUMN Explanation TEXT NULL;";
-            await alter.ExecuteNonQueryAsync(ct);
-        }
-
-        if (!columns.Contains("Tags"))
-        {
-            await using var alter = conn.CreateCommand();
-            alter.CommandText = "ALTER TABLE Questions ADD COLUMN Tags TEXT NULL;";
-            await alter.ExecuteNonQueryAsync(ct);
-        }
-
-        if (!columns.Contains("Points"))
-        {
-            await using var alter = conn.CreateCommand();
-            alter.CommandText = "ALTER TABLE Questions ADD COLUMN Points INTEGER NOT NULL DEFAULT 0;";
-            await alter.ExecuteNonQueryAsync(ct);
-        }
+        await LegacySchema.BaselineAsync(this, ct);
+        await Database.MigrateAsync(ct);
     }
 }
