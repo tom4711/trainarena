@@ -390,6 +390,10 @@ public sealed class GameCoordinator
             return;
         }
 
+        // Stop this question's end timer before any await: the room is already on the leaderboard,
+        // so a fast NextQuestion could otherwise start a new question whose timer we would cancel.
+        _scheduler.CancelQuestionOrAsync(session.Code);
+
         var room = Room(session);
         await room.QuestionEnded(new QuestionEndedMessage(
             closed.CorrectIndex,
@@ -398,8 +402,6 @@ public sealed class GameCoordinator
             closed.Explanation));
         await BroadcastInventoryUpdatesAsync(session);
         await room.Leaderboard(ToLeaderboard(session));
-
-        _scheduler.CancelQuestionOrAsync(session.Code);
         await ScheduleAutoAdvanceAsync(session);
     }
 
