@@ -201,14 +201,12 @@ public sealed class EditModel : PageModel
         question.Text = form.Text.Trim();
         question.DisplayKind = kind;
         question.CorrectIndex = form.CorrectIndex;
-        question.TimeLimitSeconds = form.TimeLimitSeconds <= 0 ? 20 : form.TimeLimitSeconds;
-
-        var explanation = string.IsNullOrWhiteSpace(form.Explanation) ? null : form.Explanation.Trim();
-        question.Explanation = explanation is { Length: > 2000 } ? explanation[..2000] : explanation;
+        question.TimeLimitSeconds = QuizRules.NormalizeTimeLimit(form.TimeLimitSeconds);
+        question.Explanation = QuizRules.NormalizeExplanation(form.Explanation);
 
         var tagStorage = QuestionTags.NormalizeStorage(form.Tags);
         question.Tags = string.IsNullOrEmpty(tagStorage) ? null : tagStorage;
-        question.Points = form.Points < 0 ? 0 : form.Points;
+        question.Points = QuizRules.NormalizePoints(form.Points);
         QuizRules.ApplyOptions(question, options);
         return null;
     }

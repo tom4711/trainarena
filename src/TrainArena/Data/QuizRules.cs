@@ -9,6 +9,35 @@ public static class QuizRules
     public const string TrueLabel = "Wahr";
     public const string FalseLabel = "Falsch";
 
+    public const int DefaultTimeLimitSeconds = 20;
+    public const int MinTimeLimitSeconds = 5;
+    public const int MaxTimeLimitSeconds = 120;
+    public const int MaxExplanationLength = 2000;
+
+    /// <summary>
+    /// The one rule for a question's time limit (editor, CSV/JSON import, runtime): missing or
+    /// non-positive values get the default, everything else is clamped to 5–120 s.
+    /// </summary>
+    public static int NormalizeTimeLimit(int? seconds) =>
+        seconds is null or <= 0
+            ? DefaultTimeLimitSeconds
+            : Math.Clamp(seconds.Value, MinTimeLimitSeconds, MaxTimeLimitSeconds);
+
+    /// <summary>Trimmed explanation (max. 2000 characters), or null when empty.</summary>
+    public static string? NormalizeExplanation(string? explanation)
+    {
+        if (string.IsNullOrWhiteSpace(explanation))
+        {
+            return null;
+        }
+
+        var trimmed = explanation.Trim();
+        return trimmed.Length > MaxExplanationLength ? trimmed[..MaxExplanationLength] : trimmed;
+    }
+
+    /// <summary>IHK weight of a question; missing or negative values become 0.</summary>
+    public static int NormalizePoints(int? points) => points is > 0 ? points.Value : 0;
+
     /// <summary>
     /// Trims each slot and drops trailing empty slots. Interior empties are kept as "" so
     /// <see cref="ValidateQuestion"/> reports the gap instead of silently losing later options.

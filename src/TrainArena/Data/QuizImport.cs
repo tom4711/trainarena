@@ -110,13 +110,11 @@ public static class QuizImport
                 continue;
             }
 
-            var seconds = 20;
-            if (!string.IsNullOrWhiteSpace(timeRaw)
+            int? rawSeconds = !string.IsNullOrWhiteSpace(timeRaw)
                 && int.TryParse(timeRaw.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
-                && parsed is >= 5 and <= 120)
-            {
-                seconds = parsed;
-            }
+                    ? parsed
+                    : null;
+            var seconds = QuizRules.NormalizeTimeLimit(rawSeconds);
 
             questions.Add(new ImportedQuestion(
                 text.Trim(),
@@ -141,13 +139,13 @@ public static class QuizImport
             QuizId = quizId,
             Text = q.Text,
             CorrectIndex = q.CorrectIndex,
-            TimeLimitSeconds = q.TimeLimitSeconds,
+            TimeLimitSeconds = QuizRules.NormalizeTimeLimit(q.TimeLimitSeconds),
             SortOrder = sortOrder,
             DisplayKind = q.DisplayKind,
             ImagePath = imagePath,
-            Explanation = string.IsNullOrWhiteSpace(q.Explanation) ? null : q.Explanation.Trim(),
+            Explanation = QuizRules.NormalizeExplanation(q.Explanation),
             Tags = QuestionTags.NormalizeStorage(q.Tags),
-            Points = q.Points < 0 ? 0 : q.Points,
+            Points = QuizRules.NormalizePoints(q.Points),
         };
         if (string.IsNullOrEmpty(entity.Tags))
         {
