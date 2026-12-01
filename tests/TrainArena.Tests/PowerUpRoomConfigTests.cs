@@ -24,7 +24,7 @@ public class PowerUpRoomConfigTests
     public void Validate_RejectsNegativeStreak()
     {
         var c = PowerUpRoomConfig.CreateDefault();
-        c.StreakRewardEvery = -1;
+        c = c with { StreakRewardEvery = -1 };
         Assert.NotNull(c.Validate());
     }
 

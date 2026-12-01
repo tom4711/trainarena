@@ -56,3 +56,39 @@ public class GameSessionSnapshotTests
         Assert.Null(s.FindPlayerByConnection("nobody"));
     }
 }
+
+/// <summary>Room configuration is immutable; the session never mutates its inputs (#69).</summary>
+public class RoomConfigImmutabilityTests
+{
+    [Fact]
+    public void ExamSession_DisablesPowerUps_WithoutMutatingInput()
+    {
+        var cfg = PowerUpRoomConfig.CreateDefault();
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, mode: GameMode.Exam);
+
+        Assert.False(s.PowerUpConfig.Enabled);
+        Assert.False(s.PowerUpConfig.HostEventsEnabled);
+        Assert.True(cfg.Enabled);
+        Assert.True(cfg.HostEventsEnabled);
+    }
+
+    [Fact]
+    public void RaceSession_DisablesAutoAdvance_WithoutMutatingInput()
+    {
+        var auto = new AutoAdvanceOptions { Enabled = true, DelaySeconds = 3 };
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), autoAdvance: auto, mode: GameMode.Race);
+
+        Assert.False(s.AutoAdvance.Enabled);
+        Assert.True(auto.Enabled);
+    }
+
+    [Fact]
+    public void WithStarter_ReturnsCopy()
+    {
+        var cfg = PowerUpRoomConfig.CreateDefault();
+        var changed = cfg.WithStarter(PowerUpId.ExtraTime, 2);
+
+        Assert.Equal(0, cfg.Starter[PowerUpId.ExtraTime]);
+        Assert.Equal(2, changed.Starter[PowerUpId.ExtraTime]);
+    }
+}

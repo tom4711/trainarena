@@ -82,8 +82,8 @@ public class QuestionReviewTests
     public void Reveal_DisruptedCorrectPick_CountsAsCorrect()
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
-        cfg.Starter[PowerUpId.Disrupt] = 1;
-        cfg.Starter[PowerUpId.Shield] = 0;
+        cfg = cfg.WithStarter(PowerUpId.Disrupt, 1);
+        cfg = cfg.WithStarter(PowerUpId.Shield, 0);
         var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg);
         s.TryJoin("Ada", "p1");
         s.TryJoin("Bob", "p2");

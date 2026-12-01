@@ -7,7 +7,7 @@ using TrainArena.Data;
 
 namespace TrainArena.Tests;
 
-public sealed class TrainArenaWebAppFactory : WebApplicationFactory<Program>
+public class TrainArenaWebAppFactory : WebApplicationFactory<Program>
 {
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"trainarena-tests-{Guid.NewGuid():N}.db");
 

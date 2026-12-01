@@ -59,19 +59,17 @@ public sealed class GameSession
         Mode = mode;
         _random = random ?? Random.Shared;
 
+        // Exam rooms never use power-ups and race rooms never auto-advance. The inputs are
+        // immutable, so the session keeps adjusted copies instead of mutating the caller's objects.
         var pu = powerUpConfig ?? PowerUpRoomConfig.CreateDefault();
         if (mode == GameMode.Exam)
         {
-            pu.Enabled = false;
-            pu.HostEventsEnabled = false;
+            pu = pu with { Enabled = false, HostEventsEnabled = false };
         }
 
         _powerUps = new PowerUpEngine(pu, _random);
-        AutoAdvance = autoAdvance ?? AutoAdvanceOptions.CreateDefault();
-        if (mode == GameMode.Race)
-        {
-            AutoAdvance.Enabled = false;
-        }
+        var autoAdvanceOptions = autoAdvance ?? AutoAdvanceOptions.CreateDefault();
+        AutoAdvance = mode == GameMode.Race ? autoAdvanceOptions with { Enabled = false } : autoAdvanceOptions;
     }
 
     public PowerUpRoomConfig PowerUpConfig => _powerUps.Config;

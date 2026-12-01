@@ -1,14 +1,22 @@
 namespace TrainArena.Game.PowerUps;
 
-public sealed class PowerUpRoomConfig
+/// <summary>
+/// Power-up settings of one room. Immutable: derive variants with <c>with</c> or
+/// <see cref="WithStarter"/>; <see cref="Validate"/> checks host input before a room is created.
+/// </summary>
+public sealed record PowerUpRoomConfig
 {
-    public bool Enabled { get; set; } = true;
-    public Dictionary<PowerUpId, int> Starter { get; set; } = new();
-    public int StreakRewardEvery { get; set; } = 2;
-    public List<PowerUpId> StreakRewardPool { get; set; } = new();
-    public int MaxStackPerType { get; set; } = 3;
-    public bool HostEventsEnabled { get; set; } = true;
-    public int MaxHostEventPerQuestion { get; set; } = 1;
+    public bool Enabled { get; init; } = true;
+    public IReadOnlyDictionary<PowerUpId, int> Starter { get; init; } = new Dictionary<PowerUpId, int>();
+    public int StreakRewardEvery { get; init; } = 2;
+    public IReadOnlyList<PowerUpId> StreakRewardPool { get; init; } = [];
+    public int MaxStackPerType { get; init; } = 3;
+    public bool HostEventsEnabled { get; init; } = true;
+    public int MaxHostEventPerQuestion { get; init; } = 1;
+
+    /// <summary>Copy with the starter count of <paramref name="id"/> set to <paramref name="count"/>.</summary>
+    public PowerUpRoomConfig WithStarter(PowerUpId id, int count) =>
+        this with { Starter = new Dictionary<PowerUpId, int>(Starter) { [id] = count } };
 
     public static PowerUpRoomConfig CreateDefault() => new()
     {

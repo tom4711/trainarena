@@ -8,8 +8,8 @@ public class PowerUpDisruptTests
     private static (GameSession s, QuizQuestion q) TwoPlayerRoom(PowerUpRoomConfig? config = null)
     {
         var cfg = config ?? PowerUpRoomConfig.CreateDefault();
-        cfg.Starter[PowerUpId.Disrupt] = 1;
-        cfg.Starter[PowerUpId.Shield] = 1;
+        cfg = cfg.WithStarter(PowerUpId.Disrupt, 1);
+        cfg = cfg.WithStarter(PowerUpId.Shield, 1);
         var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg);
         s.TryJoin("Ada", "p1");
         s.TryJoin("Bob", "p2");

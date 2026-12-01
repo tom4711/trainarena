@@ -16,7 +16,7 @@ public class ExamModeSessionTests
     public void ExamMode_DisablesPowerUps_AndScoresIhkWeights()
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
-        cfg.Enabled = true;
+        cfg = cfg with { Enabled = true };
         var s = new GameSession("EXAM01", "host", Guid.NewGuid(), cfg, mode: GameMode.Exam);
         Assert.False(s.PowerUpConfig.Enabled);
         Assert.True(s.ExamMode);

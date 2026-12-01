@@ -23,7 +23,7 @@ public class PowerUpInventoryTests
     public void TryJoin_WhenDisabled_StillJoinsWithEmptyInventory()
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
-        cfg.Enabled = false;
+        cfg = cfg with { Enabled = false };
         var session = new GameSession("ABC123", "host1", Guid.NewGuid(), cfg);
         Assert.True(session.TryJoin("Ada", "c1").ok);
         var state = session.GetPowerUpState("Ada")!;
