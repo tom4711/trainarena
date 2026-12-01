@@ -9,8 +9,13 @@ namespace TrainArena.Pages.Editor;
 public sealed class IndexModel : PageModel
 {
     private readonly AppDbContext _db;
+    private readonly QuestionImageStore _images;
 
-    public IndexModel(AppDbContext db) => _db = db;
+    public IndexModel(AppDbContext db, QuestionImageStore images)
+    {
+        _db = db;
+        _images = images;
+    }
 
     public IList<Quiz> Quizzes { get; private set; } = new List<Quiz>();
 
@@ -47,8 +52,18 @@ public sealed class IndexModel : PageModel
         var quiz = await _db.Quizzes.FindAsync(id);
         if (quiz is not null)
         {
+            // Questions are removed by cascade; their image files are deleted after the save
+            // succeeded, so nothing is orphaned and a failed delete keeps the images.
+            var imagePaths = await _db.Questions
+                .Where(q => q.QuizId == id && q.ImagePath != null)
+                .Select(q => q.ImagePath!)
+                .ToListAsync();
             _db.Quizzes.Remove(quiz);
             await _db.SaveChangesAsync();
+            foreach (var path in imagePaths)
+            {
+                _images.TryDelete(path);
+            }
         }
 
         return RedirectToPage();

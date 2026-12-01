@@ -84,9 +84,16 @@ public sealed class QuestionImageStore
         }
 
         var physical = Path.Combine(UploadsPhysicalPath, name);
-        if (File.Exists(physical))
+        try
         {
-            File.Delete(physical);
+            if (File.Exists(physical))
+            {
+                File.Delete(physical);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Best effort: a leftover file is harmless, failing the (already saved) request is not.
         }
     }
 
