@@ -32,7 +32,7 @@ public class GameSessionTransitionTests
         var session = ReadyLobby("Azubi1");
         var (ok, error, _) = session.SubmitAnswer("p0", 0, DateTimeOffset.UtcNow);
         Assert.False(ok);
-        Assert.Equal(GameErrors.NoActiveQuestion, error);
+        Assert.Equal(GameError.NoActiveQuestion, error);
         Assert.Equal(GamePhase.Lobby, session.Phase);
     }
 
@@ -45,7 +45,7 @@ public class GameSessionTransitionTests
 
         var (ok, error) = session.StartQuestion(Q("Two"), now);
         Assert.False(ok);
-        Assert.Equal(GameErrors.CannotStartQuestion, error);
+        Assert.Equal(GameError.CannotStartQuestion, error);
         Assert.Equal(GamePhase.QuestionActive, session.Phase);
     }
 
@@ -86,7 +86,7 @@ public class GameSessionTransitionTests
 
         var (ok, error) = session.TryFinish();
         Assert.False(ok);
-        Assert.Equal(GameErrors.MoreQuestions, error);
+        Assert.Equal(GameError.MoreQuestions, error);
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public class GameSessionTransitionTests
 
         var (ok, error, _) = session.SubmitAnswer("p0", 0, t0.AddSeconds(1));
         Assert.False(ok);
-        Assert.Equal(GameErrors.NoActiveQuestion, error);
+        Assert.Equal(GameError.NoActiveQuestion, error);
     }
 
     [Fact]

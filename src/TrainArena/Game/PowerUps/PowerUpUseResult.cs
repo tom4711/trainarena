@@ -6,5 +6,4 @@ public sealed record PowerUpUseResult(
     DateTimeOffset? NewEndsAtUtc,
     string? ActorNickname = null,
     string? TargetNickname = null,
-    bool BlockedByShield = false,
-    string? FxKind = null);
+    bool BlockedByShield = false);

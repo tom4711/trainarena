@@ -1,0 +1,62 @@
+using TrainArena.Game;
+
+namespace TrainArena.Application;
+
+/// <summary>German user-facing text for <see cref="GameError"/> codes (translation at the edge, #70).</summary>
+public static class GameErrorMessages
+{
+    public static string For(GameError error) => error switch
+    {
+        GameError.NicknameRequired => "Nickname erforderlich",
+        GameError.NicknameTaken => "Nickname bereits vergeben",
+        GameError.UnknownNickname => "Unbekannter Nickname in diesem Raum",
+        GameError.GameAlreadyStarted => "Spiel bereits gestartet",
+        GameError.NeedPlayer => "Mindestens ein Spieler nötig",
+        GameError.NoPlayers => "Keine Spieler",
+        GameError.NoQuestions => "Keine Fragen",
+        GameError.NoActiveQuestion => "Keine aktive Frage",
+        GameError.QuestionEnded => "Frage bereits beendet",
+        GameError.NotInRoom => "Nicht in diesem Raum",
+        GameError.AlreadyAnswered => "Bereits geantwortet",
+        GameError.InvalidOption => "Ungültige Antwortoption",
+        GameError.PowerUpsDisabled => "Power-Ups sind deaktiviert",
+        GameError.HostEventsDisabled => "Host-Arena-Events sind deaktiviert",
+        GameError.NotAPlayer => "Kein Spieler in diesem Raum",
+        GameError.NoPowerUpsLeft => "Keine Power-Ups übrig",
+        GameError.NotPlayerPowerUp => "Kein Spieler-Power-Up",
+        GameError.NotHostEvent => "Kein Host-Arena-Event",
+        GameError.HostOnly => "Nur der Host kann Arena-Events auslösen",
+        GameError.HostBudgetExhausted => "Host-Event-Kontingent für diese Frage aufgebraucht",
+        GameError.UnknownHostEvent => "Unbekanntes Host-Arena-Event",
+        GameError.UnknownPowerUp => "Unbekanntes Power-Up",
+        GameError.PowerUpFailed => "Power-Up fehlgeschlagen",
+        GameError.ArenaEventFailed => "Arena-Event fehlgeschlagen",
+        GameError.SelfEffectAlreadyUsed => "Selbst-Effekt in dieser Frage bereits genutzt",
+        GameError.TargetNotFound => "Ziel nicht gefunden",
+        GameError.NoValidTarget => "Kein gültiges Ziel",
+        GameError.InvalidTarget => "Ungültiges Ziel",
+        GameError.FiftyFiftyNeedsOptions => "50/50 braucht mindestens 3 Optionen",
+        GameError.WrongPhase => "In dieser Phase nicht möglich",
+        GameError.FinishOnlyLeaderboard => "Abschluss nur von der Rangliste",
+        GameError.MoreQuestions => "Es sind noch Fragen übrig",
+        GameError.NoRaceMode => "Kein Async-Modus",
+        GameError.NoRace => "Kein Async-Rennen aktiv",
+        GameError.QuestionAlreadyAdvanced => "Frage bereits weitergeschaltet",
+        GameError.InvalidPhase => "Ungültige Phase",
+        GameError.InvalidCorrectIndex => "Ungültiger Index der richtigen Antwort",
+        GameError.OptionsRange => "Frage muss 2–6 Optionen haben",
+        GameError.CannotStartQuestion => "Frage kann in der aktuellen Phase nicht gestartet werden",
+        GameError.CannotStart => "Start nicht möglich",
+        GameError.NoQuestionAvailable => "Keine Frage verfügbar",
+        GameError.RoomNotFound => "Raum nicht gefunden",
+        GameError.QuizNotFoundOrEmpty => "Quiz nicht gefunden oder leer",
+        GameError.QuizHasNoQuestions => "Quiz hat keine Fragen",
+        GameError.JoinFailed => "Beitritt fehlgeschlagen",
+        GameError.ReconnectFailed => "Reconnect fehlgeschlagen",
+        GameError.FinishFailed => "Abschluss nicht möglich",
+        GameError.RaceExamIncompatible => "Async-Rennen und Prüfungsmodus sind nicht kombinierbar.",
+        GameError.RaceAutoAdvanceIncompatible => "Async-Rennen und Auto-Advance sind nicht kombinierbar.",
+        GameError.NoQuestionsForTags => "Keine Fragen für die gewählten Tags.",
+        _ => error.ToString(),
+    };
+}

@@ -11,7 +11,7 @@ public interface IQuizQuestionSource
     /// Questions of <paramref name="quizId"/> in sort order, filtered by <paramref name="tags"/> when any
     /// are given. Returns a user-facing error when the quiz is missing/empty or no question matches.
     /// </summary>
-    Task<(IReadOnlyList<QuizQuestion> Questions, string? Error)> LoadForRoomAsync(
+    Task<(IReadOnlyList<QuizQuestion> Questions, GameError? Error)> LoadForRoomAsync(
         Guid quizId,
         IReadOnlyList<string> tags,
         CancellationToken ct = default);
@@ -27,7 +27,7 @@ public sealed class EfQuizQuestionSource : IQuizQuestionSource
         _scopeFactory = scopeFactory;
     }
 
-    public async Task<(IReadOnlyList<QuizQuestion> Questions, string? Error)> LoadForRoomAsync(
+    public async Task<(IReadOnlyList<QuizQuestion> Questions, GameError? Error)> LoadForRoomAsync(
         Guid quizId,
         IReadOnlyList<string> tags,
         CancellationToken ct = default)
@@ -41,7 +41,7 @@ public sealed class EfQuizQuestionSource : IQuizQuestionSource
 
         if (quiz is null || quiz.Questions.Count == 0)
         {
-            return (Array.Empty<QuizQuestion>(), GameErrors.QuizNotFoundOrEmpty);
+            return (Array.Empty<QuizQuestion>(), GameError.QuizNotFoundOrEmpty);
         }
 
         var questions = quiz.Questions
@@ -52,7 +52,7 @@ public sealed class EfQuizQuestionSource : IQuizQuestionSource
 
         if (questions.Count == 0)
         {
-            return (Array.Empty<QuizQuestion>(), GameErrors.NoQuestionsForTags);
+            return (Array.Empty<QuizQuestion>(), GameError.NoQuestionsForTags);
         }
 
         return (questions, null);

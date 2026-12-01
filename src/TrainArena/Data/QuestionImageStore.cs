@@ -35,12 +35,12 @@ public sealed class QuestionImageStore
     {
         if (string.IsNullOrWhiteSpace(contentType) || !AllowedContentTypes.Contains(contentType))
         {
-            throw new InvalidOperationException("Nur Bilder (JPEG, PNG, WebP, GIF) erlaubt.");
+            throw new ImageRejectedException("Nur Bilder (JPEG, PNG, WebP, GIF) erlaubt.");
         }
 
         if (content.CanSeek && content.Length > _maxBytes)
         {
-            throw new InvalidOperationException($"Bild zu groß (max. {_maxBytes / (1024 * 1024)} MB).");
+            throw new ImageRejectedException($"Bild zu groß (max. {_maxBytes / (1024 * 1024)} MB).");
         }
 
         var ext = ExtensionFor(contentType, fileName);
@@ -60,7 +60,7 @@ public sealed class QuestionImageStore
                 {
                     fs.Close();
                     File.Delete(physical);
-                    throw new InvalidOperationException($"Bild zu groß (max. {_maxBytes / (1024 * 1024)} MB).");
+                    throw new ImageRejectedException($"Bild zu groß (max. {_maxBytes / (1024 * 1024)} MB).");
                 }
 
                 await fs.WriteAsync(buffer.AsMemory(0, read), ct);
@@ -117,3 +117,6 @@ public sealed class QuestionImageStore
         };
     }
 }
+
+/// <summary>The uploaded file is not an allowed image or too large; the message is shown to the host.</summary>
+public sealed class ImageRejectedException(string message) : Exception(message);

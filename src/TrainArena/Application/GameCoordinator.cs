@@ -55,7 +55,7 @@ public sealed class GameCoordinator
         var (questions, loadError) = await _questions.LoadForRoomAsync(quizId, options!.QuestionTags);
         if (loadError is not null)
         {
-            await caller.JoinError(new JoinErrorMessage(loadError));
+            await caller.JoinError(new JoinErrorMessage(Text(loadError.Value)));
             return;
         }
 
@@ -72,14 +72,14 @@ public sealed class GameCoordinator
         var caller = Client(connectionId);
         if (!_sessions.TryGet(code, out var session))
         {
-            await caller.JoinError(new JoinErrorMessage(GameErrors.RoomNotFound));
+            await caller.JoinError(new JoinErrorMessage(Text(GameError.RoomNotFound)));
             return;
         }
 
         var (ok, error) = session.TryJoin(nickname, connectionId);
         if (!ok)
         {
-            await caller.JoinError(new JoinErrorMessage(error ?? GameErrors.JoinFailed));
+            await caller.JoinError(new JoinErrorMessage(Text(error ?? GameError.JoinFailed)));
             return;
         }
 
@@ -95,14 +95,14 @@ public sealed class GameCoordinator
         var caller = Client(connectionId);
         if (!_sessions.TryGet(code, out var session))
         {
-            await caller.JoinError(new JoinErrorMessage(GameErrors.RoomNotFound));
+            await caller.JoinError(new JoinErrorMessage(Text(GameError.RoomNotFound)));
             return;
         }
 
         var (ok, error) = session.TryRejoin(nickname, connectionId);
         if (!ok)
         {
-            await caller.JoinError(new JoinErrorMessage(error ?? GameErrors.ReconnectFailed));
+            await caller.JoinError(new JoinErrorMessage(Text(error ?? GameError.ReconnectFailed)));
             return;
         }
 
@@ -118,7 +118,7 @@ public sealed class GameCoordinator
         var caller = Client(connectionId);
         if (!_sessions.TryGet(code, out var session))
         {
-            await caller.JoinError(new JoinErrorMessage(GameErrors.RoomNotFound));
+            await caller.JoinError(new JoinErrorMessage(Text(GameError.RoomNotFound)));
             return;
         }
 
@@ -175,7 +175,7 @@ public sealed class GameCoordinator
 
         if (session.QuestionCount == 0)
         {
-            await Client(connectionId).JoinError(new JoinErrorMessage(GameErrors.QuizHasNoQuestions));
+            await Client(connectionId).JoinError(new JoinErrorMessage(Text(GameError.QuizHasNoQuestions)));
             return;
         }
 
@@ -204,26 +204,26 @@ public sealed class GameCoordinator
         var caller = Client(connectionId);
         if (!_sessions.TryGetByConnection(connectionId, out var session))
         {
-            await caller.PowerUpError(new PowerUpErrorMessage(GameErrors.NotInRoom));
+            await caller.PowerUpError(new PowerUpErrorMessage(Text(GameError.NotInRoom)));
             return;
         }
 
         if (!session.IsHost(connectionId))
         {
-            await caller.PowerUpError(new PowerUpErrorMessage(GameErrors.HostOnly));
+            await caller.PowerUpError(new PowerUpErrorMessage(Text(GameError.HostOnly)));
             return;
         }
 
         if (!PowerUpIdParser.TryParse(powerUpId, out var id))
         {
-            await caller.PowerUpError(new PowerUpErrorMessage(GameErrors.UnknownPowerUp));
+            await caller.PowerUpError(new PowerUpErrorMessage(Text(GameError.UnknownPowerUp)));
             return;
         }
 
         var (ok, error, newEndsAt) = session.TryHostArenaEvent(connectionId, id);
         if (!ok)
         {
-            await caller.PowerUpError(new PowerUpErrorMessage(error ?? GameErrors.ArenaEventFailed));
+            await caller.PowerUpError(new PowerUpErrorMessage(Text(error ?? GameError.ArenaEventFailed)));
             return;
         }
 
@@ -241,7 +241,7 @@ public sealed class GameCoordinator
         var caller = Client(connectionId);
         if (!_sessions.TryGetByConnection(connectionId, out var session))
         {
-            await caller.AnswerAccepted(new AnswerAcceptedMessage(false, GameErrors.NotInRoom, 0));
+            await caller.AnswerAccepted(new AnswerAcceptedMessage(false, Text(GameError.NotInRoom), 0));
             return;
         }
 
@@ -253,7 +253,7 @@ public sealed class GameCoordinator
         }
 
         var (ok, error, points) = session.SubmitAnswer(connectionId, optionIndex, now);
-        await caller.AnswerAccepted(new AnswerAcceptedMessage(ok, error, points));
+        await caller.AnswerAccepted(new AnswerAcceptedMessage(ok, error is null ? null : Text(error.Value), points));
         if (!ok)
         {
             return;
@@ -283,20 +283,20 @@ public sealed class GameCoordinator
         var caller = Client(connectionId);
         if (!_sessions.TryGetByConnection(connectionId, out var session))
         {
-            await caller.PowerUpError(new PowerUpErrorMessage(GameErrors.NotInRoom));
+            await caller.PowerUpError(new PowerUpErrorMessage(Text(GameError.NotInRoom)));
             return;
         }
 
         if (!PowerUpIdParser.TryParse(powerUpId, out var id))
         {
-            await caller.PowerUpError(new PowerUpErrorMessage(GameErrors.UnknownPowerUp));
+            await caller.PowerUpError(new PowerUpErrorMessage(Text(GameError.UnknownPowerUp)));
             return;
         }
 
         var (ok, error, result) = session.TryUsePowerUp(connectionId, id, targetNickname);
         if (!ok || result is null)
         {
-            await caller.PowerUpError(new PowerUpErrorMessage(error ?? GameErrors.PowerUpFailed));
+            await caller.PowerUpError(new PowerUpErrorMessage(Text(error ?? GameError.PowerUpFailed)));
             return;
         }
 
@@ -309,7 +309,7 @@ public sealed class GameCoordinator
             result.ActorNickname,
             result.TargetNickname,
             result.BlockedByShield,
-            result.FxKind);
+            ToFxKind(result));
         await caller.PowerUpUsed(used);
 
         if (result.ActorNickname is not null)
@@ -321,19 +321,19 @@ public sealed class GameCoordinator
         var others = _hub.Clients.GroupExcept(GameHub.RoomGroup(session.Code), connectionId);
         if (result.Id == PowerUpId.Shield)
         {
-            await room.PowerUpFx(new PowerUpFxMessage("shield_up", wire, result.ActorNickname, null));
+            await room.PowerUpFx(new PowerUpFxMessage(PowerUpFxKinds.ShieldUp, wire, result.ActorNickname, null));
         }
         else if (result.Id == PowerUpId.Disrupt)
         {
-            await room.PowerUpFx(new PowerUpFxMessage("attack_launch", wire, result.ActorNickname, result.TargetNickname));
+            await room.PowerUpFx(new PowerUpFxMessage(PowerUpFxKinds.AttackLaunch, wire, result.ActorNickname, result.TargetNickname));
             if (result.BlockedByShield)
             {
-                await room.PowerUpFx(new PowerUpFxMessage("shield_break", "shield", result.TargetNickname, result.ActorNickname));
-                await room.PowerUpFx(new PowerUpFxMessage("attack_blocked", wire, result.ActorNickname, result.TargetNickname));
+                await room.PowerUpFx(new PowerUpFxMessage(PowerUpFxKinds.ShieldBreak, "shield", result.TargetNickname, result.ActorNickname));
+                await room.PowerUpFx(new PowerUpFxMessage(PowerUpFxKinds.AttackBlocked, wire, result.ActorNickname, result.TargetNickname));
             }
             else
             {
-                await room.PowerUpFx(new PowerUpFxMessage("attack_hit", wire, result.ActorNickname, result.TargetNickname));
+                await room.PowerUpFx(new PowerUpFxMessage(PowerUpFxKinds.AttackHit, wire, result.ActorNickname, result.TargetNickname));
             }
 
             // Others (host + opponents) see the attack outcome; the caller already got PowerUpUsed.
@@ -367,14 +367,14 @@ public sealed class GameCoordinator
         var next = session.PeekNextQuestion();
         if (next is null)
         {
-            await NotifyErrorAsync(notifyConnectionId, GameErrors.NoQuestionAvailable);
+            await NotifyErrorAsync(notifyConnectionId, GameError.NoQuestionAvailable);
             return;
         }
 
         var (ok, error) = session.StartQuestion(next, _time.GetUtcNow());
         if (!ok)
         {
-            await NotifyErrorAsync(notifyConnectionId, error ?? GameErrors.CannotStart);
+            await NotifyErrorAsync(notifyConnectionId, error ?? GameError.CannotStart);
             return;
         }
 
@@ -419,7 +419,7 @@ public sealed class GameCoordinator
         var (ok, error) = session.TryFinish();
         if (!ok)
         {
-            await NotifyErrorAsync(notifyConnectionId, error ?? GameErrors.FinishFailed);
+            await NotifyErrorAsync(notifyConnectionId, error ?? GameError.FinishFailed);
             return;
         }
 
@@ -503,7 +503,7 @@ public sealed class GameCoordinator
         var (ok, error) = session.StartRace(_time.GetUtcNow());
         if (!ok)
         {
-            await NotifyErrorAsync(hostConnectionId, error ?? GameErrors.CannotStart);
+            await NotifyErrorAsync(hostConnectionId, error ?? GameError.CannotStart);
             return;
         }
 
@@ -531,12 +531,12 @@ public sealed class GameCoordinator
         var player = session.FindPlayerByConnection(connectionId);
         if (player is null)
         {
-            await caller.AnswerAccepted(new AnswerAcceptedMessage(false, GameErrors.NotAPlayer, 0));
+            await caller.AnswerAccepted(new AnswerAcceptedMessage(false, Text(GameError.NotAPlayer), 0));
             return;
         }
 
         var result = session.SubmitRaceAnswer(player.Nickname, optionIndex, now, questionIndex);
-        await caller.AnswerAccepted(new AnswerAcceptedMessage(result.Ok, result.Error, result.PointsAwarded));
+        await caller.AnswerAccepted(new AnswerAcceptedMessage(result.Ok, result.Error is null ? null : Text(result.Error.Value), result.PointsAwarded));
         if (!result.Ok)
         {
             return;
@@ -739,10 +739,13 @@ public sealed class GameCoordinator
     private bool TryGetHostSession(string connectionId, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out GameSession? session) =>
         _sessions.TryGetByConnection(connectionId, out session) && session.IsHost(connectionId);
 
-    private Task NotifyErrorAsync(string? connectionId, string error) =>
+    private Task NotifyErrorAsync(string? connectionId, GameError error) =>
         connectionId is null
             ? Task.CompletedTask
-            : Client(connectionId).JoinError(new JoinErrorMessage(error));
+            : Client(connectionId).JoinError(new JoinErrorMessage(Text(error)));
+
+    /// <summary>Domain error code → German text for the client (the only place codes become UI text).</summary>
+    private static string Text(GameError error) => GameErrorMessages.For(error);
 
     /// <summary>
     /// Stop gameplay timers and schedule deferred store removal so host/player can still
@@ -783,6 +786,14 @@ public sealed class GameCoordinator
     }
 
     // ── Message mapping ───────────────────────────────────────────────────
+
+    /// <summary>Client animation for the actor's own PowerUpUsed message (presentation, not domain).</summary>
+    private static string? ToFxKind(PowerUpUseResult result) => result.Id switch
+    {
+        PowerUpId.Shield => PowerUpFxKinds.ShieldUp,
+        PowerUpId.Disrupt => result.BlockedByShield ? PowerUpFxKinds.AttackBlocked : PowerUpFxKinds.AttackHit,
+        _ => null,
+    };
 
     private static QuestionStartedMessage ToQuestionStartedMessage(ActiveQuestion active) =>
         new(

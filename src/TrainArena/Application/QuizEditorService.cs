@@ -205,7 +205,7 @@ public sealed class QuizEditorService
                     imagePath = await _images.SaveAsync(ms, q.Image.FileName, q.Image.ContentType);
                     images.Written.Add(imagePath);
                 }
-                catch (InvalidOperationException ex)
+                catch (ImageRejectedException ex)
                 {
                     // Nothing is saved for this import, so drop the images written so far.
                     DeleteImages(images.Written);
@@ -269,7 +269,7 @@ public sealed class QuizEditorService
                 images.MarkObsolete(question.ImagePath);
                 question.ImagePath = newPath;
             }
-            catch (InvalidOperationException ex)
+            catch (ImageRejectedException ex)
             {
                 return ex.Message;
             }

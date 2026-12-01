@@ -109,3 +109,13 @@ public sealed record AutoAdvanceConfigDto(bool Enabled, int DelaySeconds);
 public sealed record AutoAdvanceScheduledMessage(DateTimeOffset AdvancesAtUtc);
 
 public sealed record AutoAdvanceCancelledMessage();
+
+/// <summary>Animation kinds of <see cref="PowerUpFxMessage"/> and <see cref="PowerUpUsedMessage.FxKind"/> (host.js / player.js / audio.js).</summary>
+public static class PowerUpFxKinds
+{
+    public const string ShieldUp = "shield_up";
+    public const string ShieldBreak = "shield_break";
+    public const string AttackLaunch = "attack_launch";
+    public const string AttackHit = "attack_hit";
+    public const string AttackBlocked = "attack_blocked";
+}
