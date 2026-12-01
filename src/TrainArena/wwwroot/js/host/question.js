@@ -1,0 +1,188 @@
+(() => {
+  /**
+   * Host question view (#75): question text, image and answer tiles, the countdown, the reveal,
+   * the host's arena buttons (team boost, +5 s) and the power-up toasts and FX overlay.
+   */
+  function createQuestionView({ $, shared, hub }) {
+    const progressEl = $("progress");
+    const questionText = $("question-text");
+    const questionImage = $("question-image");
+    const optionsEl = $("options");
+    const timerEl = $("timer");
+    const revealEl = $("reveal");
+    const explanationEl = $("question-explanation");
+    const arenaActions = $("arena-actions");
+    const btnBoost = $("btn-boost");
+    const btnTimePlus = $("btn-time-plus");
+    const arenaStatus = $("arena-status");
+    const fx = shared.createFxController({
+      overlay: $("fx-overlay"),
+      titleEl: $("fx-title"),
+      subEl: $("fx-sub"),
+    });
+
+    let questionOpen = false;
+    let arenaUsed = false;
+    const timer = shared.createQuestionTimer({ timerEl, isOpen: () => questionOpen });
+
+    function setArenaVisible(visible) {
+      arenaActions.classList.toggle("hidden", !visible);
+      if (!visible) {
+        arenaStatus.classList.add("hidden");
+        arenaStatus.textContent = "";
+      }
+    }
+
+    function setArenaButtonsEnabled(enabled) {
+      btnBoost.disabled = !enabled;
+      btnTimePlus.disabled = !enabled;
+    }
+
+    function showToast(text, kind) {
+      arenaStatus.textContent = text;
+      arenaStatus.classList.remove("hidden", "is-boost", "is-time", "is-pu-toast");
+      void arenaStatus.offsetWidth;
+      arenaStatus.classList.add("is-pu-toast");
+      if (kind) arenaStatus.classList.add(kind);
+    }
+
+    function bumpTimer() {
+      shared.flashClass(timerEl, "is-extended", 560);
+    }
+
+    function extendDeadline(endsAtUtc) {
+      if (endsAtUtc) timer.extend(endsAtUtc);
+    }
+
+    function show(msg) {
+      revealEl.classList.add("hidden");
+      shared.renderExplanation(explanationEl, null);
+      questionOpen = true;
+      arenaUsed = false;
+      btnBoost.classList.remove("is-spent", "is-activating");
+      btnTimePlus.classList.remove("is-spent", "is-activating");
+      arenaStatus.classList.remove("is-boost", "is-time", "is-pu-toast");
+      setArenaVisible(true);
+      setArenaButtonsEnabled(true);
+      progressEl.textContent = `Frage ${(msg.index ?? 0) + 1} von ${msg.totalQuestions ?? "?"}`;
+      shared.renderRichText(questionText, msg.text);
+      if (msg.imageUrl) {
+        questionImage.src = msg.imageUrl;
+        questionImage.classList.remove("hidden");
+      } else {
+        questionImage.removeAttribute("src");
+        questionImage.classList.add("hidden");
+      }
+      optionsEl.innerHTML = "";
+      optionsEl.classList.remove("is-revealed");
+      (msg.options || []).forEach((opt, i) => {
+        const li = document.createElement("li");
+        li.dataset.index = String(i);
+        li.dataset.slot = String(i);
+        li.className = "ans-tile";
+        const shape = shared.answerShape(i);
+        li.innerHTML = `<span class="ans-badge" aria-hidden="true">${shape.svg}</span><span class="visually-hidden">Option ${i + 1} (${shape.name}): </span><span class="opt-text"></span>`;
+        li.querySelector(".opt-text").textContent = opt;
+        optionsEl.appendChild(li);
+      });
+      timer.begin(msg.startedAtUtc, msg.endsAtUtc);
+    }
+
+    function reveal(msg) {
+      questionOpen = false;
+      setArenaVisible(false);
+      timer.end();
+      optionsEl.classList.add("is-revealed");
+      let correctText = "";
+      [...optionsEl.querySelectorAll("li")].forEach((li) => {
+        const isCorrect = Number(li.dataset.index) === msg.correctIndex;
+        li.classList.toggle("is-correct", isCorrect);
+        if (isCorrect) correctText = li.querySelector(".opt-text")?.textContent ?? "";
+      });
+      const correctShape = shared.answerShape(msg.correctIndex);
+      revealEl.textContent = `Richtige Antwort: Option ${msg.correctIndex + 1} (${correctShape.name})`
+        + (correctText ? ` — ${correctText}` : "");
+      revealEl.classList.remove("hidden");
+      shared.renderExplanation(explanationEl, msg.explanation);
+    }
+
+    function onPowerUpFx(msg) {
+      const kind = msg?.kind;
+      const actor = msg?.actorNickname || "?";
+      const target = msg?.targetNickname || "?";
+      if (kind === "shield_up") {
+        fx.show(kind, "Schild aktiv", `${actor} ist geschützt`);
+        showToast(`Schild aktiv: ${actor}`, "is-time");
+      } else if (kind === "shield_break") {
+        fx.show(kind, "Schild zerstört", `${actor} hält den Angriff von ${target} nicht`);
+        showToast(`Schild zerstört: ${actor}`, "is-boost");
+      } else if (kind === "attack_launch") {
+        fx.show(kind, "Störimpuls!", `${actor} greift ${target} an`);
+      } else if (kind === "attack_hit") {
+        fx.show(kind, "Treffer!", `${target} ist gestört — nächste Antwort zählt nicht`);
+        showToast(`Störimpuls trifft ${target}`, "is-boost");
+      } else if (kind === "attack_blocked") {
+        fx.show(kind, "Geblockt!", `${target} blockt ${actor} mit dem Schild`);
+        showToast(`Schild blockt Angriff auf ${target}`, "is-time");
+      }
+    }
+
+    function onArenaEvent(msg) {
+      extendDeadline(msg.endsAtUtc);
+      const btn =
+        msg.powerUpId === "boost_all" ? btnBoost : msg.powerUpId === "time_plus" ? btnTimePlus : null;
+      shared.flashClass(btn, "is-activating", 400);
+      if (msg.powerUpId === "boost_all") {
+        showToast("Team-Boost aktiv — alle Punkte ×1,5 diese Frage", "is-boost");
+      } else if (msg.powerUpId === "time_plus") {
+        showToast("Zeit um 5 Sekunden verlängert", "is-time");
+        bumpTimer();
+      }
+      arenaUsed = true;
+      setArenaButtonsEnabled(false);
+      btnBoost.classList.add("is-spent");
+      btnTimePlus.classList.add("is-spent");
+    }
+
+    function onPowerUpUsed(msg) {
+      if (msg.endsAtUtc) {
+        extendDeadline(msg.endsAtUtc);
+        bumpTimer();
+        showToast("Spieler: Extra-Zeit (+5s)", "is-time");
+      }
+    }
+
+    function onPowerUpError(msg) {
+      if (questionOpen) {
+        showToast(msg.error || "Power-Up fehlgeschlagen");
+      }
+    }
+
+    function bind() {
+      for (const [btn, powerUpId] of [[btnBoost, "boost_all"], [btnTimePlus, "time_plus"]]) {
+        btn.addEventListener("click", () => {
+          if (!questionOpen || arenaUsed) return;
+          shared.flashClass(btn, "is-activating", 400);
+          hub.hostArenaEvent(powerUpId);
+        });
+      }
+    }
+
+    return {
+      bind,
+      show,
+      reveal,
+      setArenaVisible,
+      setProgress: (text) => {
+        progressEl.textContent = text;
+      },
+      hideReveal: () => revealEl.classList.add("hidden"),
+      onPowerUpFx,
+      onArenaEvent,
+      onPowerUpUsed,
+      onPowerUpError,
+    };
+  }
+
+  window.TrainArenaHost = Object.assign(window.TrainArenaHost || {}, { createQuestionView });
+})();

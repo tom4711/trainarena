@@ -1,0 +1,160 @@
+(() => {
+  /**
+   * Host results (#75): leaderboard between questions with the auto-advance countdown, the live
+   * race scoreboard, and the final screen with review and IHK grading.
+   */
+  function createResultsView({ $, shared, hub }) {
+    const board = $("board");
+    const boardList = $("board-list");
+    const boardHint = $("board-hint");
+    const btnNext = $("btn-next");
+    const finishedEl = $("finished");
+    const reviewEl = $("review");
+    const reviewList = $("review-list");
+    const raceBoard = $("async-scoreboard");
+    const raceList = $("async-scoreboard-list");
+    const countdown = shared.createAutoAdvanceCountdown($("board-auto-advance"));
+
+    function ihkBox() {
+      let box = $("ihk-results");
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "ihk-results";
+        box.className = "ihk-results";
+        finishedEl.insertAdjacentElement("afterend", box);
+      }
+      return box;
+    }
+
+    function clearReview() {
+      reviewEl.classList.add("hidden");
+      reviewList.innerHTML = "";
+    }
+
+    function renderReview(items) {
+      reviewList.innerHTML = "";
+      if (!items || !items.length) {
+        reviewEl.classList.add("hidden");
+        return;
+      }
+      items.forEach((r) => {
+        const pct =
+          r.answeredCount > 0 ? Math.round((100 * r.correctCount) / r.answeredCount) + " %" : "—";
+        const block = document.createElement("article");
+        block.className = "review-item";
+        const opts = (r.options || [])
+          .map((opt, i) => {
+            const count = (r.counts && r.counts[i]) || 0;
+            const correct = i === r.correctIndex ? "is-correct" : "";
+            return `<li class="${correct}"><span class="opt-index">${i + 1}</span> ${shared.escapeHtml(opt)} <span class="muted">× ${count}</span></li>`;
+          })
+          .join("");
+        const tags = (r.tags || [])
+          .map((t) => `<span class="tag-chip">${shared.escapeHtml(t)}</span>`)
+          .join("");
+        const expl = r.explanation
+          ? `<div class="explanation"><strong>Erklärung:</strong> <span class="explanation-body"></span></div>`
+          : "";
+        const ihkPts = r.ihkPoints ? `<span class="muted"> · ${r.ihkPoints} IHK-Pkte</span>` : "";
+        block.innerHTML = `
+      <h4><span class="review-num">${r.index + 1}.</span> <span class="review-qtext"></span></h4>
+      <p class="muted">${pct} richtig · ${r.answeredCount} von ${r.playerCount} geantwortet${ihkPts}</p>
+      <div class="tag-row">${tags}</div>
+      <ol class="options review-options">${opts}</ol>
+      ${expl}`;
+        shared.renderRichText(block.querySelector(".review-qtext"), r.text);
+        if (r.explanation) {
+          shared.renderRichText(block.querySelector(".explanation-body"), r.explanation);
+        }
+        reviewList.appendChild(block);
+      });
+      reviewEl.classList.remove("hidden");
+    }
+
+    /** A new question starts: hide everything from the previous round. */
+    function reset() {
+      countdown.clear();
+      board.classList.add("hidden");
+      boardHint.classList.add("hidden");
+      btnNext.classList.add("hidden");
+      finishedEl.classList.add("hidden");
+      finishedEl.textContent = "Runde beendet. Danke!";
+      shared.renderIhkResults(ihkBox(), null);
+      clearReview();
+    }
+
+    function showLeaderboard(msg) {
+      countdown.clear();
+      shared.renderBoardList(boardList, msg.entries);
+      board.classList.remove("hidden");
+      boardHint.classList.remove("hidden");
+      btnNext.classList.remove("hidden");
+      btnNext.textContent = msg.hasMoreQuestions ? "Nächste Frage" : "Abschluss zeigen";
+    }
+
+    function isFinished() {
+      return !finishedEl.classList.contains("hidden");
+    }
+
+    function showRaceScoreboard(msg) {
+      countdown.clear();
+      finishedEl.classList.add("hidden");
+      clearReview();
+      shared.renderIhkResults(ihkBox(), null);
+      raceList.innerHTML = "";
+      (msg.entries || []).forEach((e, i) => {
+        const li = document.createElement("li");
+        li.innerHTML = `<span class="rank">${i + 1}.</span><span class="race-line"></span>`;
+        li.querySelector(".race-line").textContent =
+          `${e.nickname} — ${e.score} — ${e.answeredCount}/${e.total}`;
+        raceList.appendChild(li);
+      });
+    }
+
+    function showFinished(msg, wasRace) {
+      countdown.clear();
+      if (wasRace) raceBoard?.classList.add("hidden");
+      shared.renderBoardList(boardList, msg.entries);
+      board.classList.remove("hidden");
+      boardHint.classList.add("hidden");
+      btnNext.classList.add("hidden");
+      finishedEl.classList.remove("hidden");
+      if (msg.examMode) {
+        finishedEl.textContent = "Prüfung beendet — IHK-Bewertung unten.";
+      }
+      shared.renderIhkResults(ihkBox(), msg.examMode ? msg.ihkResults : null);
+      renderReview(msg.review);
+    }
+
+    function onAutoAdvanceScheduled(msg) {
+      if (!msg?.advancesAtUtc) return;
+      boardHint.classList.add("hidden");
+      countdown.start(msg.advancesAtUtc);
+    }
+
+    function onAutoAdvanceCancelled() {
+      countdown.clear();
+      if (!board.classList.contains("hidden")) {
+        boardHint.classList.remove("hidden");
+      }
+    }
+
+    function bind() {
+      btnNext.addEventListener("click", () => hub.nextQuestion());
+    }
+
+    return {
+      bind,
+      reset,
+      clearReview,
+      isFinished,
+      showLeaderboard,
+      showRaceScoreboard,
+      showFinished,
+      onAutoAdvanceScheduled,
+      onAutoAdvanceCancelled,
+    };
+  }
+
+  window.TrainArenaHost = Object.assign(window.TrainArenaHost || {}, { createResultsView });
+})();
