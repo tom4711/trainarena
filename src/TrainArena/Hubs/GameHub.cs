@@ -50,7 +50,7 @@ public sealed class GameHub : Hub<IGameClient>
     public Task SubmitAnswer(int optionIndex, int? questionIndex) =>
         _game.SubmitAnswerAsync(Context.ConnectionId, optionIndex, questionIndex);
 
-    /// <summary>Eligible Störimpuls targets during async race (open question, not self).</summary>
+    /// <summary>Eligible Störimpuls targets during race (open question, not self).</summary>
     public Task<string[]> ListAsyncDisruptTargets() =>
         Task.FromResult(_game.ListRaceDisruptTargets(Context.ConnectionId));
 

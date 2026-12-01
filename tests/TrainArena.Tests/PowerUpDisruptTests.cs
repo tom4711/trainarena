@@ -43,7 +43,7 @@ public class PowerUpDisruptTests
         Assert.False(s.GetPowerUpState("Bob")!.DisruptedThisQuestion);
 
         // Streak should not grow (counts as incorrect); closing the question applies streaks.
-        s.ForceEndQuestion();
+        s.CloseQuestion();
         Assert.Equal(0, s.GetPowerUpState("Bob")!.Streak);
     }
 

@@ -25,19 +25,7 @@ public sealed class GameSessionStore
         Guid quizId,
         PowerUpRoomConfig? powerUps = null,
         AutoAdvanceOptions? autoAdvance = null,
-        bool examMode = false,
-        bool asyncRaceEnabled = false)
-    {
-        var mode = GameModes.Resolve(examMode, asyncRaceEnabled);
-        return Create(hostConnectionId, quizId, powerUps, autoAdvance, mode);
-    }
-
-    public GameSession Create(
-        string hostConnectionId,
-        Guid quizId,
-        PowerUpRoomConfig? powerUps,
-        AutoAdvanceOptions? autoAdvance,
-        GameMode mode)
+        GameMode mode = GameMode.Classic)
     {
         for (var attempt = 0; attempt < 32; attempt++)
         {

@@ -8,15 +8,15 @@ public class AsyncRaceSessionTests
     [Fact]
     public void Constructor_SetsAsyncRaceEnabled()
     {
-        var s = new GameSession("ABC123", "host", Guid.NewGuid(), asyncRaceEnabled: true);
-        Assert.True(s.AsyncRaceEnabled);
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), mode: GameMode.Race);
+        Assert.True(s.RaceEnabled);
         Assert.Equal(GamePhase.Lobby, s.Phase);
     }
 
     [Fact]
-    public void StartAsyncRace_ShufflesPerPlayer_AndSetsPhase()
+    public void StartRace_ShufflesPerPlayer_AndSetsPhase()
     {
-        var s = new GameSession("ABC123", "host", Guid.NewGuid(), asyncRaceEnabled: true);
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), mode: GameMode.Race);
         s.SetQuestions(Enumerable.Range(0, 5).Select(i => new QuizQuestion
         {
             Text = $"Q{i}", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20
@@ -24,8 +24,8 @@ public class AsyncRaceSessionTests
         s.TryJoin("Ada", "c1");
         s.TryJoin("Bob", "c2");
 
-        Assert.True(s.StartAsyncRace(DateTimeOffset.UtcNow).ok);
-        Assert.Equal(GamePhase.AsyncRacing, s.Phase);
+        Assert.True(s.StartRace(DateTimeOffset.UtcNow).ok);
+        Assert.Equal(GamePhase.Racing, s.Phase);
 
         var ada = s.GetRaceState("Ada")!;
         var bob = s.GetRaceState("Bob")!;
@@ -38,34 +38,34 @@ public class AsyncRaceSessionTests
     }
 
     [Fact]
-    public void StartAsyncRace_RejectedWhenNotAsyncMode()
+    public void StartRace_RejectedWhenNotAsyncMode()
     {
-        var s = new GameSession("ABC123", "host", Guid.NewGuid(), asyncRaceEnabled: false);
+        var s = new GameSession("ABC123", "host", Guid.NewGuid());
         s.SetQuestions([new QuizQuestion { Text = "Q", Options = ["a", "b"], CorrectIndex = 0 }]);
         s.TryJoin("Ada", "c1");
-        Assert.False(s.StartAsyncRace(DateTimeOffset.UtcNow).ok);
+        Assert.False(s.StartRace(DateTimeOffset.UtcNow).ok);
     }
 
     [Fact]
-    public void GetAsyncScoreboard_ShowsZeroProgress()
+    public void GetRaceScoreboard_ShowsZeroProgress()
     {
-        var s = new GameSession("ABC123", "host", Guid.NewGuid(), asyncRaceEnabled: true);
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), mode: GameMode.Race);
         s.SetQuestions([new QuizQuestion { Text = "Q", Options = ["a", "b"], CorrectIndex = 0 }]);
         s.TryJoin("Ada", "c1");
-        Assert.True(s.StartAsyncRace(DateTimeOffset.UtcNow).ok);
-        var board = s.GetAsyncScoreboard();
+        Assert.True(s.StartRace(DateTimeOffset.UtcNow).ok);
+        var board = s.GetRaceScoreboard();
         Assert.Single(board);
         Assert.Equal(0, board[0].AnsweredCount);
         Assert.Equal(1, board[0].Total);
     }
 
     [Fact]
-    public void SubmitAsyncAnswer_AdvancesOnlyThatPlayer()
+    public void SubmitRaceAnswer_AdvancesOnlyThatPlayer()
     {
         var s = NewAsyncTwoPlayerTwoQuestions();
-        Assert.True(s.StartAsyncRace(DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartRace(DateTimeOffset.UtcNow).ok);
         var adaQ = s.GetRaceState("Ada")!.Current!;
-        var r = s.SubmitAsyncAnswer("Ada", adaQ.CorrectIndex, DateTimeOffset.UtcNow);
+        var r = s.SubmitRaceAnswer("Ada", adaQ.CorrectIndex, DateTimeOffset.UtcNow);
         Assert.True(r.Ok);
         Assert.Equal(1, s.GetRaceState("Ada")!.Index);
         Assert.Equal(0, s.GetRaceState("Bob")!.Index);
@@ -76,9 +76,9 @@ public class AsyncRaceSessionTests
     public void AllPlayersFinished_SetsPhaseFinished()
     {
         var s = NewAsyncOnePlayerOneQuestion();
-        Assert.True(s.StartAsyncRace(DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartRace(DateTimeOffset.UtcNow).ok);
         var q = s.GetRaceState("Ada")!.Current!;
-        var r = s.SubmitAsyncAnswer("Ada", q.CorrectIndex, DateTimeOffset.UtcNow);
+        var r = s.SubmitRaceAnswer("Ada", q.CorrectIndex, DateTimeOffset.UtcNow);
         Assert.True(r.PlayerFinished);
         Assert.True(r.RaceFinished);
         Assert.Equal(GamePhase.Finished, s.Phase);
@@ -87,7 +87,7 @@ public class AsyncRaceSessionTests
     [Fact]
     public void AsyncFinish_ReviewAggregatesInQuizOrder_AndSkipsTimeouts()
     {
-        var s = new GameSession("ABC123", "host", Guid.NewGuid(), asyncRaceEnabled: true);
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), mode: GameMode.Race);
         s.SetQuestions(
         [
             new QuizQuestion
@@ -110,7 +110,7 @@ public class AsyncRaceSessionTests
         s.TryJoin("Ada", "c1");
         s.TryJoin("Bob", "c2");
         var now = DateTimeOffset.UtcNow;
-        Assert.True(s.StartAsyncRace(now).ok);
+        Assert.True(s.StartRace(now).ok);
 
         AnswerRemaining(s, "Ada", now, correct: true);
         Assert.Empty(s.Review);
@@ -144,7 +144,7 @@ public class AsyncRaceSessionTests
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
         cfg.Starter[PowerUpId.Disrupt] = 1;
-        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, asyncRaceEnabled: true);
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, mode: GameMode.Race);
         s.SetQuestions(
         [
             new QuizQuestion { Text = "Q", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 },
@@ -152,11 +152,11 @@ public class AsyncRaceSessionTests
         s.TryJoin("Ada", "c1");
         s.TryJoin("Bob", "c2");
         var now = DateTimeOffset.UtcNow;
-        Assert.True(s.StartAsyncRace(now).ok);
+        Assert.True(s.StartRace(now).ok);
 
         Assert.True(s.TryUsePowerUp("c1", PowerUpId.Disrupt, "Bob").ok);
-        Assert.True(s.SubmitAsyncAnswer("Bob", 0, now).Ok);
-        Assert.True(s.SubmitAsyncAnswer("Ada", 1, now).Ok);
+        Assert.True(s.SubmitRaceAnswer("Bob", 0, now).Ok);
+        Assert.True(s.SubmitRaceAnswer("Ada", 1, now).Ok);
 
         Assert.Equal(GamePhase.Finished, s.Phase);
         Assert.Single(s.Review);
@@ -171,7 +171,7 @@ public class AsyncRaceSessionTests
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
         cfg.Starter[PowerUpId.Disrupt] = 1;
-        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, asyncRaceEnabled: true);
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, mode: GameMode.Race);
         s.SetQuestions(
         [
             new QuizQuestion { Text = "Q1", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 },
@@ -181,12 +181,12 @@ public class AsyncRaceSessionTests
         s.TryJoin("Bob", "c2");
         s.TryJoin("Charlie", "c3");
         var now = DateTimeOffset.UtcNow;
-        Assert.True(s.StartAsyncRace(now).ok);
+        Assert.True(s.StartRace(now).ok);
 
         var adaQ1 = s.GetRaceState("Ada")!.Current!;
-        Assert.True(s.SubmitAsyncAnswer("Ada", adaQ1.CorrectIndex, now).Ok);
+        Assert.True(s.SubmitRaceAnswer("Ada", adaQ1.CorrectIndex, now).Ok);
         var adaQ2 = s.GetRaceState("Ada")!.Current!;
-        Assert.True(s.SubmitAsyncAnswer("Ada", adaQ2.CorrectIndex, now).Ok);
+        Assert.True(s.SubmitRaceAnswer("Ada", adaQ2.CorrectIndex, now).Ok);
         Assert.True(s.GetRaceState("Ada")!.Finished);
         Assert.False(s.GetRaceState("Bob")!.Finished);
         Assert.False(s.GetRaceState("Charlie")!.Finished);
@@ -201,7 +201,7 @@ public class AsyncRaceSessionTests
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
         cfg.Starter[PowerUpId.FiftyFifty] = 2;
-        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, asyncRaceEnabled: true);
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, mode: GameMode.Race);
         s.SetQuestions(
         [
             new QuizQuestion
@@ -221,13 +221,13 @@ public class AsyncRaceSessionTests
         ]);
         s.TryJoin("Ada", "c1");
         var now = DateTimeOffset.UtcNow;
-        Assert.True(s.StartAsyncRace(now).ok);
+        Assert.True(s.StartRace(now).ok);
 
         Assert.True(s.TryUsePowerUp("c1", PowerUpId.FiftyFifty).ok);
         Assert.NotNull(s.GetPowerUpState("Ada")!.MaskedWrongIndexes);
 
         var q1 = s.GetRaceState("Ada")!.Current!;
-        Assert.True(s.SubmitAsyncAnswer("Ada", q1.CorrectIndex, now).Ok);
+        Assert.True(s.SubmitRaceAnswer("Ada", q1.CorrectIndex, now).Ok);
         Assert.Null(s.GetPowerUpState("Ada")!.MaskedWrongIndexes);
 
         var (ok, useErr, result) = s.TryUsePowerUp("c1", PowerUpId.FiftyFifty);
@@ -240,7 +240,7 @@ public class AsyncRaceSessionTests
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
         cfg.Starter[PowerUpId.ExtraTime] = 2;
-        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, asyncRaceEnabled: true);
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, mode: GameMode.Race);
         s.SetQuestions(
         [
             new QuizQuestion { Text = "Q1", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 },
@@ -248,12 +248,12 @@ public class AsyncRaceSessionTests
         ]);
         s.TryJoin("Ada", "c1");
         var start = DateTimeOffset.UtcNow;
-        Assert.True(s.StartAsyncRace(start).ok);
+        Assert.True(s.StartRace(start).ok);
         Assert.True(s.TryUsePowerUp("c1", PowerUpId.ExtraTime).ok);
         Assert.True(s.GetPowerUpState("Ada")!.UsedExtraTimeThisQuestion);
 
         var endsAt = s.GetRaceState("Ada")!.EndsAtUtc!.Value;
-        Assert.True(s.TryTimeoutAsyncPlayer("Ada", endsAt).timedOut);
+        Assert.True(s.TryTimeoutRacePlayer("Ada", endsAt).timedOut);
         Assert.False(s.GetPowerUpState("Ada")!.UsedExtraTimeThisQuestion);
 
         var before = s.GetRaceState("Ada")!.EndsAtUtc!.Value;
@@ -268,7 +268,7 @@ public class AsyncRaceSessionTests
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
         cfg.Starter[PowerUpId.ExtraTime] = 1;
-        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, asyncRaceEnabled: true);
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, mode: GameMode.Race);
         s.SetQuestions(
         [
             new QuizQuestion
@@ -281,7 +281,7 @@ public class AsyncRaceSessionTests
         ]);
         s.TryJoin("Ada", "c1");
         var start = DateTimeOffset.UtcNow;
-        Assert.True(s.StartAsyncRace(start).ok);
+        Assert.True(s.StartRace(start).ok);
         var before = s.GetRaceState("Ada")!.EndsAtUtc!.Value;
 
         var (ok, err, result) = s.TryUsePowerUp("c1", PowerUpId.ExtraTime);
@@ -291,50 +291,50 @@ public class AsyncRaceSessionTests
     }
 
     [Fact]
-    public void SubmitAsyncAnswer_RejectsStaleQuestionIndex()
+    public void SubmitRaceAnswer_RejectsStaleQuestionIndex()
     {
         var s = NewAsyncTwoPlayerTwoQuestions();
-        Assert.True(s.StartAsyncRace(DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartRace(DateTimeOffset.UtcNow).ok);
         var adaQ = s.GetRaceState("Ada")!.Current!;
         var now = DateTimeOffset.UtcNow;
-        Assert.True(s.SubmitAsyncAnswer("Ada", adaQ.CorrectIndex, now, expectedQuestionIndex: 0).Ok);
-        var r = s.SubmitAsyncAnswer("Ada", 0, now, expectedQuestionIndex: 0);
+        Assert.True(s.SubmitRaceAnswer("Ada", adaQ.CorrectIndex, now, expectedQuestionIndex: 0).Ok);
+        var r = s.SubmitRaceAnswer("Ada", 0, now, expectedQuestionIndex: 0);
         Assert.False(r.Ok);
         Assert.Equal(GameErrors.QuestionAlreadyAdvanced, r.Error);
     }
 
     [Fact]
-    public void SubmitAsyncAnswer_AtEndsAtUtc_Rejected()
+    public void SubmitRaceAnswer_AtEndsAtUtc_Rejected()
     {
         var s = NewAsyncOnePlayerOneQuestion();
-        Assert.True(s.StartAsyncRace(DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartRace(DateTimeOffset.UtcNow).ok);
         var endsAt = s.GetRaceState("Ada")!.EndsAtUtc!.Value;
-        var r = s.SubmitAsyncAnswer("Ada", 0, endsAt);
+        var r = s.SubmitRaceAnswer("Ada", 0, endsAt);
         Assert.False(r.Ok);
         Assert.Equal(GameErrors.QuestionEnded, r.Error);
     }
 
     [Fact]
-    public void SubmitAsyncAnswer_GrantsStreakRewardAfterCorrectStreak()
+    public void SubmitRaceAnswer_GrantsStreakRewardAfterCorrectStreak()
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
-        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, asyncRaceEnabled: true, random: new Random(0));
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, mode: GameMode.Race, random: new Random(0));
         s.SetQuestions(
         [
             new QuizQuestion { Text = "Q1", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 },
             new QuizQuestion { Text = "Q2", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 },
         ]);
         s.TryJoin("Ada", "c1");
-        Assert.True(s.StartAsyncRace(DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartRace(DateTimeOffset.UtcNow).ok);
         var now = DateTimeOffset.UtcNow;
         var q1 = s.GetRaceState("Ada")!.Current!;
-        var first = s.SubmitAsyncAnswer("Ada", q1.CorrectIndex, now);
+        var first = s.SubmitRaceAnswer("Ada", q1.CorrectIndex, now);
         Assert.True(first.Ok);
         Assert.Null(first.StreakGrant);
         Assert.Equal(1, s.GetPowerUpState("Ada")!.Streak);
 
         var q2 = s.GetRaceState("Ada")!.Current!;
-        var second = s.SubmitAsyncAnswer("Ada", q2.CorrectIndex, now);
+        var second = s.SubmitRaceAnswer("Ada", q2.CorrectIndex, now);
         Assert.True(second.Ok);
         Assert.NotNull(second.StreakGrant);
         Assert.Equal("Ada", second.StreakGrant!.Nickname);
@@ -342,10 +342,10 @@ public class AsyncRaceSessionTests
     }
 
     [Fact]
-    public void TryTimeoutAsyncPlayer_ResetsStreak()
+    public void TryTimeoutRacePlayer_ResetsStreak()
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
-        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, asyncRaceEnabled: true);
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, mode: GameMode.Race);
         s.SetQuestions(
         [
             new QuizQuestion { Text = "Q1", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 },
@@ -353,22 +353,22 @@ public class AsyncRaceSessionTests
             new QuizQuestion { Text = "Q3", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 },
         ]);
         s.TryJoin("Ada", "c1");
-        Assert.True(s.StartAsyncRace(DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartRace(DateTimeOffset.UtcNow).ok);
         var q1 = s.GetRaceState("Ada")!.Current!;
-        Assert.True(s.SubmitAsyncAnswer("Ada", q1.CorrectIndex, DateTimeOffset.UtcNow).Ok);
+        Assert.True(s.SubmitRaceAnswer("Ada", q1.CorrectIndex, DateTimeOffset.UtcNow).Ok);
         Assert.Equal(1, s.GetPowerUpState("Ada")!.Streak);
 
         var endsAt = s.GetRaceState("Ada")!.EndsAtUtc!.Value;
-        var (timedOut, _) = s.TryTimeoutAsyncPlayer("Ada", endsAt);
+        var (timedOut, _) = s.TryTimeoutRacePlayer("Ada", endsAt);
         Assert.True(timedOut);
         Assert.Equal(0, s.GetPowerUpState("Ada")!.Streak);
     }
 
     [Fact]
-    public void TryTimeoutAsyncPlayer_ClearsDoubleActive()
+    public void TryTimeoutRacePlayer_ClearsDoubleActive()
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
-        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, asyncRaceEnabled: true);
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, mode: GameMode.Race);
         s.SetQuestions(
         [
             new QuizQuestion { Text = "Q1", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 },
@@ -376,19 +376,19 @@ public class AsyncRaceSessionTests
         ]);
         s.TryJoin("Ada", "c1");
         var start = DateTimeOffset.UtcNow;
-        Assert.True(s.StartAsyncRace(start).ok);
+        Assert.True(s.StartRace(start).ok);
         Assert.True(s.TryUsePowerUp("c1", PowerUpId.Double).ok);
         Assert.True(s.GetPowerUpState("Ada")!.DoubleActive);
 
         var endsAt = s.GetRaceState("Ada")!.EndsAtUtc!.Value;
-        var (timedOut, _) = s.TryTimeoutAsyncPlayer("Ada", endsAt);
+        var (timedOut, _) = s.TryTimeoutRacePlayer("Ada", endsAt);
         Assert.True(timedOut);
         Assert.False(s.GetPowerUpState("Ada")!.DoubleActive);
     }
 
     private static GameSession NewAsyncTwoPlayerTwoQuestions()
     {
-        var s = new GameSession("ABC123", "host", Guid.NewGuid(), asyncRaceEnabled: true);
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), mode: GameMode.Race);
         s.SetQuestions(
         [
             new QuizQuestion { Text = "Q1", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 },
@@ -401,7 +401,7 @@ public class AsyncRaceSessionTests
 
     private static GameSession NewAsyncOnePlayerOneQuestion()
     {
-        var s = new GameSession("ABC123", "host", Guid.NewGuid(), asyncRaceEnabled: true);
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), mode: GameMode.Race);
         s.SetQuestions([new QuizQuestion { Text = "Q", Options = ["a", "b"], CorrectIndex = 0 }]);
         s.TryJoin("Ada", "c1");
         return s;
@@ -413,7 +413,7 @@ public class AsyncRaceSessionTests
         {
             var question = race.Current!;
             var pick = correct ? question.CorrectIndex : question.CorrectIndex == 0 ? 1 : 0;
-            Assert.True(session.SubmitAsyncAnswer(nickname, pick, now).Ok);
+            Assert.True(session.SubmitRaceAnswer(nickname, pick, now).Ok);
         }
     }
 
@@ -422,7 +422,7 @@ public class AsyncRaceSessionTests
         while (session.GetRaceState(nickname) is { Finished: false } race)
         {
             var endsAt = race.EndsAtUtc!.Value;
-            var (timedOut, _) = session.TryTimeoutAsyncPlayer(nickname, endsAt);
+            var (timedOut, _) = session.TryTimeoutRacePlayer(nickname, endsAt);
             Assert.True(timedOut);
         }
     }

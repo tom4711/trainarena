@@ -2,7 +2,7 @@ using TrainArena.Game.PowerUps;
 
 namespace TrainArena.Game;
 
-public sealed record AsyncSubmitResult(
+public sealed record RaceSubmitResult(
     bool Ok,
     string? Error,
     int PointsAwarded,
@@ -50,27 +50,7 @@ public sealed class GameSession
         Guid quizId,
         PowerUpRoomConfig? powerUpConfig = null,
         AutoAdvanceOptions? autoAdvance = null,
-        bool examMode = false,
-        bool asyncRaceEnabled = false,
-        Random? random = null)
-        : this(
-            code,
-            hostConnectionId,
-            quizId,
-            powerUpConfig,
-            autoAdvance,
-            GameModes.Resolve(examMode, asyncRaceEnabled),
-            random)
-    {
-    }
-
-    public GameSession(
-        string code,
-        string hostConnectionId,
-        Guid quizId,
-        PowerUpRoomConfig? powerUpConfig,
-        AutoAdvanceOptions? autoAdvance,
-        GameMode mode,
+        GameMode mode = GameMode.Classic,
         Random? random = null)
     {
         Code = code;
@@ -88,7 +68,7 @@ public sealed class GameSession
 
         _powerUps = new PowerUpEngine(pu, _random);
         AutoAdvance = autoAdvance ?? AutoAdvanceOptions.CreateDefault();
-        if (mode == GameMode.AsyncRace)
+        if (mode == GameMode.Race)
         {
             AutoAdvance.Enabled = false;
         }
@@ -98,7 +78,7 @@ public sealed class GameSession
     public AutoAdvanceOptions AutoAdvance { get; }
     public GameMode Mode { get; }
     public bool ExamMode => Mode == GameMode.Exam;
-    public bool AsyncRaceEnabled => Mode == GameMode.AsyncRace;
+    public bool RaceEnabled => Mode == GameMode.Race;
 
     public string Code { get; }
     public string HostConnectionId { get; private set; }
@@ -261,14 +241,6 @@ public sealed class GameSession
             _ihkPointsPerQuestion = ExamMode
                 ? IhkGrading.NormalizeToHundred(_quizQuestions.Select(q => q.Points).ToList())
                 : [];
-        }
-    }
-
-    public int GetIhkPointsForQuestion(int index)
-    {
-        lock (_gate)
-        {
-            return IhkPointsAt(index);
         }
     }
 
@@ -496,47 +468,6 @@ public sealed class GameSession
         }
     }
 
-    /// <summary>True when the clock ran out or every connected player has answered.</summary>
-    public bool ShouldEndQuestion(DateTimeOffset nowUtc)
-    {
-        lock (_gate)
-        {
-            return CanEndQuestionNow(nowUtc);
-        }
-    }
-
-    public bool TryEndQuestion(DateTimeOffset nowUtc)
-    {
-        lock (_gate)
-        {
-            if (!CanEndQuestionNow(nowUtc))
-            {
-                return false;
-            }
-
-            RevealCurrentQuestion();
-            return true;
-        }
-    }
-
-    /// <summary>
-    /// End the active question now (reveal): captures review stats, expires unused Double and
-    /// applies streak rewards. Returns false when no question is active.
-    /// </summary>
-    public bool ForceEndQuestion()
-    {
-        lock (_gate)
-        {
-            if (Phase != GamePhase.QuestionActive)
-            {
-                return false;
-            }
-
-            RevealCurrentQuestion();
-            return true;
-        }
-    }
-
     /// <summary>
     /// The full end-of-question transition in one atomic step: reveal (stats, streak rewards) and
     /// move to the leaderboard. Returns null when no question is active (e.g. a timer lost the race).
@@ -585,19 +516,6 @@ public sealed class GameSession
             grants);
     }
 
-    public void ShowLeaderboard()
-    {
-        lock (_gate)
-        {
-            if (Phase != GamePhase.Reveal)
-            {
-                return;
-            }
-
-            Phase = GamePhase.Leaderboard;
-        }
-    }
-
     public (bool ok, string? error) TryFinish()
     {
         lock (_gate)
@@ -643,7 +561,7 @@ public sealed class GameSession
                 return (false, GameErrors.PowerUpsDisabled, null);
             }
 
-            var asyncRace = AsyncRaceEnabled && Phase == GamePhase.AsyncRacing;
+            var asyncRace = RaceEnabled && Phase == GamePhase.Racing;
             if (!asyncRace && (Phase != GamePhase.QuestionActive || CurrentQuestion is null))
             {
                 return (false, GameErrors.NoActiveQuestion, null);
@@ -695,11 +613,11 @@ public sealed class GameSession
         }
     }
 
-    public IReadOnlyList<string> GetAsyncDisruptTargets(string connectionId)
+    public IReadOnlyList<string> GetRaceDisruptTargets(string connectionId)
     {
         lock (_gate)
         {
-            if (!AsyncRaceEnabled || Phase != GamePhase.AsyncRacing)
+            if (!RaceEnabled || Phase != GamePhase.Racing)
             {
                 return Array.Empty<string>();
             }
@@ -714,13 +632,13 @@ public sealed class GameSession
         }
     }
 
-    // ── Async race ────────────────────────────────────────────────────────
+    // ── Race ────────────────────────────────────────────────────────
 
-    public (bool ok, string? error) StartAsyncRace(DateTimeOffset nowUtc)
+    public (bool ok, string? error) StartRace(DateTimeOffset nowUtc)
     {
         lock (_gate)
         {
-            if (!AsyncRaceEnabled) return (false, GameErrors.NoAsyncMode);
+            if (!RaceEnabled) return (false, GameErrors.NoRaceMode);
             if (Phase != GamePhase.Lobby) return (false, GameErrors.InvalidPhase);
             if (_quizQuestions.Count == 0) return (false, GameErrors.NoQuestions);
             if (_players.Count == 0) return (false, GameErrors.NoPlayers);
@@ -739,12 +657,12 @@ public sealed class GameSession
             }
 
             _review.BeginRace(_quizQuestions, _players.Count);
-            Phase = GamePhase.AsyncRacing;
+            Phase = GamePhase.Racing;
             return (true, null);
         }
     }
 
-    public IReadOnlyList<AsyncScoreboardEntry> GetAsyncScoreboard()
+    public IReadOnlyList<RaceScoreboardEntry> GetRaceScoreboard()
     {
         lock (_gate)
         {
@@ -754,7 +672,7 @@ public sealed class GameSession
                     var race = _races.GetValueOrDefault(p.Nickname);
                     var total = race?.Order.Count ?? _quizQuestions.Count;
                     var answered = race?.AnsweredCount ?? 0;
-                    return new AsyncScoreboardEntry(p.Nickname, p.Score, answered, total);
+                    return new RaceScoreboardEntry(p.Nickname, p.Score, answered, total);
                 })
                 .OrderByDescending(e => e.Score)
                 .ThenBy(e => e.Nickname, StringComparer.OrdinalIgnoreCase)
@@ -784,7 +702,7 @@ public sealed class GameSession
     {
         lock (_gate)
         {
-            if (Phase != GamePhase.AsyncRacing)
+            if (Phase != GamePhase.Racing)
             {
                 return null;
             }
@@ -809,9 +727,9 @@ public sealed class GameSession
 
     /// <summary>
     /// Answer the player's current race question: scores it, advances the player and applies the
-    /// streak reward (see <see cref="AsyncSubmitResult.StreakGrant"/>).
+    /// streak reward (see <see cref="RaceSubmitResult.StreakGrant"/>).
     /// </summary>
-    public AsyncSubmitResult SubmitAsyncAnswer(
+    public RaceSubmitResult SubmitRaceAnswer(
         string nickname,
         int optionIndex,
         DateTimeOffset nowUtc,
@@ -819,41 +737,41 @@ public sealed class GameSession
     {
         lock (_gate)
         {
-            if (Phase != GamePhase.AsyncRacing)
+            if (Phase != GamePhase.Racing)
             {
-                return AsyncSubmitFail(GameErrors.NoAsyncRace);
+                return RaceSubmitFail(GameErrors.NoRace);
             }
 
             var player = FindPlayerByNickname(nickname);
             if (player is null)
             {
-                return AsyncSubmitFail(GameErrors.NotInRoom);
+                return RaceSubmitFail(GameErrors.NotInRoom);
             }
 
             if (!_races.TryGetValue(player.Nickname, out var race) || race.Finished)
             {
-                return AsyncSubmitFail(GameErrors.NoActiveQuestion);
+                return RaceSubmitFail(GameErrors.NoActiveQuestion);
             }
 
             if (expectedQuestionIndex is not null && expectedQuestionIndex.Value != race.Index)
             {
-                return AsyncSubmitFail(GameErrors.QuestionAlreadyAdvanced);
+                return RaceSubmitFail(GameErrors.QuestionAlreadyAdvanced);
             }
 
             var question = race.Current;
             if (question is null)
             {
-                return AsyncSubmitFail(GameErrors.NoActiveQuestion);
+                return RaceSubmitFail(GameErrors.NoActiveQuestion);
             }
 
             if (race.EndsAtUtc is not null && nowUtc >= race.EndsAtUtc.Value)
             {
-                return AsyncSubmitFail(GameErrors.QuestionEnded);
+                return RaceSubmitFail(GameErrors.QuestionEnded);
             }
 
             if (optionIndex < 0 || optionIndex >= question.Options.Length)
             {
-                return AsyncSubmitFail(GameErrors.InvalidOption);
+                return RaceSubmitFail(GameErrors.InvalidOption);
             }
 
             var correct = optionIndex == question.CorrectIndex;
@@ -870,13 +788,13 @@ public sealed class GameSession
     /// <summary>
     /// If the player's race question has expired, count it as wrong (streak reset) and advance them.
     /// </summary>
-    public (bool timedOut, AsyncSubmitResult? result) TryTimeoutAsyncPlayer(
+    public (bool timedOut, RaceSubmitResult? result) TryTimeoutRacePlayer(
         string nickname,
         DateTimeOffset nowUtc)
     {
         lock (_gate)
         {
-            if (Phase != GamePhase.AsyncRacing)
+            if (Phase != GamePhase.Racing)
             {
                 return (false, null);
             }
@@ -936,7 +854,7 @@ public sealed class GameSession
         return nowUtc >= QuestionEndsAtUtc.Value || _answersThisQuestion.Count >= expectedAnswers;
     }
 
-    /// <summary>QuestionActive → Reveal: review stats, Double expires, streak rewards.</summary>
+    /// <summary>Reveal the active question: review stats, Double expires, streak rewards.</summary>
     private IReadOnlyList<StreakGrant> RevealCurrentQuestion()
     {
         if (CurrentQuestion is not null)
@@ -962,7 +880,6 @@ public sealed class GameSession
         }
 
         _correctThisQuestion.Clear();
-        Phase = GamePhase.Reveal;
         return grants;
     }
 
@@ -1058,7 +975,7 @@ public sealed class GameSession
         return _powerUps.ApplyScoreModifiers(nickname, basePoints, ExamMode);
     }
 
-    private AsyncSubmitResult AdvanceRacePlayer(
+    private RaceSubmitResult AdvanceRacePlayer(
         string nickname,
         PlayerRaceState race,
         QuizQuestion answeredQuestion,
@@ -1092,7 +1009,7 @@ public sealed class GameSession
 
         var raceFinished = TryFinishRaceIfAllPlayersDone();
 
-        return new AsyncSubmitResult(
+        return new RaceSubmitResult(
             Ok: true,
             Error: null,
             PointsAwarded: pointsAwarded,
@@ -1133,7 +1050,7 @@ public sealed class GameSession
     private static TimeSpan QuestionTimeLimit(QuizQuestion question) =>
         TimeSpan.FromSeconds(question.TimeLimitSeconds <= 0 ? 20 : question.TimeLimitSeconds);
 
-    private static AsyncSubmitResult AsyncSubmitFail(string error) =>
+    private static RaceSubmitResult RaceSubmitFail(string error) =>
         new(false, error, 0, false, false, 0, null, false, false, null, null, null, 0, 0);
 
     private static List<T> ShuffleCopy<T>(IReadOnlyList<T> source, Random rng)

@@ -22,14 +22,14 @@ public class RoomSetupTests
     public void ExamAndAsyncRace_Rejected()
     {
         var (_, error) = RoomSetup.FromRequest(null, null, new ExamConfigDto(true), new AsyncRaceConfigDto(true));
-        Assert.Equal(GameErrors.AsyncExamIncompatible, error);
+        Assert.Equal(GameErrors.RaceExamIncompatible, error);
     }
 
     [Fact]
     public void AsyncRaceWithAutoAdvance_Rejected()
     {
         var (_, error) = RoomSetup.FromRequest(null, new AutoAdvanceConfigDto(true, 5), null, new AsyncRaceConfigDto(true));
-        Assert.Equal(GameErrors.AsyncAutoAdvanceIncompatible, error);
+        Assert.Equal(GameErrors.RaceAutoAdvanceIncompatible, error);
     }
 
     [Fact]

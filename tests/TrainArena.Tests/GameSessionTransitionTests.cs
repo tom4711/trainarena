@@ -49,16 +49,7 @@ public class GameSessionTransitionTests
         Assert.Equal(GamePhase.QuestionActive, session.Phase);
     }
 
-    [Fact]
-    public void ShowLeaderboard_FromQuestionActive_NoOp()
-    {
-        var session = ReadyLobby("Azubi1");
-        session.StartQuestion(Q(), DateTimeOffset.UtcNow);
-        session.ShowLeaderboard();
-        Assert.Equal(GamePhase.QuestionActive, session.Phase);
-    }
-
-    [Fact]
+        [Fact]
     public void FullFlow_Reveal_Board_HostNext_AdvancesThenFinishes()
     {
         var session = ReadyLobby("Azubi1");
@@ -68,10 +59,9 @@ public class GameSessionTransitionTests
         Assert.True(session.StartQuestion(session.PeekNextQuestion()!, t0).ok);
         Assert.Equal(0, session.QuestionIndex);
         Assert.True(session.SubmitAnswer("p0", 0, t0.AddSeconds(1)).ok);
-        Assert.True(session.TryEndQuestion(t0.AddSeconds(1)));
-        Assert.Equal(GamePhase.Reveal, session.Phase);
+        Assert.NotNull(session.CloseQuestionIfDue(t0.AddSeconds(1)));
+        Assert.Equal(GamePhase.Leaderboard, session.Phase);
 
-        session.ShowLeaderboard();
         Assert.Equal(GamePhase.Leaderboard, session.Phase);
         Assert.True(session.HasMoreQuestions);
 
@@ -79,8 +69,7 @@ public class GameSessionTransitionTests
         Assert.True(session.StartQuestion(session.PeekNextQuestion()!, t1).ok);
         Assert.Equal(1, session.QuestionIndex);
         Assert.True(session.SubmitAnswer("p0", 0, t1.AddSeconds(1)).ok);
-        Assert.True(session.TryEndQuestion(t1.AddSeconds(1)));
-        session.ShowLeaderboard();
+        Assert.NotNull(session.CloseQuestionIfDue(t1.AddSeconds(1)));
         Assert.False(session.HasMoreQuestions);
 
         Assert.True(session.TryFinish().ok);
@@ -93,8 +82,7 @@ public class GameSessionTransitionTests
         var session = ReadyLobby("Azubi1");
         var t0 = DateTimeOffset.UtcNow;
         session.StartQuestion(session.PeekNextQuestion()!, t0);
-        session.ForceEndQuestion();
-        session.ShowLeaderboard();
+        session.CloseQuestion();
 
         var (ok, error) = session.TryFinish();
         Assert.False(ok);
@@ -107,7 +95,7 @@ public class GameSessionTransitionTests
         var session = ReadyLobby("Azubi1");
         var t0 = DateTimeOffset.UtcNow;
         session.StartQuestion(Q(seconds: 60), t0);
-        session.ForceEndQuestion();
+        session.CloseQuestion();
 
         var (ok, error, _) = session.SubmitAnswer("p0", 0, t0.AddSeconds(1));
         Assert.False(ok);
@@ -115,16 +103,16 @@ public class GameSessionTransitionTests
     }
 
     [Fact]
-    public void ForceEndQuestion_SecondCall_ReturnsFalse_AndLeavesReveal()
+    public void CloseQuestion_SecondCall_ReturnsNull_AndStaysOnLeaderboard()
     {
         var session = ReadyLobby("Azubi1");
         var t0 = DateTimeOffset.UtcNow;
         session.StartQuestion(Q(seconds: 60), t0);
 
-        Assert.True(session.ForceEndQuestion());
-        Assert.Equal(GamePhase.Reveal, session.Phase);
+        Assert.NotNull(session.CloseQuestion());
+        Assert.Equal(GamePhase.Leaderboard, session.Phase);
 
-        Assert.False(session.ForceEndQuestion());
-        Assert.Equal(GamePhase.Reveal, session.Phase);
+        Assert.Null(session.CloseQuestion());
+        Assert.Equal(GamePhase.Leaderboard, session.Phase);
     }
 }

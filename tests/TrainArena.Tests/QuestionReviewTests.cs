@@ -23,7 +23,7 @@ public class QuestionReviewTests
         Assert.True(s.StartQuestion(q0, DateTimeOffset.UtcNow).ok);
         s.SubmitAnswer("p1", 0, DateTimeOffset.UtcNow); // correct
         s.SubmitAnswer("p2", 2, DateTimeOffset.UtcNow); // wrong
-        Assert.True(s.ForceEndQuestion());
+        Assert.NotNull(s.CloseQuestion());
 
         Assert.Single(s.Review);
         var r = s.Review[0];
@@ -42,7 +42,7 @@ public class QuestionReviewTests
     {
         var (s, q0, _) = TwoQuestionRoom();
         Assert.True(s.StartQuestion(q0, DateTimeOffset.UtcNow).ok);
-        Assert.True(s.ForceEndQuestion());
+        Assert.NotNull(s.CloseQuestion());
 
         Assert.Single(s.Review);
         Assert.Equal([0, 0, 0], s.Review[0].Counts);
@@ -59,7 +59,7 @@ public class QuestionReviewTests
         s.SubmitAnswer("p1", 0, DateTimeOffset.UtcNow);
         s.SubmitAnswer("p2", 1, DateTimeOffset.UtcNow);
         s.MarkDisconnected("p2");
-        Assert.True(s.ForceEndQuestion());
+        Assert.NotNull(s.CloseQuestion());
 
         Assert.Equal(2, s.Review[0].AnsweredCount);
         Assert.Equal(2, s.Review[0].PlayerCount);
@@ -70,7 +70,7 @@ public class QuestionReviewTests
     {
         var (s, q0, _) = TwoQuestionRoom();
         Assert.True(s.StartQuestion(q0, DateTimeOffset.UtcNow).ok);
-        Assert.True(s.ForceEndQuestion());
+        Assert.NotNull(s.CloseQuestion());
         Assert.Single(s.Review);
 
         s.SetQuestions([q0]);
@@ -93,7 +93,7 @@ public class QuestionReviewTests
         Assert.True(s.TryUsePowerUp("p1", PowerUpId.Disrupt, "Bob").ok);
         s.SubmitAnswer("p2", 0, DateTimeOffset.UtcNow); // correct option, disrupted
         s.SubmitAnswer("p1", 1, DateTimeOffset.UtcNow);
-        Assert.True(s.ForceEndQuestion());
+        Assert.NotNull(s.CloseQuestion());
 
         Assert.Equal(1, s.Review[0].CorrectCount);
         Assert.Equal([1, 1], s.Review[0].Counts);
@@ -105,11 +105,10 @@ public class QuestionReviewTests
         var (s, q0, q1) = TwoQuestionRoom();
         Assert.True(s.StartQuestion(q0, DateTimeOffset.UtcNow).ok);
         s.SubmitAnswer("p1", 0, DateTimeOffset.UtcNow);
-        Assert.True(s.ForceEndQuestion());
-        s.ShowLeaderboard();
+        Assert.NotNull(s.CloseQuestion());
         Assert.True(s.StartQuestion(q1, DateTimeOffset.UtcNow.AddMinutes(1)).ok);
         s.SubmitAnswer("p1", 1, DateTimeOffset.UtcNow.AddMinutes(1));
-        Assert.True(s.ForceEndQuestion());
+        Assert.NotNull(s.CloseQuestion());
 
         Assert.Equal(2, s.Review.Count);
         Assert.Equal(1, s.Review[1].QuestionIndex);
