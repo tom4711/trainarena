@@ -98,8 +98,17 @@ async function loadPlayer() {
     },
   });
   env.context.window.matchMedia = () => ({ matches: false });
-  env.load("js/shared.js");
-  env.load("player/player.js");
+  for (const file of [
+    "js/shared.js",
+    "js/hub-client.js",
+    "player/join.js",
+    "player/powerups.js",
+    "player/question.js",
+    "player/board.js",
+    "player/player.js",
+  ]) {
+    env.load(file);
+  }
   // Finish initial connection setup before simulating a user gesture.
   await new Promise(setImmediate);
   return { ...env, events, messages, calls };

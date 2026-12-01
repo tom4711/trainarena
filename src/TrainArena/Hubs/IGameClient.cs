@@ -4,7 +4,7 @@ namespace TrainArena.Hubs;
 
 /// <summary>
 /// Server → client messages of <see cref="GameHub"/>. Method names are the SignalR event names the
-/// browser listens to (<c>connection.on("QuestionStarted", …)</c> in host.js / player.js).
+/// browser listens to; the browser side lists them once in <c>wwwroot/js/hub-client.js</c> (HubEvents).
 /// </summary>
 public interface IGameClient
 {

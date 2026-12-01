@@ -94,11 +94,174 @@
     };
   }
 
+  /** Re-trigger a one-shot CSS animation class. */
+  function flashClass(el, className, ms = 420) {
+    if (!el) return;
+    el.classList.remove(className);
+    void el.offsetWidth; // force reflow so the animation restarts
+    el.classList.add(className);
+    window.setTimeout(() => el.classList.remove(className), ms);
+  }
+
+  /** Quiz text with optional code fences; plain text if the formatter is missing. */
+  function renderRichText(el, text) {
+    if (!el) return;
+    if (window.TrainArenaQuestionFormat) {
+      window.TrainArenaQuestionFormat.renderQuestionText(el, text);
+    } else {
+      el.textContent = text || "";
+    }
+  }
+
+  /** Show the explanation after a question, or hide the box when there is none. */
+  function renderExplanation(explEl, text) {
+    if (!explEl) return;
+    if (!text) {
+      explEl.classList.add("hidden");
+      explEl.textContent = "";
+      return;
+    }
+    explEl.classList.remove("hidden");
+    explEl.innerHTML = `<strong>Erklärung:</strong> <span class="explanation-body"></span>`;
+    renderRichText(explEl.querySelector(".explanation-body"), text);
+  }
+
+  /** IHK grading table at the end of an exam; hides the box without results. */
+  function renderIhkResults(box, results) {
+    if (!box) return;
+    if (!results || !results.length) {
+      box.classList.add("hidden");
+      box.innerHTML = "";
+      return;
+    }
+    box.classList.remove("hidden");
+    box.innerHTML =
+      "<h3>IHK-Ergebnis</h3><ol>" +
+      results
+        .map(
+          (r) =>
+            `<li><strong></strong> — ${r.points}/100 · Note ${r.grade} · ${
+              r.passed ? "bestanden" : "nicht bestanden"
+            }</li>`,
+        )
+        .join("") +
+      "</ol>";
+    [...box.querySelectorAll("li strong")].forEach((el, i) => {
+      el.textContent = results[i].nickname;
+    });
+  }
+
+  /** "Automatisch in Ns" countdown until the next question. */
+  function createAutoAdvanceCountdown(el) {
+    let handle = null;
+
+    function clear() {
+      if (handle) clearInterval(handle);
+      handle = null;
+      el.classList.add("hidden");
+      el.textContent = "";
+    }
+
+    function start(advancesAtUtc) {
+      clear();
+      el.classList.remove("hidden");
+      const target = new Date(advancesAtUtc);
+      const tick = () => {
+        const sec = Math.max(0, Math.ceil((target - Date.now()) / 1000));
+        el.textContent = sec > 0 ? `Automatisch in ${sec}s` : "Automatisch gleich…";
+      };
+      tick();
+      handle = setInterval(tick, 200);
+    }
+
+    return { start, clear };
+  }
+
+  /**
+   * Seconds left in the open question, with urgency classes and an optional progress track.
+   * @param {{ timerEl: HTMLElement, trackEl?: HTMLElement|null, isOpen: () => boolean }} opts
+   */
+  function createQuestionTimer({ timerEl, trackEl, isOpen }) {
+    let startedAt = null;
+    let endsAt = null;
+    let handle = null;
+
+    function setTrack(pct, cls) {
+      if (!trackEl) return;
+      trackEl.classList.remove("is-urgent", "is-critical");
+      if (cls) trackEl.classList.add(cls);
+      trackEl.style.setProperty("--timer-pct", pct);
+    }
+
+    function tick() {
+      if (!endsAt || !startedAt) return;
+      const ms = endsAt - Date.now();
+      if (!isOpen()) {
+        timerEl.textContent = "0s";
+        timerEl.classList.remove("is-urgent", "is-critical");
+        setTrack("0%", null);
+        return;
+      }
+      if (ms <= 0) {
+        timerEl.textContent = "0s · warte auf Server…";
+        timerEl.classList.add("is-critical");
+        setTrack("0%", "is-critical");
+        return;
+      }
+      timerEl.textContent = `${Math.ceil(ms / 1000)}s`;
+      setTimerUrgency(timerEl, ms, true, trackEl ? [trackEl] : null);
+      if (trackEl) {
+        const total = endsAt - startedAt;
+        const pct = total <= 0 ? 0 : Math.max(0, Math.min(100, (ms / total) * 100));
+        trackEl.style.setProperty("--timer-pct", `${pct}%`);
+      }
+    }
+
+    function stop() {
+      if (handle) clearInterval(handle);
+      handle = null;
+    }
+
+    function start() {
+      stop();
+      tick();
+      handle = setInterval(tick, 200);
+    }
+
+    return {
+      start,
+      stop,
+      /** New question: remember its window and start ticking. */
+      begin(startedAtUtc, endsAtUtc) {
+        startedAt = new Date(startedAtUtc);
+        endsAt = new Date(endsAtUtc);
+        start();
+      },
+      /** The server moved the deadline (extra time); restart if the question is still open. */
+      extend(endsAtUtc) {
+        endsAt = new Date(endsAtUtc);
+        if (isOpen()) start();
+      },
+      /** Question over: stop and show 0s. */
+      end(extraClasses = []) {
+        stop();
+        timerEl.textContent = "0s";
+        timerEl.classList.remove("is-urgent", "is-critical", ...extraClasses);
+      },
+    };
+  }
+
   window.TrainArenaShared = {
     escapeHtml,
     setTimerUrgency,
     renderBoardList,
     createFxController,
     answerShape,
+    flashClass,
+    renderRichText,
+    renderExplanation,
+    renderIhkResults,
+    createAutoAdvanceCountdown,
+    createQuestionTimer,
   };
 })();
