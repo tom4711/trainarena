@@ -165,7 +165,7 @@ public sealed class GameCoordinator
         await StartNextQuestionAsync(session, notifyConnectionId: connectionId);
     }
 
-    /// <summary>Start the selected quiz from the first question (or start the async race).</summary>
+    /// <summary>Start the selected quiz from the first question (or start the race).</summary>
     public async Task StartGameAsync(string connectionId)
     {
         if (!TryGetHostSession(connectionId, out var session))
@@ -179,7 +179,7 @@ public sealed class GameCoordinator
             return;
         }
 
-        if (session.AsyncRaceEnabled)
+        if (session.RaceEnabled)
         {
             await StartRaceAsync(session, connectionId);
             return;
@@ -246,7 +246,7 @@ public sealed class GameCoordinator
         }
 
         var now = _time.GetUtcNow();
-        if (session.Phase == GamePhase.AsyncRacing)
+        if (session.Phase == GamePhase.Racing)
         {
             await SubmitRaceAnswerAsync(session, connectionId, optionIndex, questionIndex, now);
             return;
@@ -272,10 +272,10 @@ public sealed class GameCoordinator
         }
     }
 
-    /// <summary>Eligible Störimpuls targets during async race (open question, not self).</summary>
+    /// <summary>Eligible Störimpuls targets during race (open question, not self).</summary>
     public string[] ListRaceDisruptTargets(string connectionId) =>
         _sessions.TryGetByConnection(connectionId, out var session)
-            ? session.GetAsyncDisruptTargets(connectionId).ToArray()
+            ? session.GetRaceDisruptTargets(connectionId).ToArray()
             : [];
 
     public async Task UsePowerUpAsync(string connectionId, string powerUpId, string? targetNickname)
@@ -342,7 +342,7 @@ public sealed class GameCoordinator
 
         if (result.NewEndsAtUtc is not null)
         {
-            if (session.Phase == GamePhase.AsyncRacing)
+            if (session.Phase == GamePhase.Racing)
             {
                 ScheduleRaceTimeouts(session.Code);
             }
@@ -443,7 +443,7 @@ public sealed class GameCoordinator
         }
 
         var code = session.Code;
-        _scheduler.ScheduleQuestionOrAsync(code, active.EndsAtUtc - _time.GetUtcNow(), async _ =>
+        _scheduler.ScheduleRoundTimer(code, active.EndsAtUtc - _time.GetUtcNow(), async _ =>
         {
             if (!_sessions.TryGet(code, out var live))
             {
@@ -494,13 +494,13 @@ public sealed class GameCoordinator
         }
     }
 
-    // ── Async race flow ───────────────────────────────────────────────────
+    // ── Race flow ───────────────────────────────────────────────────
 
     private async Task StartRaceAsync(GameSession session, string hostConnectionId)
     {
         await CancelAutoAdvanceAsync(session.Code, announce: false);
 
-        var (ok, error) = session.StartAsyncRace(_time.GetUtcNow());
+        var (ok, error) = session.StartRace(_time.GetUtcNow());
         if (!ok)
         {
             await NotifyErrorAsync(hostConnectionId, error ?? GameErrors.CannotStart);
@@ -535,7 +535,7 @@ public sealed class GameCoordinator
             return;
         }
 
-        var result = session.SubmitAsyncAnswer(player.Nickname, optionIndex, now, questionIndex);
+        var result = session.SubmitRaceAnswer(player.Nickname, optionIndex, now, questionIndex);
         await caller.AnswerAccepted(new AnswerAcceptedMessage(result.Ok, result.Error, result.PointsAwarded));
         if (!result.Ok)
         {
@@ -557,7 +557,7 @@ public sealed class GameCoordinator
     private async Task DeliverRaceResultAsync(
         GameSession session,
         PlayerSnapshot player,
-        AsyncSubmitResult result,
+        RaceSubmitResult result,
         bool announceRaceFinish)
     {
         if (string.IsNullOrEmpty(player.ConnectionId))
@@ -599,7 +599,7 @@ public sealed class GameCoordinator
         var raceFinished = false;
         foreach (var player in session.Players)
         {
-            var (timedOut, result) = session.TryTimeoutAsyncPlayer(player.Nickname, now);
+            var (timedOut, result) = session.TryTimeoutRacePlayer(player.Nickname, now);
             if (!timedOut || result is null)
             {
                 continue;
@@ -627,7 +627,7 @@ public sealed class GameCoordinator
 
     private void ScheduleRaceTimeouts(string code)
     {
-        _scheduler.CancelQuestionOrAsync(code);
+        _scheduler.CancelRoundTimer(code);
         if (!_sessions.TryGet(code, out var session))
         {
             return;
@@ -639,9 +639,9 @@ public sealed class GameCoordinator
             return;
         }
 
-        _scheduler.ScheduleQuestionOrAsync(code, deadline.Value - _time.GetUtcNow(), async _ =>
+        _scheduler.ScheduleRoundTimer(code, deadline.Value - _time.GetUtcNow(), async _ =>
         {
-            if (!_sessions.TryGet(code, out var live) || live.Phase != GamePhase.AsyncRacing)
+            if (!_sessions.TryGet(code, out var live) || live.Phase != GamePhase.Racing)
             {
                 return;
             }
@@ -670,14 +670,13 @@ public sealed class GameCoordinator
             case GamePhase.QuestionActive when session.GetActiveQuestion() is { } active:
                 await caller.QuestionStarted(ToQuestionStartedMessage(active));
                 break;
-            case GamePhase.Reveal:
             case GamePhase.Leaderboard:
                 await caller.Leaderboard(ToLeaderboard(session));
                 break;
             case GamePhase.Finished:
-                await caller.GameFinished(session.AsyncRaceEnabled ? ToRaceFinished(session) : ToFinished(session));
+                await caller.GameFinished(session.RaceEnabled ? ToRaceFinished(session) : ToFinished(session));
                 break;
-            case GamePhase.AsyncRacing:
+            case GamePhase.Racing:
                 await SyncToRacePhaseAsync(session, connectionId);
                 break;
         }
@@ -829,7 +828,7 @@ public sealed class GameCoordinator
             .ToList();
 
     private static IReadOnlyList<AsyncScoreboardEntryDto> ToRaceScoreboard(GameSession session) =>
-        session.GetAsyncScoreboard()
+        session.GetRaceScoreboard()
             .Select(e => new AsyncScoreboardEntryDto(e.Nickname, e.Score, e.AnsweredCount, e.Total))
             .ToList();
 

@@ -53,7 +53,7 @@ public class CloseQuestionTests
     [Fact]
     public void CloseQuestion_InExamMode_HidesExplanation()
     {
-        var s = new GameSession("ABC123", "host", Guid.NewGuid(), examMode: true);
+        var s = new GameSession("ABC123", "host", Guid.NewGuid(), mode: GameMode.Exam);
         s.TryJoin("Ada", "p1");
         var q = new QuizQuestion { Text = "Q?", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20, Explanation = "Geheim" };
         s.SetQuestions([q]);

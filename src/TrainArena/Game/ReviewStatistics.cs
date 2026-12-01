@@ -66,7 +66,7 @@ internal sealed class ReviewStatistics
         });
     }
 
-    /// <summary>Async race: start counting answers per question of the quiz.</summary>
+    /// <summary>Race: start counting answers per question of the quiz.</summary>
     public void BeginRace(IReadOnlyList<QuizQuestion> questions, int playerCount)
     {
         _raceQuestions = questions;
@@ -110,7 +110,7 @@ internal sealed class ReviewStatistics
         }
     }
 
-    /// <summary>Async race finished: turn the counters into review stats (once).</summary>
+    /// <summary>Race finished: turn the counters into review stats (once).</summary>
     public void CompleteRace()
     {
         if (_raceOptionCounts is null || _raceAnswered is null || _raceCorrect is null || _stats.Count > 0)

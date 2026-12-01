@@ -41,13 +41,13 @@ public class PowerUpScoringTests
     }
 
     [Fact]
-    public void ForceEndQuestion_ClearsDoubleWhenUnanswered()
+    public void CloseQuestion_ClearsDoubleWhenUnanswered()
     {
         var (s, _, _) = ActiveRoom();
         Assert.True(s.TryUsePowerUp("p1", PowerUpId.Double).ok);
         Assert.True(s.GetPowerUpState("Ada")!.DoubleActive);
 
-        s.ForceEndQuestion();
+        s.CloseQuestion();
 
         Assert.False(s.GetPowerUpState("Ada")!.DoubleActive);
     }

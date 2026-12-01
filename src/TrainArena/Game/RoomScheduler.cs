@@ -11,7 +11,7 @@ public sealed class RoomScheduler : IDisposable
     /// <summary>How long Finished rooms stay available for RejoinHost / review restore.</summary>
     public static readonly TimeSpan FinishedRetention = TimeSpan.FromMinutes(30);
 
-    private readonly ConcurrentDictionary<string, CancellationTokenSource> _questionOrAsyncTimers =
+    private readonly ConcurrentDictionary<string, CancellationTokenSource> _roundTimers =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _autoAdvanceTimers =
         new(StringComparer.OrdinalIgnoreCase);
@@ -20,8 +20,8 @@ public sealed class RoomScheduler : IDisposable
     private bool _disposed;
 
     /// <summary>Schedule (or replace) the question-end / async-timeout timer for a room.</summary>
-    public void ScheduleQuestionOrAsync(string code, TimeSpan delay, Func<CancellationToken, Task> action) =>
-        Schedule(_questionOrAsyncTimers, code, delay, action);
+    public void ScheduleRoundTimer(string code, TimeSpan delay, Func<CancellationToken, Task> action) =>
+        Schedule(_roundTimers, code, delay, action);
 
     /// <summary>Schedule (or replace) the auto-advance timer for a room.</summary>
     public void ScheduleAutoAdvance(string code, TimeSpan delay, Func<CancellationToken, Task> action) =>
@@ -63,7 +63,7 @@ public sealed class RoomScheduler : IDisposable
         }, CancellationToken.None);
     }
 
-    public bool CancelQuestionOrAsync(string code) => Cancel(_questionOrAsyncTimers, code);
+    public bool CancelRoundTimer(string code) => Cancel(_roundTimers, code);
 
     public bool CancelAutoAdvance(string code) => Cancel(_autoAdvanceTimers, code);
 
@@ -84,7 +84,7 @@ public sealed class RoomScheduler : IDisposable
     /// <summary>Cancel gameplay timers for a room (question/async + auto-advance). Cleanup timer kept unless CancelAll.</summary>
     public void CancelGameplay(string code)
     {
-        CancelQuestionOrAsync(code);
+        CancelRoundTimer(code);
         CancelAutoAdvance(code);
     }
 
@@ -103,9 +103,9 @@ public sealed class RoomScheduler : IDisposable
         }
 
         _disposed = true;
-        foreach (var key in _questionOrAsyncTimers.Keys.ToList())
+        foreach (var key in _roundTimers.Keys.ToList())
         {
-            CancelQuestionOrAsync(key);
+            CancelRoundTimer(key);
         }
 
         foreach (var key in _autoAdvanceTimers.Keys.ToList())

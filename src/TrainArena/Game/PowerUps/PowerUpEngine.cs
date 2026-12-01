@@ -73,7 +73,7 @@ internal sealed class PowerUpEngine
         _boostAllActive = false;
     }
 
-    /// <summary>Async race: one player moved on to their next question.</summary>
+    /// <summary>Race: one player moved on to their next question.</summary>
     public void ResetPlayerForNextQuestion(string nickname)
     {
         if (_states.TryGetValue(nickname, out var state))

@@ -17,7 +17,7 @@ public class ExamModeSessionTests
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
         cfg.Enabled = true;
-        var s = new GameSession("EXAM01", "host", Guid.NewGuid(), cfg, examMode: true);
+        var s = new GameSession("EXAM01", "host", Guid.NewGuid(), cfg, mode: GameMode.Exam);
         Assert.False(s.PowerUpConfig.Enabled);
         Assert.True(s.ExamMode);
 
@@ -41,21 +41,21 @@ public class ExamModeSessionTests
             Points = 3,
         };
         s.SetQuestions([q0, q1]);
-        Assert.Equal(25, s.GetIhkPointsForQuestion(0));
-        Assert.Equal(75, s.GetIhkPointsForQuestion(1));
 
         Assert.True(s.StartQuestion(q0, DateTimeOffset.UtcNow).ok);
         var (ok, _, points) = s.SubmitAnswer("p1", 0, DateTimeOffset.UtcNow);
         Assert.True(ok);
         Assert.Equal(25, points);
-        Assert.True(s.ForceEndQuestion());
+        Assert.NotNull(s.CloseQuestion());
         Assert.Equal("hidden mid-exam", s.Review[0].Explanation);
         Assert.Equal(["sql"], s.Review[0].Tags);
-        s.ShowLeaderboard();
+        Assert.Equal(25, s.Review[0].IhkPoints);
 
         Assert.True(s.StartQuestion(q1, DateTimeOffset.UtcNow).ok);
         s.SubmitAnswer("p1", 0, DateTimeOffset.UtcNow); // wrong
-        Assert.True(s.ForceEndQuestion());
+        Assert.NotNull(s.CloseQuestion());
+
+        Assert.Equal(75, s.Review[1].IhkPoints);
 
         var ihk = s.GetIhkResults();
         Assert.Single(ihk);
@@ -67,7 +67,7 @@ public class ExamModeSessionTests
     [Fact]
     public void ExamMode_NoSpeedBonus()
     {
-        var s = new GameSession("EXAM02", "host", Guid.NewGuid(), examMode: true);
+        var s = new GameSession("EXAM02", "host", Guid.NewGuid(), mode: GameMode.Exam);
         s.TryJoin("Bob", "p1");
         var q = new QuizQuestion
         {

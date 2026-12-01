@@ -113,8 +113,7 @@ public class PowerUpUseTests
         var (s, q) = ActiveRoom();
         Assert.True(s.TryUsePowerUp("p1", PowerUpId.Shield).ok);
         Assert.True(s.TryUsePowerUp("p1", PowerUpId.FiftyFifty).ok);
-        s.ForceEndQuestion();
-        s.ShowLeaderboard();
+        s.CloseQuestion();
         Assert.True(s.StartQuestion(q, DateTimeOffset.UtcNow.AddMinutes(1)).ok);
         var state = s.GetPowerUpState("Ada")!;
         Assert.Null(state.MaskedWrongIndexes);

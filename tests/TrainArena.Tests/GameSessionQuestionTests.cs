@@ -77,7 +77,7 @@ public class GameSessionQuestionTests
     }
 
     [Fact]
-    public void TryEndQuestion_WhenAllAnswered_MovesToReveal()
+    public void CloseQuestionIfDue_WhenAllAnswered_MovesToLeaderboard()
     {
         var store = new GameSessionStore(new RoomCodeGenerator());
         var session = store.Create("host", Guid.Parse("11111111-1111-1111-1111-111111111111"));
@@ -86,7 +86,7 @@ public class GameSessionQuestionTests
         session.StartQuestion(Demo(), start);
         session.SubmitAnswer("p1", 3, start.AddSeconds(1));
 
-        Assert.True(session.TryEndQuestion(start.AddSeconds(1)));
-        Assert.Equal(GamePhase.Reveal, session.Phase);
+        Assert.NotNull(session.CloseQuestionIfDue(start.AddSeconds(1)));
+        Assert.Equal(GamePhase.Leaderboard, session.Phase);
     }
 }

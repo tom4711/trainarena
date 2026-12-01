@@ -16,9 +16,8 @@ public sealed class QuizQuestion
 public enum GamePhase
 {
     Lobby,
-    AsyncRacing,
+    Racing,
     QuestionActive,
-    Reveal,
     Leaderboard,
     Finished
 }

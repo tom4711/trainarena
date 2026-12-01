@@ -35,8 +35,8 @@ public static class GameErrors
     public const string WrongPhase = "In dieser Phase nicht möglich";
     public const string FinishOnlyLeaderboard = "Abschluss nur von der Rangliste";
     public const string MoreQuestions = "Es sind noch Fragen übrig";
-    public const string NoAsyncMode = "Kein Async-Modus";
-    public const string NoAsyncRace = "Kein Async-Rennen aktiv";
+    public const string NoRaceMode = "Kein Async-Modus";
+    public const string NoRace = "Kein Async-Rennen aktiv";
     public const string QuestionAlreadyAdvanced = "Frage bereits weitergeschaltet";
     public const string InvalidPhase = "Ungültige Phase";
     public const string InvalidCorrectIndex = "Ungültiger Index der richtigen Antwort";
@@ -50,7 +50,7 @@ public static class GameErrors
     public const string JoinFailed = "Beitritt fehlgeschlagen";
     public const string ReconnectFailed = "Reconnect fehlgeschlagen";
     public const string FinishFailed = "Abschluss nicht möglich";
-    public const string AsyncExamIncompatible = "Async-Rennen und Prüfungsmodus sind nicht kombinierbar.";
-    public const string AsyncAutoAdvanceIncompatible = "Async-Rennen und Auto-Advance sind nicht kombinierbar.";
+    public const string RaceExamIncompatible = "Async-Rennen und Prüfungsmodus sind nicht kombinierbar.";
+    public const string RaceAutoAdvanceIncompatible = "Async-Rennen und Auto-Advance sind nicht kombinierbar.";
     public const string NoQuestionsForTags = "Keine Fragen für die gewählten Tags.";
 }
