@@ -95,7 +95,7 @@ public static class QuizJsonImport
                 continue;
             }
 
-            var seconds = raw.TimeLimitSeconds is >= 5 and <= 120 ? raw.TimeLimitSeconds.Value : 20;
+            var seconds = QuizRules.NormalizeTimeLimit(raw.TimeLimitSeconds);
             ImportedImage? image = null;
             if (raw.Image is not null)
             {
@@ -109,16 +109,12 @@ public static class QuizJsonImport
                 image = img;
             }
 
-            var explanation = string.IsNullOrWhiteSpace(raw.Explanation) ? null : raw.Explanation.Trim();
-            if (explanation is { Length: > 2000 })
-            {
-                explanation = explanation[..2000];
-            }
+            var explanation = QuizRules.NormalizeExplanation(raw.Explanation);
 
             var tags = raw.Tags is { Count: > 0 }
                 ? QuestionTags.Parse(QuestionTags.NormalizeStorage(raw.Tags))
                 : null;
-            var points = raw.Points is > 0 ? raw.Points.Value : 0;
+            var points = QuizRules.NormalizePoints(raw.Points);
 
             questions.Add(new ImportedQuestion(
                 text,

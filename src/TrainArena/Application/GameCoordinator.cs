@@ -230,7 +230,7 @@ public sealed class GameCoordinator
         await Room(session).ArenaEvent(new ArenaEventMessage(PowerUpIdParser.ToWire(id), newEndsAt));
         if (newEndsAt is not null)
         {
-            ScheduleQuestionEnd(session.Code, newEndsAt.Value);
+            ScheduleQuestionEnd(session);
         }
     }
 
@@ -265,9 +265,10 @@ public sealed class GameCoordinator
             await Room(session).ScoreUpdate(new ScoreUpdateMessage(player.Nickname, player.Score, points));
         }
 
-        if (session.ShouldEndQuestion(now))
+        var closed = session.CloseQuestionIfDue(now);
+        if (closed is not null)
         {
-            await CloseQuestionAsync(session);
+            await PublishQuestionClosedAsync(session, closed);
         }
     }
 
@@ -348,7 +349,7 @@ public sealed class GameCoordinator
             else
             {
                 await others.PowerUpUsed(used);
-                ScheduleQuestionEnd(session.Code, result.NewEndsAtUtc.Value);
+                ScheduleQuestionEnd(session);
             }
         }
     }
@@ -377,23 +378,18 @@ public sealed class GameCoordinator
             return;
         }
 
-        await Room(session).QuestionStarted(ToQuestionStartedMessage(session, next));
-        ScheduleQuestionEnd(session.Code, session.QuestionEndsAtUtc!.Value);
+        var active = ScheduleQuestionEnd(session);
+        if (active is not null)
+        {
+            await Room(session).QuestionStarted(ToQuestionStartedMessage(active));
+        }
     }
 
-    /// <summary>Reveal the active question, grant streak rewards and show the leaderboard.</summary>
-    private async Task CloseQuestionAsync(GameSession session)
+    /// <summary>Broadcast a closed question: reveal, streak inventories, leaderboard, auto-advance.</summary>
+    private async Task PublishQuestionClosedAsync(GameSession session, QuestionClosed closed)
     {
-        var closed = session.CloseQuestion();
-        if (closed is null)
-        {
-            return;
-        }
-
-        // Stop this question's end timer before any await: the room is already on the leaderboard,
-        // so a fast NextQuestion could otherwise start a new question whose timer we would cancel.
-        _scheduler.CancelQuestionOrAsync(session.Code);
-
+        // The question-end timer is deliberately not cancelled here: a leftover timer finds nothing
+        // due and does nothing, while cancelling could hit the timer of a question started meanwhile.
         var room = Room(session);
         await room.QuestionEnded(new QuestionEndedMessage(
             closed.CorrectIndex,
@@ -432,19 +428,40 @@ public sealed class GameCoordinator
     }
 
     /// <summary>
-    /// Replaces any prior question-end timer for this room. Concurrent extensions can race briefly
-    /// if two timers fire close together; <see cref="GameSession.CloseQuestion"/> is atomic, so only
-    /// one transition to the leaderboard happens.
+    /// (Re)arm the room's question-end timer from the session's current state, read atomically, so a
+    /// late caller (e.g. ExtraTime processed after the question closed) can never arm a stale deadline.
+    /// When the timer fires it closes the question only if it is due; otherwise (deadline moved, or a
+    /// newer question replaced it) it re-arms for the current deadline. Returns the active question,
+    /// or null when none is active.
     /// </summary>
-    private void ScheduleQuestionEnd(string code, DateTimeOffset endsAtUtc)
+    private ActiveQuestion? ScheduleQuestionEnd(GameSession session)
     {
-        _scheduler.ScheduleQuestionOrAsync(code, endsAtUtc - _time.GetUtcNow(), async _ =>
+        var active = session.GetActiveQuestion();
+        if (active is null)
         {
-            if (_sessions.TryGet(code, out var session) && session.Phase == GamePhase.QuestionActive)
+            return null;
+        }
+
+        var code = session.Code;
+        _scheduler.ScheduleQuestionOrAsync(code, active.EndsAtUtc - _time.GetUtcNow(), async _ =>
+        {
+            if (!_sessions.TryGet(code, out var live))
             {
-                await CloseQuestionAsync(session);
+                return;
+            }
+
+            var closed = live.CloseQuestionIfDue(_time.GetUtcNow());
+            if (closed is not null)
+            {
+                await PublishQuestionClosedAsync(live, closed);
+            }
+            else
+            {
+                ScheduleQuestionEnd(live);
             }
         });
+
+        return active;
     }
 
     private async Task ScheduleAutoAdvanceAsync(GameSession session)
@@ -650,10 +667,8 @@ public sealed class GameCoordinator
         var caller = Client(connectionId);
         switch (session.Phase)
         {
-            case GamePhase.QuestionActive when session.CurrentQuestion is not null
-                && session.QuestionStartedAtUtc is not null
-                && session.QuestionEndsAtUtc is not null:
-                await caller.QuestionStarted(ToQuestionStartedMessage(session, session.CurrentQuestion));
+            case GamePhase.QuestionActive when session.GetActiveQuestion() is { } active:
+                await caller.QuestionStarted(ToQuestionStartedMessage(active));
                 break;
             case GamePhase.Reveal:
             case GamePhase.Leaderboard:
@@ -770,15 +785,15 @@ public sealed class GameCoordinator
 
     // ── Message mapping ───────────────────────────────────────────────────
 
-    private static QuestionStartedMessage ToQuestionStartedMessage(GameSession session, QuizQuestion q) =>
+    private static QuestionStartedMessage ToQuestionStartedMessage(ActiveQuestion active) =>
         new(
-            session.QuestionIndex,
-            session.QuestionCount,
-            q.Text,
-            q.Options,
-            session.QuestionStartedAtUtc!.Value,
-            session.QuestionEndsAtUtc!.Value,
-            q.ImageUrl);
+            active.Index,
+            active.Count,
+            active.Question.Text,
+            active.Question.Options,
+            active.StartedAtUtc,
+            active.EndsAtUtc,
+            active.Question.ImageUrl);
 
     private static QuestionStartedMessage ToRaceQuestionStartedMessage(PlayerRaceSnapshot race) =>
         new(
@@ -798,12 +813,15 @@ public sealed class GameCoordinator
             players.Count(p => p.IsConnected));
     }
 
-    private static LeaderboardMessage ToLeaderboard(GameSession session) =>
-        new(
+    private static LeaderboardMessage ToLeaderboard(GameSession session)
+    {
+        var progress = session.GetRoundProgress();
+        return new LeaderboardMessage(
             ToLeaderboardEntries(session),
-            session.QuestionIndex,
-            session.QuestionCount,
-            session.HasMoreQuestions);
+            progress.QuestionIndex,
+            progress.QuestionCount,
+            progress.HasMoreQuestions);
+    }
 
     private static List<LeaderboardEntryDto> ToLeaderboardEntries(GameSession session) =>
         session.GetLeaderboard()

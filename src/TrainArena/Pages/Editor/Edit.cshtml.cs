@@ -86,18 +86,21 @@ public sealed class EditModel : PageModel
             text, displayKind, [option0, option1, option2, option3, option4, option5],
             correctIndex, timeLimitSeconds, explanation, tags, points);
 
-        var error = await ApplyQuestionFormAsync(question, form, image, removeImage: false);
+        var images = new ImageChanges();
+        var error = await ApplyQuestionFormAsync(question, form, image, removeImage: false, images);
         if (error is not null)
         {
             return await ShowErrorAsync(id, error, editingQuestionId: null);
         }
 
-        var maxSort = await _db.Questions
-            .Where(q => q.QuizId == id)
-            .MaxAsync(q => (int?)q.SortOrder);
-        question.SortOrder = maxSort is null ? 0 : maxSort.Value + 1;
-        _db.Questions.Add(question);
-        await _db.SaveChangesAsync();
+        await SaveWithImagesAsync(images, async () =>
+        {
+            var maxSort = await _db.Questions
+                .Where(q => q.QuizId == id)
+                .MaxAsync(q => (int?)q.SortOrder);
+            question.SortOrder = maxSort is null ? 0 : maxSort.Value + 1;
+            _db.Questions.Add(question);
+        });
         return RedirectToPage(new { id });
     }
 
@@ -130,13 +133,14 @@ public sealed class EditModel : PageModel
             text, displayKind, [option0, option1, option2, option3, option4, option5],
             correctIndex, timeLimitSeconds, explanation, tags, points);
 
-        var error = await ApplyQuestionFormAsync(question, form, image, removeImage);
+        var images = new ImageChanges();
+        var error = await ApplyQuestionFormAsync(question, form, image, removeImage, images);
         if (error is not null)
         {
             return await ShowErrorAsync(id, error, questionId);
         }
 
-        await _db.SaveChangesAsync();
+        await SaveWithImagesAsync(images);
         return RedirectToPage(new { id });
     }
 
@@ -152,16 +156,69 @@ public sealed class EditModel : PageModel
         int Points);
 
     /// <summary>
+    /// Image files touched by one editor request. New files are written before the database save;
+    /// replaced files are deleted only after it succeeded (see <see cref="SaveWithImagesAsync"/>).
+    /// </summary>
+    private sealed class ImageChanges
+    {
+        public List<string> Written { get; } = [];
+        public List<string> Obsolete { get; } = [];
+
+        public void MarkObsolete(string? path)
+        {
+            if (!string.IsNullOrWhiteSpace(path))
+            {
+                Obsolete.Add(path);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Run <paramref name="beforeSave"/> and save. If anything fails, the files written for this
+    /// request are removed again (no orphans) and the old files stay (no lost images); on success the
+    /// replaced files are deleted.
+    /// </summary>
+    private async Task SaveWithImagesAsync(ImageChanges images, Func<Task>? beforeSave = null)
+    {
+        try
+        {
+            if (beforeSave is not null)
+            {
+                await beforeSave();
+            }
+
+            await _db.SaveChangesAsync();
+        }
+        catch
+        {
+            DeleteImages(images.Written);
+            throw;
+        }
+
+        DeleteImages(images.Obsolete);
+    }
+
+    private void DeleteImages(IEnumerable<string> paths)
+    {
+        foreach (var path in paths)
+        {
+            _images.TryDelete(path);
+        }
+    }
+
+    /// <summary>
     /// Shared path for adding and updating a question: validates the form, handles the
     /// image (upload replaces, <paramref name="removeImage"/> clears) and copies all fields
     /// onto <paramref name="question"/>. Returns an error message and leaves the question
-    /// untouched when validation or the image upload fails.
+    /// untouched when validation or the image upload fails. Files are only recorded in
+    /// <paramref name="images"/>; the caller deletes them around the database save.
     /// </summary>
     private async Task<string?> ApplyQuestionFormAsync(
         Question question,
         QuestionForm form,
         IFormFile? image,
-        bool removeImage)
+        bool removeImage,
+        ImageChanges images)
     {
         var kind = string.Equals(form.DisplayKind, "TrueFalse", StringComparison.OrdinalIgnoreCase)
             ? QuestionDisplayKind.TrueFalse
@@ -180,7 +237,7 @@ public sealed class EditModel : PageModel
 
         if (removeImage)
         {
-            _images.TryDelete(question.ImagePath);
+            images.MarkObsolete(question.ImagePath);
             question.ImagePath = null;
         }
         else if (image is { Length: > 0 })
@@ -189,7 +246,8 @@ public sealed class EditModel : PageModel
             {
                 await using var stream = image.OpenReadStream();
                 var newPath = await _images.SaveAsync(stream, image.FileName, image.ContentType);
-                _images.TryDelete(question.ImagePath);
+                images.Written.Add(newPath);
+                images.MarkObsolete(question.ImagePath);
                 question.ImagePath = newPath;
             }
             catch (InvalidOperationException ex)
@@ -201,14 +259,12 @@ public sealed class EditModel : PageModel
         question.Text = form.Text.Trim();
         question.DisplayKind = kind;
         question.CorrectIndex = form.CorrectIndex;
-        question.TimeLimitSeconds = form.TimeLimitSeconds <= 0 ? 20 : form.TimeLimitSeconds;
-
-        var explanation = string.IsNullOrWhiteSpace(form.Explanation) ? null : form.Explanation.Trim();
-        question.Explanation = explanation is { Length: > 2000 } ? explanation[..2000] : explanation;
+        question.TimeLimitSeconds = QuizRules.NormalizeTimeLimit(form.TimeLimitSeconds);
+        question.Explanation = QuizRules.NormalizeExplanation(form.Explanation);
 
         var tagStorage = QuestionTags.NormalizeStorage(form.Tags);
         question.Tags = string.IsNullOrEmpty(tagStorage) ? null : tagStorage;
-        question.Points = form.Points < 0 ? 0 : form.Points;
+        question.Points = QuizRules.NormalizePoints(form.Points);
         QuizRules.ApplyOptions(question, options);
         return null;
     }
@@ -226,9 +282,11 @@ public sealed class EditModel : PageModel
         var question = await _db.Questions.FirstOrDefaultAsync(q => q.Id == questionId && q.QuizId == id);
         if (question is not null)
         {
-            _images.TryDelete(question.ImagePath);
+            // Delete the file only after the row is gone, so a failed save keeps the image.
+            var images = new ImageChanges();
+            images.MarkObsolete(question.ImagePath);
             _db.Questions.Remove(question);
-            await _db.SaveChangesAsync();
+            await SaveWithImagesAsync(images);
         }
 
         return RedirectToPage(new { id });
@@ -266,6 +324,7 @@ public sealed class EditModel : PageModel
         }
 
         var sort = quiz.Questions.Count == 0 ? 0 : quiz.Questions.Max(q => q.SortOrder) + 1;
+        var images = new ImageChanges();
         foreach (var q in parsed.Questions)
         {
             string? imagePath = null;
@@ -275,9 +334,13 @@ public sealed class EditModel : PageModel
                 {
                     await using var ms = new MemoryStream(q.Image.Bytes);
                     imagePath = await _images.SaveAsync(ms, q.Image.FileName, q.Image.ContentType);
+                    images.Written.Add(imagePath);
                 }
                 catch (InvalidOperationException ex)
                 {
+                    // Nothing is saved for this import, so drop the images written so far.
+                    DeleteImages(images.Written);
+                    _db.ChangeTracker.Clear();
                     ErrorMessage = $"Bild bei „{q.Text}“: {ex.Message}";
                     Quiz = await LoadAsync(id);
                     return Page();
@@ -289,7 +352,7 @@ public sealed class EditModel : PageModel
             _db.Questions.Add(QuizImport.ToEntity(q, id, sort++, imagePath));
         }
 
-        await _db.SaveChangesAsync();
+        await SaveWithImagesAsync(images);
         InfoMessage = $"{parsed.Questions.Count} Fragen importiert."
             + (parsed.Errors.Count > 0 ? $" ({parsed.Errors.Count} Einträge übersprungen.)" : "");
         Quiz = await LoadAsync(id);

@@ -17,11 +17,11 @@ public static class QuizQuestionMapper
             Text = q.Text,
             Options = QuizRules.GetFilledOptions(q).ToArray(),
             CorrectIndex = q.CorrectIndex,
-            TimeLimitSeconds = q.TimeLimitSeconds <= 0 ? 20 : q.TimeLimitSeconds,
+            TimeLimitSeconds = QuizRules.NormalizeTimeLimit(q.TimeLimitSeconds),
             ImageUrl = string.IsNullOrWhiteSpace(q.ImagePath) ? null : q.ImagePath,
-            Explanation = string.IsNullOrWhiteSpace(q.Explanation) ? null : q.Explanation.Trim(),
+            Explanation = QuizRules.NormalizeExplanation(q.Explanation),
             Tags = QuestionTags.Parse(q.Tags),
-            Points = q.Points < 0 ? 0 : q.Points,
+            Points = QuizRules.NormalizePoints(q.Points),
         };
     }
 }
