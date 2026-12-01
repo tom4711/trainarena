@@ -68,8 +68,8 @@ public class PowerUpScoringTests
     public void StreakEvery2_GrantsFromPool()
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
-        cfg.StreakRewardEvery = 2;
-        cfg.StreakRewardPool = [PowerUpId.Double];
+        cfg = cfg with { StreakRewardEvery = 2 };
+        cfg = cfg with { StreakRewardPool = [PowerUpId.Double] };
         var q1 = new QuizQuestion
         {
             Text = "Q?",
@@ -129,7 +129,7 @@ public class PowerUpScoringTests
     public void HostBoostAll_RejectedWhenDisabled()
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
-        cfg.HostEventsEnabled = false;
+        cfg = cfg with { HostEventsEnabled = false };
         var (s, _, _) = ActiveRoom(cfg);
         var (ok, err, _) = s.TryHostArenaEvent("host", PowerUpId.BoostAll);
         Assert.False(ok);

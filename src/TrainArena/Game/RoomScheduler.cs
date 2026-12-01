@@ -17,7 +17,13 @@ public sealed class RoomScheduler : IDisposable
         new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _cleanupTimers =
         new(StringComparer.OrdinalIgnoreCase);
+    private readonly TimeProvider _time;
     private bool _disposed;
+
+    public RoomScheduler(TimeProvider? time = null)
+    {
+        _time = time ?? TimeProvider.System;
+    }
 
     /// <summary>Schedule (or replace) the question-end / async-timeout timer for a room.</summary>
     public void ScheduleRoundTimer(string code, TimeSpan delay, Func<CancellationToken, Task> action) =>
@@ -49,7 +55,7 @@ public sealed class RoomScheduler : IDisposable
         {
             try
             {
-                await Task.Delay(delay < TimeSpan.Zero ? TimeSpan.Zero : delay, token);
+                await Task.Delay(delay < TimeSpan.Zero ? TimeSpan.Zero : delay, _time, token);
                 await action(token);
             }
             catch (OperationCanceledException)

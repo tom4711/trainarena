@@ -143,7 +143,7 @@ public class AsyncRaceSessionTests
     public void AsyncFinish_WrongPickAndDisruptedCorrectPick_MatchSyncReviewRules()
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
-        cfg.Starter[PowerUpId.Disrupt] = 1;
+        cfg = cfg.WithStarter(PowerUpId.Disrupt, 1);
         var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, mode: GameMode.Race);
         s.SetQuestions(
         [
@@ -170,7 +170,7 @@ public class AsyncRaceSessionTests
     public void Disrupt_RejectsFinishedTarget()
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
-        cfg.Starter[PowerUpId.Disrupt] = 1;
+        cfg = cfg.WithStarter(PowerUpId.Disrupt, 1);
         var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, mode: GameMode.Race);
         s.SetQuestions(
         [
@@ -200,7 +200,7 @@ public class AsyncRaceSessionTests
     public void FiftyFifty_AllowedOnNextRaceQuestionAfterSubmitAdvance()
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
-        cfg.Starter[PowerUpId.FiftyFifty] = 2;
+        cfg = cfg.WithStarter(PowerUpId.FiftyFifty, 2);
         var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, mode: GameMode.Race);
         s.SetQuestions(
         [
@@ -239,7 +239,7 @@ public class AsyncRaceSessionTests
     public void ExtraTime_AllowedOnNextRaceQuestionAfterTimeoutAdvance()
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
-        cfg.Starter[PowerUpId.ExtraTime] = 2;
+        cfg = cfg.WithStarter(PowerUpId.ExtraTime, 2);
         var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, mode: GameMode.Race);
         s.SetQuestions(
         [
@@ -267,7 +267,7 @@ public class AsyncRaceSessionTests
     public void ExtraTime_ExtendsAsyncEndsAt()
     {
         var cfg = PowerUpRoomConfig.CreateDefault();
-        cfg.Starter[PowerUpId.ExtraTime] = 1;
+        cfg = cfg.WithStarter(PowerUpId.ExtraTime, 1);
         var s = new GameSession("ABC123", "host", Guid.NewGuid(), cfg, mode: GameMode.Race);
         s.SetQuestions(
         [

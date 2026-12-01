@@ -8,11 +8,14 @@ using TrainArena.Data.Entities;
 
 namespace TrainArena.Tests;
 
-public class AutoAdvanceHubTests : IClassFixture<TrainArenaWebAppFactory>
+public class AutoAdvanceHubTests : IClassFixture<FakeClockWebAppFactory>
 {
-    private readonly TrainArenaWebAppFactory _factory;
+    /// <summary>Real time to let timer callbacks that the fake clock released deliver their messages.</summary>
+    private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(300);
 
-    public AutoAdvanceHubTests(TrainArenaWebAppFactory factory)
+    private readonly FakeClockWebAppFactory _factory;
+
+    public AutoAdvanceHubTests(FakeClockWebAppFactory factory)
     {
         _factory = factory;
     }
@@ -81,6 +84,7 @@ public class AutoAdvanceHubTests : IClassFixture<TrainArenaWebAppFactory>
         await scheduled;
 
         var q2 = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
+        _factory.Clock.Advance(TimeSpan.FromSeconds(3));
 
         var second = await q2;
         Assert.Equal(1, second.Index);
@@ -111,7 +115,8 @@ public class AutoAdvanceHubTests : IClassFixture<TrainArenaWebAppFactory>
         await player.InvokeAsync("SubmitAnswer", 0, null);
         await board1;
 
-        await Task.Delay(TimeSpan.FromSeconds(2));
+        _factory.Clock.Advance(TimeSpan.FromSeconds(10));
+        await Task.Delay(Settle);
         Assert.False(autoAdvanceScheduled);
     }
 
@@ -156,7 +161,8 @@ public class AutoAdvanceHubTests : IClassFixture<TrainArenaWebAppFactory>
         var extraQuestionStarted = false;
         player.On<JsonElement>("QuestionStarted", _ => extraQuestionStarted = true);
 
-        await Task.Delay(TimeSpan.FromSeconds(4));
+        _factory.Clock.Advance(TimeSpan.FromSeconds(4));
+        await Task.Delay(Settle);
         Assert.False(extraQuestionStarted);
     }
 
@@ -198,7 +204,8 @@ public class AutoAdvanceHubTests : IClassFixture<TrainArenaWebAppFactory>
         var extraQuestionStarted = false;
         player.On<JsonElement>("QuestionStarted", _ => extraQuestionStarted = true);
 
-        await Task.Delay(TimeSpan.FromSeconds(4));
+        _factory.Clock.Advance(TimeSpan.FromSeconds(4));
+        await Task.Delay(Settle);
         Assert.False(extraQuestionStarted);
     }
 
