@@ -31,17 +31,11 @@ public sealed class GameSession
     private readonly object _gate = new();
     private readonly Random _random;
     private readonly List<PlayerInfo> _players = new();
-    private readonly Dictionary<string, int> _answersThisQuestion =
-        new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, bool> _correctThisQuestion =
-        new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, PlayerRaceState> _races =
-        new(StringComparer.OrdinalIgnoreCase);
+    private readonly SyncRound _round = new();
+    private readonly RaceTrack _race = new();
     private readonly PowerUpEngine _powerUps;
     private readonly ReviewStatistics _review = new();
     private List<QuizQuestion> _quizQuestions = new();
-    private bool _roomExtraTimeExtendedThisQuestion;
-    private TimeSpan _questionScoreLimit;
     private int[] _ihkPointsPerQuestion = [];
 
     public GameSession(
@@ -84,9 +78,6 @@ public sealed class GameSession
     // Round state is written under _gate; the getters lock too, so readers never see torn
     // DateTimeOffset? values (Monitor is reentrant, so internal use under the lock is fine).
     private GamePhase _phase = GamePhase.Lobby;
-    private QuizQuestion? _currentQuestion;
-    private DateTimeOffset? _questionStartedAtUtc;
-    private DateTimeOffset? _questionEndsAtUtc;
     private int _questionIndex = -1;
 
     public GamePhase Phase
@@ -97,20 +88,17 @@ public sealed class GameSession
 
     public QuizQuestion? CurrentQuestion
     {
-        get { lock (_gate) { return _currentQuestion; } }
-        private set => _currentQuestion = value;
+        get { lock (_gate) { return _round.Question; } }
     }
 
     public DateTimeOffset? QuestionStartedAtUtc
     {
-        get { lock (_gate) { return _questionStartedAtUtc; } }
-        private set => _questionStartedAtUtc = value;
+        get { lock (_gate) { return _round.StartedAtUtc; } }
     }
 
     public DateTimeOffset? QuestionEndsAtUtc
     {
-        get { lock (_gate) { return _questionEndsAtUtc; } }
-        private set => _questionEndsAtUtc = value;
+        get { lock (_gate) { return _round.EndsAtUtc; } }
     }
 
     public int QuestionIndex
@@ -127,8 +115,8 @@ public sealed class GameSession
     {
         lock (_gate)
         {
-            if (_phase != GamePhase.QuestionActive || _currentQuestion is null
-                || _questionStartedAtUtc is null || _questionEndsAtUtc is null)
+            if (_phase != GamePhase.QuestionActive || _round.Question is null
+                || _round.StartedAtUtc is null || _round.EndsAtUtc is null)
             {
                 return null;
             }
@@ -136,9 +124,9 @@ public sealed class GameSession
             return new ActiveQuestion(
                 _questionIndex,
                 _quizQuestions.Count,
-                _currentQuestion,
-                _questionStartedAtUtc.Value,
-                _questionEndsAtUtc.Value);
+                _round.Question,
+                _round.StartedAtUtc.Value,
+                _round.EndsAtUtc.Value);
         }
     }
 
@@ -400,16 +388,9 @@ public sealed class GameSession
                 return (false, GameError.CannotStartQuestion);
             }
 
-            var limit = TimeSpan.FromSeconds(Math.Max(1, question.TimeLimitSeconds));
-            _questionScoreLimit = limit;
-            CurrentQuestion = question;
             QuestionIndex++;
-            QuestionStartedAtUtc = nowUtc;
-            QuestionEndsAtUtc = nowUtc + limit;
-            _answersThisQuestion.Clear();
-            _correctThisQuestion.Clear();
+            _round.Start(question, nowUtc);
             _powerUps.ResetForNewQuestion();
-            _roomExtraTimeExtendedThisQuestion = false;
             Phase = GamePhase.QuestionActive;
             return (true, null);
         }
@@ -422,13 +403,14 @@ public sealed class GameSession
     {
         lock (_gate)
         {
-            if (Phase != GamePhase.QuestionActive || CurrentQuestion is null
-                || QuestionStartedAtUtc is null || QuestionEndsAtUtc is null)
+            var question = _round.Question;
+            if (_phase != GamePhase.QuestionActive || question is null
+                || _round.StartedAtUtc is null || _round.EndsAtUtc is null)
             {
                 return (false, GameError.NoActiveQuestion, 0);
             }
 
-            if (serverUtc > QuestionEndsAtUtc.Value)
+            if (serverUtc > _round.EndsAtUtc.Value)
             {
                 return (false, GameError.QuestionEnded, 0);
             }
@@ -439,27 +421,26 @@ public sealed class GameSession
                 return (false, GameError.NotInRoom, 0);
             }
 
-            if (_answersThisQuestion.ContainsKey(player.Nickname))
+            if (_round.HasAnswered(player.Nickname))
             {
                 return (false, GameError.AlreadyAnswered, 0);
             }
 
-            if (optionIndex < 0 || optionIndex >= CurrentQuestion.Options.Length)
+            if (optionIndex < 0 || optionIndex >= question.Options.Length)
             {
                 return (false, GameError.InvalidOption, 0);
             }
 
-            _answersThisQuestion[player.Nickname] = optionIndex;
-            var correct = optionIndex == CurrentQuestion.CorrectIndex;
+            var correct = optionIndex == question.CorrectIndex;
             // Disrupted answers never score and do not count for streak.
             var countsAsCorrect = correct && !_powerUps.IsDisrupted(player.Nickname);
-            _correctThisQuestion[player.Nickname] = countsAsCorrect;
+            _round.RecordAnswer(player.Nickname, optionIndex, countsAsCorrect);
             var points = ScoreAnswer(
                 player.Nickname,
                 countsAsCorrect,
                 serverUtc,
-                QuestionStartedAtUtc.Value,
-                _questionScoreLimit);
+                _round.StartedAtUtc.Value,
+                _round.ScoreLimit);
 
             player.Score += points;
             return (true, null, points);
@@ -498,12 +479,12 @@ public sealed class GameSession
 
     private QuestionClosed? CloseQuestionUnlocked()
     {
-        if (_phase != GamePhase.QuestionActive || _currentQuestion is null)
+        if (_phase != GamePhase.QuestionActive || _round.Question is null)
         {
             return null;
         }
 
-        var question = _currentQuestion;
+        var question = _round.Question;
         var grants = RevealCurrentQuestion();
         _phase = GamePhase.Leaderboard;
         return new QuestionClosed(
@@ -603,11 +584,7 @@ public sealed class GameSession
                 return (false, GameError.HostOnly, null);
             }
 
-            return _powerUps.UseHostEvent(powerUpId, () =>
-            {
-                QuestionEndsAtUtc = QuestionEndsAtUtc!.Value.AddSeconds(ExtraTimeSeconds);
-                return QuestionEndsAtUtc;
-            });
+            return _powerUps.UseHostEvent(powerUpId, () => _round.Extend(TimeSpan.FromSeconds(ExtraTimeSeconds)));
         }
     }
 
@@ -641,18 +618,7 @@ public sealed class GameSession
             if (_quizQuestions.Count == 0) return (false, GameError.NoQuestions);
             if (_players.Count == 0) return (false, GameError.NoPlayers);
 
-            _races.Clear();
-            foreach (var p in _players)
-            {
-                var order = ShuffleCopy(_quizQuestions, _random);
-                _races[p.Nickname] = new PlayerRaceState
-                {
-                    Order = order,
-                    Index = 0,
-                    QuestionStartedAtUtc = nowUtc,
-                    EndsAtUtc = nowUtc + QuestionTimeLimit(order[0]),
-                };
-            }
+            _race.Start(_players.Select(p => p.Nickname), _quizQuestions, nowUtc, _random);
 
             _review.BeginRace(_quizQuestions, _players.Count);
             Phase = GamePhase.Racing;
@@ -667,9 +633,7 @@ public sealed class GameSession
             return _players
                 .Select(p =>
                 {
-                    var race = _races.GetValueOrDefault(p.Nickname);
-                    var total = race?.Order.Count ?? _quizQuestions.Count;
-                    var answered = race?.AnsweredCount ?? 0;
+                    var (answered, total) = _race.Progress(p.Nickname, _quizQuestions.Count);
                     return new RaceScoreboardEntry(p.Nickname, p.Score, answered, total);
                 })
                 .OrderByDescending(e => e.Score)
@@ -682,16 +646,7 @@ public sealed class GameSession
     {
         lock (_gate)
         {
-            if (!_races.TryGetValue(nickname, out var race))
-            {
-                return null;
-            }
-
-            return new PlayerRaceSnapshot(
-                race.Order,
-                race.Index,
-                race.QuestionStartedAtUtc,
-                race.EndsAtUtc);
+            return _race.Snapshot(nickname);
         }
     }
 
@@ -700,26 +655,7 @@ public sealed class GameSession
     {
         lock (_gate)
         {
-            if (Phase != GamePhase.Racing)
-            {
-                return null;
-            }
-
-            DateTimeOffset? earliest = null;
-            foreach (var race in _races.Values)
-            {
-                if (race.Finished || race.EndsAtUtc is null)
-                {
-                    continue;
-                }
-
-                if (earliest is null || race.EndsAtUtc.Value < earliest.Value)
-                {
-                    earliest = race.EndsAtUtc;
-                }
-            }
-
-            return earliest;
+            return _phase == GamePhase.Racing ? _race.NextDeadline() : null;
         }
     }
 
@@ -746,7 +682,7 @@ public sealed class GameSession
                 return RaceSubmitFail(GameError.NotInRoom);
             }
 
-            if (!_races.TryGetValue(player.Nickname, out var race) || race.Finished)
+            if (!_race.TryGetOpen(player.Nickname, out var race))
             {
                 return RaceSubmitFail(GameError.NoActiveQuestion);
             }
@@ -756,11 +692,7 @@ public sealed class GameSession
                 return RaceSubmitFail(GameError.QuestionAlreadyAdvanced);
             }
 
-            var question = race.Current;
-            if (question is null)
-            {
-                return RaceSubmitFail(GameError.NoActiveQuestion);
-            }
+            var question = race.Current!;
 
             if (race.EndsAtUtc is not null && nowUtc >= race.EndsAtUtc.Value)
             {
@@ -775,7 +707,7 @@ public sealed class GameSession
             var correct = optionIndex == question.CorrectIndex;
             var countsAsCorrect = correct && !_powerUps.IsDisrupted(player.Nickname);
             var startedAt = race.QuestionStartedAtUtc ?? nowUtc;
-            var points = ScoreAnswer(player.Nickname, countsAsCorrect, nowUtc, startedAt, QuestionTimeLimit(question));
+            var points = ScoreAnswer(player.Nickname, countsAsCorrect, nowUtc, startedAt, RaceTrack.TimeLimit(question));
             player.Score += points;
             _review.RecordRaceAnswer(question, optionIndex);
 
@@ -797,21 +729,13 @@ public sealed class GameSession
                 return (false, null);
             }
 
-            if (!_races.TryGetValue(nickname, out var race) || race.Finished)
+            if (!_race.TryGetOpen(nickname, out var race)
+                || race.EndsAtUtc is null || nowUtc < race.EndsAtUtc.Value)
             {
                 return (false, null);
             }
 
-            if (race.EndsAtUtc is null || nowUtc < race.EndsAtUtc.Value)
-            {
-                return (false, null);
-            }
-
-            var question = race.Current;
-            if (question is null)
-            {
-                return (false, null);
-            }
+            var question = race.Current!;
 
             // Consume one-shot effects (Double, Disrupt) exactly as a wrong answer would.
             _ = _powerUps.ApplyScoreModifiers(nickname, 0, ExamMode);
@@ -843,24 +767,24 @@ public sealed class GameSession
 
     private bool CanEndQuestionNow(DateTimeOffset nowUtc)
     {
-        if (Phase != GamePhase.QuestionActive || QuestionEndsAtUtc is null)
+        if (_phase != GamePhase.QuestionActive || _round.EndsAtUtc is null)
         {
             return false;
         }
 
         var expectedAnswers = Math.Max(1, _players.Count(p => p.IsConnected));
-        return nowUtc >= QuestionEndsAtUtc.Value || _answersThisQuestion.Count >= expectedAnswers;
+        return nowUtc >= _round.EndsAtUtc.Value || _round.AnswerCount >= expectedAnswers;
     }
 
     /// <summary>Reveal the active question: review stats, Double expires, streak rewards.</summary>
     private IReadOnlyList<StreakGrant> RevealCurrentQuestion()
     {
-        if (CurrentQuestion is not null)
+        if (_round.Question is not null)
         {
             _review.CaptureQuestion(
                 QuestionIndex,
-                CurrentQuestion,
-                _answersThisQuestion.Values.ToList(),
+                _round.Question,
+                _round.ChosenOptions.ToList(),
                 _players.Count(p => p.IsConnected),
                 IhkPointsAt(QuestionIndex));
         }
@@ -869,15 +793,14 @@ public sealed class GameSession
         var grants = new List<StreakGrant>();
         foreach (var player in _players)
         {
-            var answeredCorrectly = _correctThisQuestion.TryGetValue(player.Nickname, out var ok) && ok;
-            var grant = _powerUps.AdvanceStreak(player.Nickname, answeredCorrectly);
+            var grant = _powerUps.AdvanceStreak(player.Nickname, _round.AnsweredCorrectly(player.Nickname));
             if (grant is not null)
             {
                 grants.Add(grant);
             }
         }
 
-        _correctThisQuestion.Clear();
+        _round.ForgetCorrectness();
         return grants;
     }
 
@@ -886,7 +809,7 @@ public sealed class GameSession
         PowerUpId powerUpId,
         string? targetNickname)
     {
-        if (_answersThisQuestion.ContainsKey(player.Nickname))
+        if (_round.HasAnswered(player.Nickname))
         {
             return (false, GameError.AlreadyAnswered, null);
         }
@@ -895,20 +818,10 @@ public sealed class GameSession
             player.Nickname,
             powerUpId,
             targetNickname,
-            CurrentQuestion!,
+            _round.Question!,
             () => GetRoundDisruptCandidates(player.Nickname),
-            () =>
-            {
-                // ExtraTime extends the shared room clock once per question.
-                if (_roomExtraTimeExtendedThisQuestion)
-                {
-                    return null;
-                }
-
-                QuestionEndsAtUtc = QuestionEndsAtUtc!.Value.AddSeconds(ExtraTimeSeconds);
-                _roomExtraTimeExtendedThisQuestion = true;
-                return QuestionEndsAtUtc;
-            });
+            // ExtraTime extends the shared room clock once per question.
+            () => _round.ExtendOnce(TimeSpan.FromSeconds(ExtraTimeSeconds)));
     }
 
     private (bool ok, GameError? error, PowerUpUseResult? result) UseRacePowerUp(
@@ -916,7 +829,7 @@ public sealed class GameSession
         PowerUpId powerUpId,
         string? targetNickname)
     {
-        if (!_races.TryGetValue(player.Nickname, out var race) || race.Finished || race.Current is null)
+        if (!_race.TryGetOpen(player.Nickname, out var race))
         {
             return (false, GameError.NoActiveQuestion, null);
         }
@@ -925,7 +838,7 @@ public sealed class GameSession
             player.Nickname,
             powerUpId,
             targetNickname,
-            race.Current,
+            race.Current!,
             () => GetRaceDisruptCandidates(player.Nickname),
             () =>
             {
@@ -945,9 +858,7 @@ public sealed class GameSession
             .Where(p =>
                 p.IsConnected
                 && !string.Equals(p.Nickname, actorNickname, StringComparison.OrdinalIgnoreCase)
-                && _races.TryGetValue(p.Nickname, out var race)
-                && !race.Finished
-                && race.Current is not null)
+                && _race.HasOpenQuestion(p.Nickname))
             .Select(p => p.Nickname)
             .ToList();
 
@@ -956,7 +867,7 @@ public sealed class GameSession
             .Where(p =>
                 p.IsConnected
                 && !string.Equals(p.Nickname, actorNickname, StringComparison.OrdinalIgnoreCase)
-                && !_answersThisQuestion.ContainsKey(p.Nickname))
+                && !_round.HasAnswered(p.Nickname))
             .Select(p => p.Nickname)
             .ToList();
 
@@ -985,26 +896,8 @@ public sealed class GameSession
         _powerUps.ResetPlayerForNextQuestion(nickname);
         var streakGrant = _powerUps.AdvanceStreak(nickname, countsAsCorrect);
 
-        race.Index++;
+        var (nextQuestion, nextStartedAtUtc, nextEndsAtUtc) = _race.Advance(race, nowUtc);
         var playerFinished = race.Finished;
-        QuizQuestion? nextQuestion = null;
-        DateTimeOffset? nextStartedAtUtc = null;
-        DateTimeOffset? nextEndsAtUtc = null;
-
-        if (!playerFinished)
-        {
-            nextQuestion = race.Current;
-            nextStartedAtUtc = nowUtc;
-            race.QuestionStartedAtUtc = nowUtc;
-            nextEndsAtUtc = nowUtc + QuestionTimeLimit(nextQuestion!);
-            race.EndsAtUtc = nextEndsAtUtc;
-        }
-        else
-        {
-            race.QuestionStartedAtUtc = null;
-            race.EndsAtUtc = null;
-        }
-
         var raceFinished = TryFinishRaceIfAllPlayersDone();
 
         return new RaceSubmitResult(
@@ -1027,17 +920,9 @@ public sealed class GameSession
 
     private bool TryFinishRaceIfAllPlayersDone()
     {
-        if (_players.Count == 0)
+        if (!_race.AllFinished(_players.Select(p => p.Nickname)))
         {
             return false;
-        }
-
-        foreach (var p in _players)
-        {
-            if (!_races.TryGetValue(p.Nickname, out var race) || !race.Finished)
-            {
-                return false;
-            }
         }
 
         Phase = GamePhase.Finished;
@@ -1045,21 +930,6 @@ public sealed class GameSession
         return true;
     }
 
-    private static TimeSpan QuestionTimeLimit(QuizQuestion question) =>
-        TimeSpan.FromSeconds(question.TimeLimitSeconds <= 0 ? 20 : question.TimeLimitSeconds);
-
     private static RaceSubmitResult RaceSubmitFail(GameError error) =>
         new(false, error, 0, false, false, 0, null, false, false, null, null, null, 0, 0);
-
-    private static List<T> ShuffleCopy<T>(IReadOnlyList<T> source, Random rng)
-    {
-        var list = source.ToList();
-        for (var i = list.Count - 1; i > 0; i--)
-        {
-            var j = rng.Next(i + 1);
-            (list[i], list[j]) = (list[j], list[i]);
-        }
-
-        return list;
-    }
 }
