@@ -12,14 +12,21 @@ public static class QuizQuestionMapper
     public static QuizQuestion FromEntity(Question q)
     {
         ArgumentNullException.ThrowIfNull(q);
-        var multi = q.DisplayKind == QuestionDisplayKind.MultiSelect;
+        var options = QuizRules.GetFilledOptions(q).ToArray();
+        var (kind, correct) = q.DisplayKind switch
+        {
+            QuestionDisplayKind.MultiSelect => (QuestionKind.MultiSelect, QuizRules.ParseIndexes(q.CorrectIndexes)),
+            // Stored in the right order; the room shuffles it (GameSession.SetQuestions).
+            QuestionDisplayKind.Ordering => (QuestionKind.Ordering, Enumerable.Range(0, options.Length).ToArray()),
+            _ => (QuestionKind.Single, new[] { q.CorrectIndex }),
+        };
         return new QuizQuestion
         {
             Text = q.Text,
-            Options = QuizRules.GetFilledOptions(q).ToArray(),
-            CorrectIndex = q.CorrectIndex,
-            Kind = multi ? QuestionKind.MultiSelect : QuestionKind.Single,
-            CorrectIndexes = multi ? QuizRules.ParseIndexes(q.CorrectIndexes) : [q.CorrectIndex],
+            Options = options,
+            CorrectIndex = kind == QuestionKind.Single ? q.CorrectIndex : correct.FirstOrDefault(),
+            Kind = kind,
+            CorrectIndexes = correct,
             TimeLimitSeconds = QuizRules.NormalizeTimeLimit(q.TimeLimitSeconds),
             ImageUrl = string.IsNullOrWhiteSpace(q.ImagePath) ? null : q.ImagePath,
             Explanation = QuizRules.NormalizeExplanation(q.Explanation),

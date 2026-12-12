@@ -248,7 +248,9 @@ public sealed class QuizEditorService
         var correctIndexes = kind == QuestionDisplayKind.MultiSelect
             ? (input.CorrectIndexes ?? []).Distinct().Order().ToList()
             : null;
-        var correctIndex = correctIndexes is { Count: > 0 } ? correctIndexes[0] : input.CorrectIndex;
+        var correctIndex = kind == QuestionDisplayKind.Ordering
+            ? 0
+            : correctIndexes is { Count: > 0 } ? correctIndexes[0] : input.CorrectIndex;
 
         IReadOnlyList<string?> raw = kind == QuestionDisplayKind.TrueFalse
             ? [QuizRules.TrueLabel, QuizRules.FalseLabel, "", "", "", ""]
