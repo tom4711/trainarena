@@ -22,7 +22,8 @@ public sealed record ImportedQuestion(
     ImportedImage? Image = null,
     string? Explanation = null,
     IReadOnlyList<string>? Tags = null,
-    int Points = 0);
+    int Points = 0,
+    IReadOnlyList<int>? CorrectIndexes = null);
 
 /// <summary>
 /// Parses TrainArena CSV / Kahoot CSV or JSON quiz packs into questions.
@@ -83,6 +84,7 @@ public static class QuizImport
             var o5 = map.Option5 is int fIdx ? Get(cells, fIdx) : "";
             var correctRaw = Get(cells, map.Correct);
             var timeRaw = map.TimeLimit is int tIdx ? Get(cells, tIdx) : "";
+            var kind = map.Type is int kIdx ? QuizJsonImport.ParseKind(Get(cells, kIdx)) : QuestionDisplayKind.Mc;
 
             if (string.IsNullOrWhiteSpace(text))
             {
@@ -97,13 +99,38 @@ public static class QuizImport
                 continue;
             }
 
-            if (!TryParseCorrect(correctRaw, map.CorrectIsOneBased, filled.Count, out var correctIndex))
+            List<int>? correctIndexes = null;
+            int correctIndex;
+            if (kind == QuestionDisplayKind.MultiSelect)
+            {
+                correctIndexes = [];
+                foreach (var token in SplitCorrect(correctRaw))
+                {
+                    if (!TryParseCorrect(token, map.CorrectIsOneBased, filled.Count, out var idx))
+                    {
+                        correctIndexes = null;
+                        break;
+                    }
+
+                    correctIndexes.Add(idx);
+                }
+
+                if (correctIndexes is null || correctIndexes.Count == 0)
+                {
+                    errors.Add($"Zeile {rowNumber}: korrekte Antwort ungültig — übersprungen.");
+                    continue;
+                }
+
+                correctIndexes = correctIndexes.Distinct().Order().ToList();
+                correctIndex = correctIndexes[0];
+            }
+            else if (!TryParseCorrect(correctRaw, map.CorrectIsOneBased, filled.Count, out correctIndex))
             {
                 errors.Add($"Zeile {rowNumber}: korrekte Antwort ungültig — übersprungen.");
                 continue;
             }
 
-            var validation = QuizRules.ValidateQuestion(text, filled, correctIndex);
+            var validation = QuizRules.ValidateQuestion(text, filled, correctIndex, kind, correctIndexes);
             if (validation is not null)
             {
                 errors.Add($"Zeile {rowNumber}: {validation} — übersprungen.");
@@ -120,7 +147,9 @@ public static class QuizImport
                 text.Trim(),
                 filled,
                 correctIndex,
-                seconds));
+                seconds,
+                kind,
+                CorrectIndexes: correctIndexes));
         }
 
         if (questions.Count == 0 && errors.Count == 0)
@@ -146,6 +175,9 @@ public static class QuizImport
             Explanation = QuizRules.NormalizeExplanation(q.Explanation),
             Tags = QuestionTags.NormalizeStorage(q.Tags),
             Points = QuizRules.NormalizePoints(q.Points),
+            CorrectIndexes = q.DisplayKind == QuestionDisplayKind.MultiSelect && q.CorrectIndexes is { Count: > 0 }
+                ? QuizRules.FormatIndexes(q.CorrectIndexes)
+                : null,
         };
         if (string.IsNullOrEmpty(entity.Tags))
         {
@@ -166,7 +198,8 @@ public static class QuizImport
         int? Option5,
         int Correct,
         int? TimeLimit,
-        bool CorrectIsOneBased);
+        bool CorrectIsOneBased,
+        int? Type = null);
 
     private static ColumnMap? BuildColumnMap(IReadOnlyList<string> header)
     {
@@ -182,6 +215,7 @@ public static class QuizImport
         var f = IndexOfAny(norm, "optionf", "option5", "f");
         var correct = IndexOfAny(norm, "correct", "correctindex", "richtig", "richtigeantwort");
         var time = IndexOfAny(norm, "timelimitseconds", "timelimit", "zeit", "zeitlimit");
+        var type = IndexOfAny(norm, "typ", "type", "fragetyp", "displaykind");
 
         if (q >= 0 && a >= 0 && b >= 0 && c >= 0 && d >= 0 && correct >= 0)
         {
@@ -191,7 +225,8 @@ public static class QuizImport
                 f >= 0 ? f : null,
                 correct,
                 time >= 0 ? time : null,
-                CorrectIsOneBased: false);
+                CorrectIsOneBased: false,
+                type >= 0 ? type : null);
         }
 
         // Kahoot-like: Question, Answer 1..4, Correct answer(s), Time limit
@@ -251,6 +286,9 @@ public static class QuizImport
 
     private static string Get(IReadOnlyList<string> cells, int index) =>
         index >= 0 && index < cells.Count ? cells[index] : "";
+
+    private static string[] SplitCorrect(string raw) =>
+        (raw ?? "").Split([';', ',', '|', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private static bool TryParseCorrect(string raw, bool oneBased, int optionCount, out int index)
     {

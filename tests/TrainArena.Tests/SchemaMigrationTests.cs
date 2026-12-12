@@ -9,6 +9,7 @@ namespace TrainArena.Tests;
 public sealed class SchemaMigrationTests : IDisposable
 {
     private const string InitialCreate = "20261201205851_InitialCreate";
+    private static readonly string[] AllMigrations = [InitialCreate, "20261212221224_AddMultiSelect"];
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"ta-mig-{Guid.NewGuid():N}.db");
 
     public void Dispose()
@@ -26,7 +27,7 @@ public sealed class SchemaMigrationTests : IDisposable
             Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         }
 
-        Assert.Equal([InitialCreate], await HistoryAsync());
+        Assert.Equal(AllMigrations, await HistoryAsync());
     }
 
     [Fact]
@@ -36,6 +37,9 @@ public sealed class SchemaMigrationTests : IDisposable
         await using (var db = CreateDb())
         {
             await db.Database.EnsureCreatedAsync(); // how databases were made before #74
+            // EnsureCreated builds today's model; strip the columns added by later migrations so the
+            // file looks like a real pre-#74 database (InitialCreate schema only).
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE Questions DROP COLUMN CorrectIndexes;");
             db.Quizzes.Add(new Quiz { Id = quizId, Title = "Alt" });
             await db.SaveChangesAsync();
         }
@@ -47,7 +51,7 @@ public sealed class SchemaMigrationTests : IDisposable
             Assert.Equal("Alt", (await db.Quizzes.SingleAsync(q => q.Id == quizId)).Title);
         }
 
-        Assert.Equal([InitialCreate], await HistoryAsync());
+        Assert.Equal(AllMigrations, await HistoryAsync());
     }
 
     [Fact]
@@ -59,7 +63,7 @@ public sealed class SchemaMigrationTests : IDisposable
             await db.EnsureSchemaAsync();
         }
 
-        Assert.Equal([InitialCreate], await HistoryAsync());
+        Assert.Equal(AllMigrations, await HistoryAsync());
     }
 
     private async Task<List<string>> HistoryAsync()

@@ -13,6 +13,13 @@
         ("Stern", "<path d=\"M12 2 L14.9 8.6 L22 9.3 L16.6 14 L18.2 21 L12 17.3 L5.8 21 L7.4 14 L2 9.3 L9.1 8.6 Z\"></path>"),
     };
 
+    private static readonly (QuestionDisplayKind Kind, string Label)[] Kinds =
+    {
+        (QuestionDisplayKind.Mc, "Multiple Choice"),
+        (QuestionDisplayKind.TrueFalse, "Wahr/Falsch"),
+        (QuestionDisplayKind.MultiSelect, "Mehrfachauswahl"),
+    };
+
     // Same shapes as wwwroot/js/shared.js (answerShape) so editor and live game match.
     private static string ShapeSvg(int index) =>
         $"<svg viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\" focusable=\"false\">{AnswerShapes[index].Path}</svg>";
@@ -110,15 +117,9 @@
                         <div class="q-form-meta">
                             <label>Fragetyp
                                 <select name="displayKind" id="edit-displayKind-@q.Id">
-                                    @if (q.DisplayKind == QuestionDisplayKind.Mc)
+                                    @foreach (var (kindValue, kindLabel) in Kinds)
                                     {
-                                        <option value="Mc" selected>Multiple Choice</option>
-                                        <option value="TrueFalse">Wahr/Falsch</option>
-                                    }
-                                    else
-                                    {
-                                        <option value="Mc">Multiple Choice</option>
-                                        <option value="TrueFalse" selected>Wahr/Falsch</option>
+                                        <option value="@kindValue" selected="@(q.DisplayKind == kindValue)">@kindLabel</option>
                                     }
                                 </select>
                             </label>
@@ -165,6 +166,16 @@
                                         }
                                     </select>
                                 </label>
+                                @{ var editCorrectSet = QuizRules.ParseIndexes(q.CorrectIndexes); }
+                                <fieldset class="q-multi-correct js-multi-correct" hidden>
+                                    <legend>Richtige Antworten (mindestens eine)</legend>
+                                    <div class="tf-row">
+                                        @for (var ci = 0; ci < 6; ci++)
+                                        {
+                                            <label data-slot="@ci"><input type="checkbox" name="correctIndexes" value="@ci" checked="@editCorrectSet.Contains(ci)" /> @((char)('A' + ci))</label>
+                                        }
+                                    </div>
+                                </fieldset>
                             </div>
                             <div id="edit-tf-options-@q.Id" class="js-tf-options" hidden>
                                 <p class="muted">Antworten: Wahr und Falsch (fest)</p>
@@ -220,6 +231,11 @@
                     {
                         <span class="badge-tf">Wahr/Falsch</span>
                     }
+                    else if (q.DisplayKind == QuestionDisplayKind.MultiSelect)
+                    {
+                        <span class="badge-tf">Mehrfachauswahl</span>
+                    }
+                    var cardCorrect = q.DisplayKind == QuestionDisplayKind.MultiSelect ? QuizRules.ParseIndexes(q.CorrectIndexes) : new[] { q.CorrectIndex };
                     @if (!string.IsNullOrEmpty(q.ImagePath))
                     {
                         <img class="q-thumb" src="@q.ImagePath" alt="" />
@@ -227,7 +243,7 @@
                     <ol>
                         @for (var i = 0; i < filled.Count; i++)
                         {
-                            <li class="@(q.CorrectIndex == i ? "reveal" : null)">@filled[i]</li>
+                            <li class="@(cardCorrect.Contains(i) ? "reveal" : null)">@filled[i]</li>
                         }
                     </ol>
                     @if (qTags.Count > 0)
@@ -274,8 +290,10 @@
             <div class="q-form-meta">
                 <label>Fragetyp
                     <select name="displayKind" id="displayKind">
-                        <option value="Mc">Multiple Choice</option>
-                        <option value="TrueFalse">Wahr/Falsch</option>
+                        @foreach (var (kindValue, kindLabel) in Kinds)
+                        {
+                            <option value="@kindValue">@kindLabel</option>
+                        }
                     </select>
                 </label>
                 <label>Zeitlimit (Sekunden)
@@ -313,6 +331,15 @@
                             <option value="3">D</option>
                         </select>
                     </label>
+                    <fieldset class="q-multi-correct js-multi-correct" hidden>
+                        <legend>Richtige Antworten (mindestens eine)</legend>
+                        <div class="tf-row">
+                            @for (var ci = 0; ci < 6; ci++)
+                            {
+                                <label data-slot="@ci"><input type="checkbox" name="correctIndexes" value="@ci" /> @((char)('A' + ci))</label>
+                            }
+                        </div>
+                    </fieldset>
                 </div>
                 <div id="tf-options" class="js-tf-options" hidden>
                     <p class="muted">Antworten: Wahr und Falsch (fest)</p>
@@ -352,6 +379,8 @@
     const mcBlock = root.querySelector('.js-mc-options');
     const tfBlock = root.querySelector('.js-tf-options');
     const correctSelect = root.querySelector('.js-correct-select');
+    const correctLabel = correctSelect ? correctSelect.closest('.q-correct') : null;
+    const multiBlock = root.querySelector('.js-multi-correct');
     if (!kindSelect || !mcBlock || !tfBlock) {
       return;
     }
@@ -371,10 +400,18 @@
     }
 
     function refreshCorrectSelect() {
+      const count = Math.max(2, filledMcCount());
+      if (multiBlock) {
+        multiBlock.querySelectorAll('label[data-slot]').forEach(function (label) {
+          const visible = Number(label.dataset.slot) < count;
+          label.hidden = !visible;
+          const box = label.querySelector('input');
+          if (!visible && box) box.checked = false;
+        });
+      }
       if (!correctSelect) {
         return;
       }
-      const count = Math.max(2, filledMcCount());
       const prev = correctSelect.value;
       correctSelect.innerHTML = '';
       for (let i = 0; i < count && i < labels.length; i++) {
@@ -390,6 +427,7 @@
 
     function setMode() {
       const tf = kindSelect.value === 'TrueFalse';
+      const multi = kindSelect.value === 'MultiSelect';
       mcBlock.hidden = tf;
       tfBlock.hidden = !tf;
       mcInputs().forEach(function (inp) {
@@ -397,7 +435,16 @@
         inp.required = !tf && inp.dataset.requiredMc === 'true';
       });
       if (correctSelect) {
-        correctSelect.disabled = tf;
+        correctSelect.disabled = tf || multi;
+      }
+      if (correctLabel) {
+        correctLabel.hidden = multi;
+      }
+      if (multiBlock) {
+        multiBlock.hidden = !multi;
+        multiBlock.querySelectorAll('input').forEach(function (box) {
+          box.disabled = !multi;
+        });
       }
       tfBlock.querySelectorAll('input[type="radio"]').forEach(function (r) {
         r.disabled = !tf;

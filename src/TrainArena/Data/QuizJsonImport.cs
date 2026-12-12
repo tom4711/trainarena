@@ -87,8 +87,11 @@ public static class QuizJsonImport
                 }
             }
 
-            var correctIndex = raw.CorrectIndex;
-            var validation = QuizRules.ValidateQuestion(text, options, correctIndex, kind);
+            var correctIndexes = kind == QuestionDisplayKind.MultiSelect
+                ? (raw.CorrectIndexes ?? []).Distinct().Order().ToList()
+                : null;
+            var correctIndex = correctIndexes is { Count: > 0 } ? correctIndexes[0] : raw.CorrectIndex;
+            var validation = QuizRules.ValidateQuestion(text, options, correctIndex, kind, correctIndexes);
             if (validation is not null)
             {
                 errors.Add($"{label}: {validation} — übersprungen.");
@@ -125,7 +128,8 @@ public static class QuizJsonImport
                 image,
                 explanation,
                 tags,
-                points));
+                points,
+                correctIndexes));
         }
 
         if (questions.Count == 0 && errors.Count == 0)
@@ -136,7 +140,8 @@ public static class QuizJsonImport
         return new QuizImportResult(questions, errors);
     }
 
-    private static QuestionDisplayKind ParseKind(string? raw)
+    /// <summary>Question type from a JSON <c>displayKind</c> or CSV <c>Typ</c> value; unknown → multiple choice.</summary>
+    internal static QuestionDisplayKind ParseKind(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
         {
@@ -146,6 +151,7 @@ public static class QuizJsonImport
         return raw.Trim().ToLowerInvariant() switch
         {
             "truefalse" or "true_false" or "tf" or "wahrfalsch" or "wahr_falsch" => QuestionDisplayKind.TrueFalse,
+            "multi" or "multiselect" or "multi_select" or "mehrfachauswahl" => QuestionDisplayKind.MultiSelect,
             _ => QuestionDisplayKind.Mc,
         };
     }
@@ -230,6 +236,7 @@ public static class QuizJsonImport
         public string? DisplayKind { get; set; }
         public List<string>? Options { get; set; }
         public int CorrectIndex { get; set; }
+        public List<int>? CorrectIndexes { get; set; }
         public int? TimeLimitSeconds { get; set; }
         public QuizJsonImage? Image { get; set; }
         public string? Explanation { get; set; }

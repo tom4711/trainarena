@@ -28,11 +28,17 @@ Import im Editor unter einem Quiz: **Import CSV / JSON**.
       "text": "Aussage…",
       "displayKind": "trueFalse",
       "correctIndex": 0
+    },
+    {
+      "text": "Welche Typen sind Werttypen?",
+      "displayKind": "multi",
+      "options": ["int", "string", "bool", "object"],
+      "correctIndexes": [0, 2]
     }
   ]
 }
 ```
 
-`displayKind`: `mc` (Default) oder `trueFalse`. Bilder max. 2 MB (JPEG/PNG/WebP/GIF).
+`displayKind`: `mc` (Default), `trueFalse` oder `multi` (Mehrfachauswahl, richtige Optionen in `correctIndexes`; gewertet wird nur die exakt richtige Auswahl). Bilder max. 2 MB (JPEG/PNG/WebP/GIF).
 
 Optional: `explanation`, `tags` (Themen-Filter beim Host), `points` (IHK-Gewicht im Prüfungsmodus; 0 = gleichmäßig, Summe der gespielten Fragen wird auf 100 normiert).

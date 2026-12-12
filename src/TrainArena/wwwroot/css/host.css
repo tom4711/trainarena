@@ -1348,3 +1348,14 @@ button.danger:hover:not(:disabled) {
   background: var(--panel-2);
   border: 1px solid var(--line);
 }
+
+.editor .q-multi-correct {
+  border: 0;
+  margin: 0.35rem 0 0;
+  padding: 0;
+}
+.editor .q-multi-correct legend {
+  font-size: 0.9rem;
+  color: var(--muted);
+  padding: 0;
+}
