@@ -129,10 +129,12 @@ public static class QuestionKinds
 {
     public const string Single = "single";
     public const string MultiSelect = "multi";
+    public const string Ordering = "order";
 
     public static string ToWire(TrainArena.Game.QuestionKind kind) => kind switch
     {
         TrainArena.Game.QuestionKind.MultiSelect => MultiSelect,
+        TrainArena.Game.QuestionKind.Ordering => Ordering,
         _ => Single,
     };
 }

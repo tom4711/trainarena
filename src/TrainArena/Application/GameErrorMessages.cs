@@ -36,6 +36,7 @@ public static class GameErrorMessages
         GameError.NoValidTarget => "Kein gültiges Ziel",
         GameError.InvalidTarget => "Ungültiges Ziel",
         GameError.FiftyFiftyNeedsOptions => "50/50 braucht mindestens 3 Optionen",
+        GameError.FiftyFiftyNotForKind => "50/50 gibt es bei diesem Fragetyp nicht",
         GameError.WrongPhase => "In dieser Phase nicht möglich",
         GameError.FinishOnlyLeaderboard => "Abschluss nur von der Rangliste",
         GameError.MoreQuestions => "Es sind noch Fragen übrig",

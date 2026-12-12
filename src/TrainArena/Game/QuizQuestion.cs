@@ -34,6 +34,9 @@ public enum QuestionKind
 {
     Single,
     MultiSelect,
+
+    /// <summary>Put all options in the right order; <see cref="QuizQuestion.CorrectIndexes"/> is the sequence.</summary>
+    Ordering,
 }
 
 public enum GamePhase

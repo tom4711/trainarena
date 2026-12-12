@@ -135,9 +135,27 @@ internal sealed class ReviewStatistics
         }
     }
 
-    /// <summary>Adds each chosen option (once) to <paramref name="counts"/>; returns whether the answer is right.</summary>
+    /// <summary>Multi/single: adds each chosen option (once) to <paramref name="counts"/>; returns whether the answer is right.</summary>
     private static bool Count(QuizQuestion question, PlayerAnswer answer, int[] counts)
     {
+        var (invalid, correct) = AnswerGrading.Grade(question, answer);
+        if (question.Kind == QuestionKind.Ordering)
+        {
+            // Ordering: count how often each option sat at its correct place.
+            if (invalid is null)
+            {
+                for (var pos = 0; pos < answer.Indexes.Count; pos++)
+                {
+                    if (answer.Indexes[pos] == question.CorrectIndexes[pos])
+                    {
+                        counts[answer.Indexes[pos]]++;
+                    }
+                }
+            }
+
+            return invalid is null && correct;
+        }
+
         foreach (var optionIndex in answer.Indexes.Distinct())
         {
             if (optionIndex >= 0 && optionIndex < counts.Length)
@@ -146,7 +164,6 @@ internal sealed class ReviewStatistics
             }
         }
 
-        var (invalid, correct) = AnswerGrading.Grade(question, answer);
         return invalid is null && correct;
     }
 }
