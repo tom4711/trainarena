@@ -1359,3 +1359,7 @@ button.danger:hover:not(:disabled) {
   color: var(--muted);
   padding: 0;
 }
+/* Editor labels are flex/grid; keep the hidden attribute (type switch, unused slots) authoritative. */
+.editor .q-form [hidden] {
+  display: none !important;
+}

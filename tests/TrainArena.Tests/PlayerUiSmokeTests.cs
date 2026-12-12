@@ -18,6 +18,8 @@ public class PlayerUiSmokeTests : IClassFixture<TrainArenaWebAppFactory>
         Assert.Contains("class=\"q-meta\"", html, StringComparison.Ordinal);
         Assert.Contains("id=\"powerups\"", html, StringComparison.Ordinal);
         Assert.Contains("/js/shared.js", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"btn-submit-choices\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"q-hint\"", html, StringComparison.Ordinal);
     }
 
     [Fact]

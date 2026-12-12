@@ -54,11 +54,13 @@ test("typed methods invoke the GameHub method names", async () => {
   const { hub, calls } = loadHubClient();
   const client = hub.createHubClient();
   await client.submitAnswer(2, null);
+  await client.submitChoices([0, 2], 3);
   await client.usePowerUp("disrupt", "Bob");
   await client.listRaceDisruptTargets();
   await client.createRoom("q", null, { enabled: false }, { enabled: false, tags: [] }, { enabled: true });
   assert.deepEqual(calls.map((c) => Array.from(c)), [
     ["SubmitAnswer", 2, null],
+    ["SubmitChoices", [0, 2], 3],
     ["UsePowerUp", "disrupt", "Bob"],
     ["ListAsyncDisruptTargets"],
     ["CreateRoom", "q", null, { enabled: false }, { enabled: false, tags: [] }, { enabled: true }],
