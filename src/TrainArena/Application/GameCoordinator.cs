@@ -236,7 +236,10 @@ public sealed class GameCoordinator
 
     // ── Player actions ────────────────────────────────────────────────────
 
-    public async Task SubmitAnswerAsync(string connectionId, int optionIndex, int? questionIndex)
+    public Task SubmitAnswerAsync(string connectionId, int optionIndex, int? questionIndex) =>
+        SubmitAnswerAsync(connectionId, PlayerAnswer.Choice(optionIndex), questionIndex);
+
+    public async Task SubmitAnswerAsync(string connectionId, PlayerAnswer answer, int? questionIndex)
     {
         var caller = Client(connectionId);
         if (!_sessions.TryGetByConnection(connectionId, out var session))
@@ -248,11 +251,11 @@ public sealed class GameCoordinator
         var now = _time.GetUtcNow();
         if (session.Phase == GamePhase.Racing)
         {
-            await SubmitRaceAnswerAsync(session, connectionId, optionIndex, questionIndex, now);
+            await SubmitRaceAnswerAsync(session, connectionId, answer, questionIndex, now);
             return;
         }
 
-        var (ok, error, points) = session.SubmitAnswer(connectionId, optionIndex, now);
+        var (ok, error, points) = session.SubmitAnswer(connectionId, answer, now);
         await caller.AnswerAccepted(new AnswerAcceptedMessage(ok, error is null ? null : Text(error.Value), points));
         if (!ok)
         {
@@ -395,7 +398,8 @@ public sealed class GameCoordinator
             closed.CorrectIndex,
             closed.QuestionIndex,
             closed.QuestionCount,
-            closed.Explanation));
+            closed.Explanation,
+            closed.CorrectIndexes?.ToArray()));
         await BroadcastInventoryUpdatesAsync(session);
         await room.Leaderboard(ToLeaderboard(session));
         await ScheduleAutoAdvanceAsync(session);
@@ -523,7 +527,7 @@ public sealed class GameCoordinator
     private async Task SubmitRaceAnswerAsync(
         GameSession session,
         string connectionId,
-        int optionIndex,
+        PlayerAnswer answer,
         int? questionIndex,
         DateTimeOffset now)
     {
@@ -535,7 +539,7 @@ public sealed class GameCoordinator
             return;
         }
 
-        var result = session.SubmitRaceAnswer(player.Nickname, optionIndex, now, questionIndex);
+        var result = session.SubmitRaceAnswer(player.Nickname, answer, now, questionIndex);
         await caller.AnswerAccepted(new AnswerAcceptedMessage(result.Ok, result.Error is null ? null : Text(result.Error.Value), result.PointsAwarded));
         if (!result.Ok)
         {
@@ -570,19 +574,18 @@ public sealed class GameCoordinator
             result.CorrectIndex,
             result.NextIndex - 1,
             result.Total,
-            result.Explanation));
+            result.Explanation,
+            result.CorrectIndexes?.ToArray()));
 
         if (!result.PlayerFinished && result.NextQuestion is not null
             && result.NextStartedAtUtc is not null && result.NextEndsAtUtc is not null)
         {
-            await client.QuestionStarted(new QuestionStartedMessage(
+            await client.QuestionStarted(ToQuestionStarted(
                 result.NextIndex,
                 result.Total,
-                result.NextQuestion.Text,
-                result.NextQuestion.Options,
+                result.NextQuestion,
                 result.NextStartedAtUtc.Value,
-                result.NextEndsAtUtc.Value,
-                result.NextQuestion.ImageUrl));
+                result.NextEndsAtUtc.Value));
         }
 
         if (announceRaceFinish && result.RaceFinished)
@@ -796,24 +799,26 @@ public sealed class GameCoordinator
     };
 
     private static QuestionStartedMessage ToQuestionStartedMessage(ActiveQuestion active) =>
-        new(
-            active.Index,
-            active.Count,
-            active.Question.Text,
-            active.Question.Options,
-            active.StartedAtUtc,
-            active.EndsAtUtc,
-            active.Question.ImageUrl);
+        ToQuestionStarted(active.Index, active.Count, active.Question, active.StartedAtUtc, active.EndsAtUtc);
 
     private static QuestionStartedMessage ToRaceQuestionStartedMessage(PlayerRaceSnapshot race) =>
+        ToQuestionStarted(race.Index, race.Order.Count, race.Current!, race.QuestionStartedAtUtc!.Value, race.EndsAtUtc!.Value);
+
+    private static QuestionStartedMessage ToQuestionStarted(
+        int index,
+        int total,
+        QuizQuestion question,
+        DateTimeOffset startedAtUtc,
+        DateTimeOffset endsAtUtc) =>
         new(
-            race.Index,
-            race.Order.Count,
-            race.Current!.Text,
-            race.Current.Options,
-            race.QuestionStartedAtUtc!.Value,
-            race.EndsAtUtc!.Value,
-            race.Current.ImageUrl);
+            index,
+            total,
+            question.Text,
+            question.Options,
+            startedAtUtc,
+            endsAtUtc,
+            question.ImageUrl,
+            QuestionKinds.ToWire(question.Kind));
 
     private static LobbyStateMessage ToLobbyState(GameSession session)
     {
@@ -855,7 +860,9 @@ public sealed class GameCoordinator
             r.CorrectCount,
             r.Explanation,
             r.Tags.ToList(),
-            r.IhkPoints)).ToList();
+            r.IhkPoints,
+            QuestionKinds.ToWire(r.Kind),
+            r.CorrectIndexes.ToArray())).ToList();
 
     private static GameFinishedMessage ToFinished(GameSession session)
     {

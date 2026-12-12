@@ -13,4 +13,6 @@ public sealed class QuestionReviewStat
     public string? Explanation { get; init; }
     public IReadOnlyList<string> Tags { get; init; } = [];
     public int IhkPoints { get; init; }
+    public QuestionKind Kind { get; init; } = QuestionKind.Single;
+    public IReadOnlyList<int> CorrectIndexes { get; init; } = [];
 }

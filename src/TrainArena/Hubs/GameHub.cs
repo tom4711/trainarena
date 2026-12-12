@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
 using TrainArena.Application;
 using TrainArena.Contracts;
+using TrainArena.Game;
 
 namespace TrainArena.Hubs;
 
@@ -49,6 +50,10 @@ public sealed class GameHub : Hub<IGameClient>
 
     public Task SubmitAnswer(int optionIndex, int? questionIndex) =>
         _game.SubmitAnswerAsync(Context.ConnectionId, optionIndex, questionIndex);
+
+    /// <summary>Several options at once (multi-select). Null/empty arrays are rejected as invalid.</summary>
+    public Task SubmitChoices(int[]? optionIndexes, int? questionIndex) =>
+        _game.SubmitAnswerAsync(Context.ConnectionId, new PlayerAnswer(optionIndexes ?? []), questionIndex);
 
     /// <summary>Eligible Störimpuls targets during race (open question, not self).</summary>
     public Task<string[]> ListAsyncDisruptTargets() =>

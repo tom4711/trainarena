@@ -131,7 +131,9 @@ internal sealed class PowerUpEngine
             return UseDisrupt(actorNickname, state, requestedTarget, disruptCandidates());
         }
 
-        if (powerUpId == PowerUpId.FiftyFifty && question.Options.Length < 3)
+        var wrongCount = question.Options.Length - question.CorrectIndexes.Distinct().Count();
+        var neededWrong = question.Kind == QuestionKind.MultiSelect ? 2 : 1;
+        if (powerUpId == PowerUpId.FiftyFifty && (question.Options.Length < 3 || wrongCount < neededWrong))
         {
             return (false, GameError.FiftyFiftyNeedsOptions, null);
         }
@@ -147,7 +149,9 @@ internal sealed class PowerUpEngine
             {
                 var optionCount = question.Options.Length;
                 var maskCount = optionCount >= 4 ? 2 : 1;
-                masked = PickWrongIndexes(question.CorrectIndex, optionCount, maskCount);
+                // Multi-select keeps at least one wrong option visible, or 50/50 would give the answer away.
+                var maskable = question.Kind == QuestionKind.MultiSelect ? wrongCount - 1 : wrongCount;
+                masked = PickWrongIndexes(question.CorrectIndexes, optionCount, Math.Min(maskCount, maskable));
                 state.MaskedWrongIndexes = masked;
                 break;
             }
@@ -342,9 +346,9 @@ internal sealed class PowerUpEngine
         return match is null ? (null, GameError.InvalidTarget) : (match, null);
     }
 
-    private int[] PickWrongIndexes(int correctIndex, int optionCount, int maskCount)
+    private int[] PickWrongIndexes(IReadOnlyList<int> correctIndexes, int optionCount, int maskCount)
     {
-        var wrong = Enumerable.Range(0, optionCount).Where(i => i != correctIndex).ToList();
+        var wrong = Enumerable.Range(0, optionCount).Where(i => !correctIndexes.Contains(i)).ToList();
         for (var i = wrong.Count - 1; i > 0; i--)
         {
             var j = _random.Next(i + 1);
