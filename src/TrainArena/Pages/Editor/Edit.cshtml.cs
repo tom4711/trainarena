@@ -57,11 +57,12 @@ public sealed class EditModel : PageModel
         string? explanation = null,
         string? tags = null,
         int points = 0,
-        IFormFile? image = null)
+        IFormFile? image = null,
+        int[]? correctIndexes = null)
     {
         var input = new QuestionInput(
             text, displayKind, [option0, option1, option2, option3, option4, option5],
-            correctIndex, timeLimitSeconds, explanation, tags, points);
+            correctIndex, timeLimitSeconds, explanation, tags, points, correctIndexes);
 
         await using var upload = OpenUpload(image);
         var result = await _editor.AddQuestionAsync(id, input, upload?.Image);
@@ -85,11 +86,12 @@ public sealed class EditModel : PageModel
         string? tags = null,
         int points = 0,
         IFormFile? image = null,
-        bool removeImage = false)
+        bool removeImage = false,
+        int[]? correctIndexes = null)
     {
         var input = new QuestionInput(
             text, displayKind, [option0, option1, option2, option3, option4, option5],
-            correctIndex, timeLimitSeconds, explanation, tags, points);
+            correctIndex, timeLimitSeconds, explanation, tags, points, correctIndexes);
 
         await using var upload = OpenUpload(image);
         var result = await _editor.UpdateQuestionAsync(id, questionId, input, upload?.Image, removeImage);

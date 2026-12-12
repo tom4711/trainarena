@@ -30,21 +30,15 @@ internal sealed class ReviewStatistics
     public void CaptureQuestion(
         int questionIndex,
         QuizQuestion question,
-        IReadOnlyCollection<int> chosenOptions,
+        IReadOnlyCollection<PlayerAnswer> answers,
         int connectedPlayers,
         int ihkPoints)
     {
         var counts = new int[question.Options.Length];
         var correct = 0;
-        foreach (var optionIndex in chosenOptions)
+        foreach (var answer in answers)
         {
-            if (optionIndex < 0 || optionIndex >= counts.Length)
-            {
-                continue;
-            }
-
-            counts[optionIndex]++;
-            if (optionIndex == question.CorrectIndex)
+            if (Count(question, answer, counts))
             {
                 correct++;
             }
@@ -56,9 +50,11 @@ internal sealed class ReviewStatistics
             Text = question.Text,
             Options = question.Options.ToArray(),
             CorrectIndex = question.CorrectIndex,
+            CorrectIndexes = question.CorrectIndexes.ToArray(),
+            Kind = question.Kind,
             Counts = counts,
-            AnsweredCount = chosenOptions.Count,
-            PlayerCount = Math.Max(connectedPlayers, chosenOptions.Count),
+            AnsweredCount = answers.Count,
+            PlayerCount = Math.Max(connectedPlayers, answers.Count),
             CorrectCount = correct,
             Explanation = question.Explanation,
             Tags = question.Tags,
@@ -80,7 +76,7 @@ internal sealed class ReviewStatistics
         }
     }
 
-    public void RecordRaceAnswer(QuizQuestion question, int optionIndex)
+    public void RecordRaceAnswer(QuizQuestion question, PlayerAnswer answer)
     {
         if (_raceOptionCounts is null || _raceAnswered is null || _raceCorrect is null)
         {
@@ -97,14 +93,13 @@ internal sealed class ReviewStatistics
             }
         }
 
-        if (index < 0 || optionIndex < 0 || optionIndex >= _raceOptionCounts[index].Length)
+        if (index < 0)
         {
             return;
         }
 
-        _raceOptionCounts[index][optionIndex]++;
         _raceAnswered[index]++;
-        if (optionIndex == question.CorrectIndex)
+        if (Count(question, answer, _raceOptionCounts[index]))
         {
             _raceCorrect[index]++;
         }
@@ -127,6 +122,8 @@ internal sealed class ReviewStatistics
                 Text = question.Text,
                 Options = question.Options.ToArray(),
                 CorrectIndex = question.CorrectIndex,
+                CorrectIndexes = question.CorrectIndexes.ToArray(),
+                Kind = question.Kind,
                 Counts = _raceOptionCounts[i].ToArray(),
                 AnsweredCount = _raceAnswered[i],
                 PlayerCount = Math.Max(_racePlayers, _raceAnswered[i]),
@@ -136,5 +133,20 @@ internal sealed class ReviewStatistics
                 IhkPoints = 0,
             });
         }
+    }
+
+    /// <summary>Adds each chosen option (once) to <paramref name="counts"/>; returns whether the answer is right.</summary>
+    private static bool Count(QuizQuestion question, PlayerAnswer answer, int[] counts)
+    {
+        foreach (var optionIndex in answer.Indexes.Distinct())
+        {
+            if (optionIndex >= 0 && optionIndex < counts.Length)
+            {
+                counts[optionIndex]++;
+            }
+        }
+
+        var (invalid, correct) = AnswerGrading.Grade(question, answer);
+        return invalid is null && correct;
     }
 }

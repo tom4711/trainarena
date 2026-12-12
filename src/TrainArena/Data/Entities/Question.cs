@@ -14,6 +14,9 @@ public sealed class Question
     public string Option5 { get; set; } = "";
     public QuestionDisplayKind DisplayKind { get; set; } = QuestionDisplayKind.Mc;
     public int CorrectIndex { get; set; }
+
+    /// <summary>Multi-select only: all correct option indexes, comma-separated ("0,2").</summary>
+    public string? CorrectIndexes { get; set; }
     public int TimeLimitSeconds { get; set; } = 20;
     public int SortOrder { get; set; }
 

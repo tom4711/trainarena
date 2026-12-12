@@ -7,7 +7,7 @@ namespace TrainArena.Game;
 /// </summary>
 internal sealed class SyncRound
 {
-    private readonly Dictionary<string, int> _answers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, PlayerAnswer> _answers = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, bool> _countsAsCorrect = new(StringComparer.OrdinalIgnoreCase);
     private bool _extraTimeUsed;
 
@@ -19,7 +19,7 @@ internal sealed class SyncRound
     public TimeSpan ScoreLimit { get; private set; }
 
     public int AnswerCount => _answers.Count;
-    public IReadOnlyCollection<int> ChosenOptions => _answers.Values;
+    public IReadOnlyCollection<PlayerAnswer> Answers => _answers.Values;
 
     public void Start(QuizQuestion question, DateTimeOffset nowUtc)
     {
@@ -35,9 +35,9 @@ internal sealed class SyncRound
 
     public bool HasAnswered(string nickname) => _answers.ContainsKey(nickname);
 
-    public void RecordAnswer(string nickname, int optionIndex, bool countsAsCorrect)
+    public void RecordAnswer(string nickname, PlayerAnswer answer, bool countsAsCorrect)
     {
-        _answers[nickname] = optionIndex;
+        _answers[nickname] = answer;
         _countsAsCorrect[nickname] = countsAsCorrect;
     }
 

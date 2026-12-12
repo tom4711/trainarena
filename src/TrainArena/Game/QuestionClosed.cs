@@ -11,7 +11,9 @@ public sealed record QuestionClosed(
     int QuestionIndex,
     int QuestionCount,
     string? Explanation,
-    IReadOnlyList<StreakGrant> StreakGrants);
+    IReadOnlyList<StreakGrant> StreakGrants,
+    IReadOnlyList<int>? CorrectIndexes = null,
+    QuestionKind Kind = QuestionKind.Single);
 
 /// <summary>A power-up granted for a correct-answer streak.</summary>
 public sealed record StreakGrant(string Nickname, PowerUpId PowerUpId);

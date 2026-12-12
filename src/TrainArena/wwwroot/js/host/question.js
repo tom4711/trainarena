@@ -64,7 +64,9 @@
       arenaStatus.classList.remove("is-boost", "is-time", "is-pu-toast");
       setArenaVisible(true);
       setArenaButtonsEnabled(true);
-      progressEl.textContent = `Frage ${(msg.index ?? 0) + 1} von ${msg.totalQuestions ?? "?"}`;
+      const kindHint = shared.kindLabel(msg.kind);
+      progressEl.textContent =
+        `Frage ${(msg.index ?? 0) + 1} von ${msg.totalQuestions ?? "?"}` + (kindHint ? ` · ${kindHint}` : "");
       shared.renderRichText(questionText, msg.text);
       if (msg.imageUrl) {
         questionImage.src = msg.imageUrl;
@@ -93,15 +95,18 @@
       setArenaVisible(false);
       timer.end();
       optionsEl.classList.add("is-revealed");
-      let correctText = "";
+      const correct = shared.correctIndexesOf(msg);
+      const parts = [];
       [...optionsEl.querySelectorAll("li")].forEach((li) => {
-        const isCorrect = Number(li.dataset.index) === msg.correctIndex;
+        const index = Number(li.dataset.index);
+        const isCorrect = correct.includes(index);
         li.classList.toggle("is-correct", isCorrect);
-        if (isCorrect) correctText = li.querySelector(".opt-text")?.textContent ?? "";
+        if (isCorrect) {
+          const text = li.querySelector(".opt-text")?.textContent ?? "";
+          parts.push(`Option ${index + 1} (${shared.answerShape(index).name})` + (text ? ` — ${text}` : ""));
+        }
       });
-      const correctShape = shared.answerShape(msg.correctIndex);
-      revealEl.textContent = `Richtige Antwort: Option ${msg.correctIndex + 1} (${correctShape.name})`
-        + (correctText ? ` — ${correctText}` : "");
+      revealEl.textContent = (parts.length > 1 ? "Richtige Antworten: " : "Richtige Antwort: ") + parts.join(" · ");
       revealEl.classList.remove("hidden");
       shared.renderExplanation(explanationEl, msg.explanation);
     }

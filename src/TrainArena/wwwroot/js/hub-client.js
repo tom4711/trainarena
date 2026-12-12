@@ -54,6 +54,9 @@
       /** raceQuestionIndex: the question index in race mode, otherwise null. */
       submitAnswer: (optionIndex, raceQuestionIndex) =>
         connection.invoke("SubmitAnswer", optionIndex, raceQuestionIndex),
+      /** Multi-select: all chosen option indexes at once. */
+      submitChoices: (optionIndexes, raceQuestionIndex) =>
+        connection.invoke("SubmitChoices", optionIndexes, raceQuestionIndex),
       usePowerUp: (powerUpId, targetNickname) =>
         connection.invoke("UsePowerUp", powerUpId, targetNickname),
       listRaceDisruptTargets: () => connection.invoke("ListAsyncDisruptTargets"),

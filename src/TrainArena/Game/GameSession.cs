@@ -17,7 +17,9 @@ public sealed record RaceSubmitResult(
     DateTimeOffset? NextEndsAtUtc,
     int NextIndex,
     int Total,
-    StreakGrant? StreakGrant = null);
+    StreakGrant? StreakGrant = null,
+    IReadOnlyList<int>? CorrectIndexes = null,
+    QuestionKind Kind = QuestionKind.Single);
 
 /// <summary>
 /// In-memory state for one live room (aggregate root). All state changes happen under one lock;
@@ -371,7 +373,9 @@ public sealed class GameSession
             return (false, GameError.OptionsRange);
         }
 
-        if (question.CorrectIndex < 0 || question.CorrectIndex >= n)
+        if (question.CorrectIndexes.Count == 0
+            || question.CorrectIndexes.Any(i => i < 0 || i >= n)
+            || question.CorrectIndex < 0 || question.CorrectIndex >= n)
         {
             return (false, GameError.InvalidCorrectIndex);
         }
@@ -396,9 +400,16 @@ public sealed class GameSession
         }
     }
 
+    /// <summary>Single-choice submit (classic clients); same as a one-option <see cref="PlayerAnswer"/>.</summary>
     public (bool ok, GameError? error, int points) SubmitAnswer(
         string connectionId,
         int optionIndex,
+        DateTimeOffset serverUtc) =>
+        SubmitAnswer(connectionId, PlayerAnswer.Choice(optionIndex), serverUtc);
+
+    public (bool ok, GameError? error, int points) SubmitAnswer(
+        string connectionId,
+        PlayerAnswer answer,
         DateTimeOffset serverUtc)
     {
         lock (_gate)
@@ -426,15 +437,15 @@ public sealed class GameSession
                 return (false, GameError.AlreadyAnswered, 0);
             }
 
-            if (optionIndex < 0 || optionIndex >= question.Options.Length)
+            var (invalid, correct) = AnswerGrading.Grade(question, answer);
+            if (invalid is not null)
             {
-                return (false, GameError.InvalidOption, 0);
+                return (false, invalid, 0);
             }
 
-            var correct = optionIndex == question.CorrectIndex;
             // Disrupted answers never score and do not count for streak.
             var countsAsCorrect = correct && !_powerUps.IsDisrupted(player.Nickname);
-            _round.RecordAnswer(player.Nickname, optionIndex, countsAsCorrect);
+            _round.RecordAnswer(player.Nickname, answer, countsAsCorrect);
             var points = ScoreAnswer(
                 player.Nickname,
                 countsAsCorrect,
@@ -492,7 +503,9 @@ public sealed class GameSession
             _questionIndex,
             _quizQuestions.Count,
             ExamMode ? null : question.Explanation,
-            grants);
+            grants,
+            question.CorrectIndexes,
+            question.Kind);
     }
 
     public (bool ok, GameError? error) TryFinish()
@@ -667,6 +680,13 @@ public sealed class GameSession
         string nickname,
         int optionIndex,
         DateTimeOffset nowUtc,
+        int? expectedQuestionIndex = null) =>
+        SubmitRaceAnswer(nickname, PlayerAnswer.Choice(optionIndex), nowUtc, expectedQuestionIndex);
+
+    public RaceSubmitResult SubmitRaceAnswer(
+        string nickname,
+        PlayerAnswer answer,
+        DateTimeOffset nowUtc,
         int? expectedQuestionIndex = null)
     {
         lock (_gate)
@@ -699,17 +719,17 @@ public sealed class GameSession
                 return RaceSubmitFail(GameError.QuestionEnded);
             }
 
-            if (optionIndex < 0 || optionIndex >= question.Options.Length)
+            var (invalid, correct) = AnswerGrading.Grade(question, answer);
+            if (invalid is not null)
             {
-                return RaceSubmitFail(GameError.InvalidOption);
+                return RaceSubmitFail(invalid.Value);
             }
 
-            var correct = optionIndex == question.CorrectIndex;
             var countsAsCorrect = correct && !_powerUps.IsDisrupted(player.Nickname);
             var startedAt = race.QuestionStartedAtUtc ?? nowUtc;
             var points = ScoreAnswer(player.Nickname, countsAsCorrect, nowUtc, startedAt, RaceTrack.TimeLimit(question));
             player.Score += points;
-            _review.RecordRaceAnswer(question, optionIndex);
+            _review.RecordRaceAnswer(question, answer);
 
             return AdvanceRacePlayer(player.Nickname, race, question, nowUtc, points, correct, countsAsCorrect);
         }
@@ -784,7 +804,7 @@ public sealed class GameSession
             _review.CaptureQuestion(
                 QuestionIndex,
                 _round.Question,
-                _round.ChosenOptions.ToList(),
+                _round.Answers.ToList(),
                 _players.Count(p => p.IsConnected),
                 IhkPointsAt(QuestionIndex));
         }
@@ -915,7 +935,9 @@ public sealed class GameSession
             NextEndsAtUtc: nextEndsAtUtc,
             NextIndex: race.Index,
             Total: race.Order.Count,
-            StreakGrant: streakGrant);
+            StreakGrant: streakGrant,
+            CorrectIndexes: answeredQuestion.CorrectIndexes,
+            Kind: answeredQuestion.Kind);
     }
 
     private bool TryFinishRaceIfAllPlayersDone()

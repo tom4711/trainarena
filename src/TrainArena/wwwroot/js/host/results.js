@@ -42,10 +42,11 @@
           r.answeredCount > 0 ? Math.round((100 * r.correctCount) / r.answeredCount) + " %" : "—";
         const block = document.createElement("article");
         block.className = "review-item";
+        const correctSet = shared.correctIndexesOf(r);
         const opts = (r.options || [])
           .map((opt, i) => {
             const count = (r.counts && r.counts[i]) || 0;
-            const correct = i === r.correctIndex ? "is-correct" : "";
+            const correct = correctSet.includes(i) ? "is-correct" : "";
             return `<li class="${correct}"><span class="opt-index">${i + 1}</span> ${shared.escapeHtml(opt)} <span class="muted">× ${count}</span></li>`;
           })
           .join("");
@@ -58,7 +59,7 @@
         const ihkPts = r.ihkPoints ? `<span class="muted"> · ${r.ihkPoints} IHK-Pkte</span>` : "";
         block.innerHTML = `
       <h4><span class="review-num">${r.index + 1}.</span> <span class="review-qtext"></span></h4>
-      <p class="muted">${pct} richtig · ${r.answeredCount} von ${r.playerCount} geantwortet${ihkPts}</p>
+      <p class="muted">${pct} richtig · ${r.answeredCount} von ${r.playerCount} geantwortet${r.kind === "multi" ? " · Mehrfachauswahl" : ""}${ihkPts}</p>
       <div class="tag-row">${tags}</div>
       <ol class="options review-options">${opts}</ol>
       ${expl}`;

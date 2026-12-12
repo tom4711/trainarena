@@ -13,7 +13,8 @@ public sealed record QuestionInput(
     int TimeLimitSeconds,
     string? Explanation,
     string? Tags,
-    int Points);
+    int Points,
+    IReadOnlyList<int>? CorrectIndexes = null);
 
 /// <summary>An uploaded image file (stream, client file name and content type).</summary>
 public sealed record ImageUpload(Stream Content, string FileName, string ContentType);
@@ -240,16 +241,21 @@ public sealed class QuizEditorService
         bool removeImage,
         ImageChanges images)
     {
-        var kind = string.Equals(input.DisplayKind, "TrueFalse", StringComparison.OrdinalIgnoreCase)
-            ? QuestionDisplayKind.TrueFalse
-            : QuestionDisplayKind.Mc;
+        var kind = Enum.TryParse<QuestionDisplayKind>(input.DisplayKind, ignoreCase: true, out var parsed)
+            && Enum.IsDefined(parsed)
+                ? parsed
+                : QuestionDisplayKind.Mc;
+        var correctIndexes = kind == QuestionDisplayKind.MultiSelect
+            ? (input.CorrectIndexes ?? []).Distinct().Order().ToList()
+            : null;
+        var correctIndex = correctIndexes is { Count: > 0 } ? correctIndexes[0] : input.CorrectIndex;
 
         IReadOnlyList<string?> raw = kind == QuestionDisplayKind.TrueFalse
             ? [QuizRules.TrueLabel, QuizRules.FalseLabel, "", "", "", ""]
             : input.RawOptions;
         var options = QuizRules.CollectOptions(raw);
 
-        var error = QuizRules.ValidateQuestion(input.Text, options, input.CorrectIndex, kind);
+        var error = QuizRules.ValidateQuestion(input.Text, options, correctIndex, kind, correctIndexes);
         if (error is not null)
         {
             return error;
@@ -277,7 +283,8 @@ public sealed class QuizEditorService
 
         question.Text = input.Text.Trim();
         question.DisplayKind = kind;
-        question.CorrectIndex = input.CorrectIndex;
+        question.CorrectIndex = correctIndex;
+        question.CorrectIndexes = correctIndexes is null ? null : QuizRules.FormatIndexes(correctIndexes);
         question.TimeLimitSeconds = QuizRules.NormalizeTimeLimit(input.TimeLimitSeconds);
         question.Explanation = QuizRules.NormalizeExplanation(input.Explanation);
 

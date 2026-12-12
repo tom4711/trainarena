@@ -19,13 +19,15 @@ public sealed record QuestionStartedMessage(
     string[] Options,
     DateTimeOffset StartedAtUtc,
     DateTimeOffset EndsAtUtc,
-    string? ImageUrl);
+    string? ImageUrl,
+    string Kind = QuestionKinds.Single);
 
 public sealed record QuestionEndedMessage(
     int CorrectIndex,
     int Index,
     int TotalQuestions,
-    string? Explanation = null);
+    string? Explanation = null,
+    int[]? CorrectIndexes = null);
 
 public sealed record ScoreUpdateMessage(string Nickname, int Score, int PointsAwarded);
 
@@ -48,7 +50,9 @@ public sealed record QuestionReviewDto(
     int CorrectCount,
     string? Explanation = null,
     IReadOnlyList<string>? Tags = null,
-    int IhkPoints = 0);
+    int IhkPoints = 0,
+    string Kind = QuestionKinds.Single,
+    int[]? CorrectIndexes = null);
 
 public sealed record IhkResultDto(string Nickname, int Points, int Grade, bool Passed);
 
@@ -118,4 +122,17 @@ public static class PowerUpFxKinds
     public const string AttackLaunch = "attack_launch";
     public const string AttackHit = "attack_hit";
     public const string AttackBlocked = "attack_blocked";
+}
+
+/// <summary>Wire names of <see cref="TrainArena.Game.QuestionKind"/> (player/question.js, host/question.js).</summary>
+public static class QuestionKinds
+{
+    public const string Single = "single";
+    public const string MultiSelect = "multi";
+
+    public static string ToWire(TrainArena.Game.QuestionKind kind) => kind switch
+    {
+        TrainArena.Game.QuestionKind.MultiSelect => MultiSelect,
+        _ => Single,
+    };
 }

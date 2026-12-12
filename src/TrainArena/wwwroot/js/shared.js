@@ -251,7 +251,20 @@
     };
   }
 
+  /** All correct option indexes of a reveal/review message (multi-select sends correctIndexes). */
+  function correctIndexesOf(msg) {
+    const list = msg && Array.isArray(msg.correctIndexes) ? msg.correctIndexes : [];
+    return list.length ? list : [msg?.correctIndex ?? -1];
+  }
+
+  /** Short label for a question kind, or "" for single choice. */
+  function kindLabel(kind) {
+    return kind === "multi" ? "Mehrfachauswahl · mehrere Antworten möglich" : "";
+  }
+
   window.TrainArenaShared = {
+    correctIndexesOf,
+    kindLabel,
     escapeHtml,
     setTimerUrgency,
     renderBoardList,

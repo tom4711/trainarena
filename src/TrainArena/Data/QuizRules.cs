@@ -58,7 +58,8 @@ public static class QuizRules
         string text,
         IReadOnlyList<string> options,
         int correctIndex,
-        QuestionDisplayKind kind = QuestionDisplayKind.Mc)
+        QuestionDisplayKind kind = QuestionDisplayKind.Mc,
+        IReadOnlyList<int>? correctIndexes = null)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -96,12 +97,42 @@ public static class QuizRules
             return "Wahr/Falsch erfordert die Optionen Wahr und Falsch.";
         }
 
+        if (kind == QuestionDisplayKind.MultiSelect)
+        {
+            var set = correctIndexes ?? [];
+            return set.Count == 0 || set.Any(i => i < 0 || i >= options.Count)
+                ? "Mindestens eine richtige Antwort innerhalb der Optionen wählen."
+                : null;
+        }
+
         if (correctIndex < 0 || correctIndex >= options.Count)
         {
             return "Genau eine richtige Antwort innerhalb der Optionen wählen.";
         }
 
         return null;
+    }
+
+    /// <summary>Storage form of a set of option indexes: sorted, distinct, comma-separated.</summary>
+    public static string FormatIndexes(IEnumerable<int> indexes) =>
+        string.Join(",", indexes.Distinct().Order());
+
+    /// <summary>Reads <see cref="FormatIndexes"/> back; ignores anything that is not a number.</summary>
+    public static int[] ParseIndexes(string? stored)
+    {
+        if (string.IsNullOrWhiteSpace(stored))
+        {
+            return [];
+        }
+
+        return stored
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(t => int.TryParse(t, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n) ? (int?)n : null)
+            .Where(n => n is not null)
+            .Select(n => n!.Value)
+            .Distinct()
+            .Order()
+            .ToArray();
     }
 
     public static IReadOnlyList<string> GetFilledOptions(Question q)

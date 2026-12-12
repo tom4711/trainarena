@@ -648,3 +648,32 @@ button.secondary {
   /* Transparent PNG mark — soft lift, works on light and dark */
   filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--brand-to) 22%, transparent));
 }
+
+/* Multi-select: hint, tick marker (shape, not only colour) and the send button. */
+.q-hint {
+  margin: 0.35rem 0 0;
+  font-weight: 650;
+  color: var(--muted);
+}
+.answers .ans-check {
+  margin-left: auto;
+  width: 1.7rem;
+  height: 1.7rem;
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 6px;
+  border: 2px solid currentColor;
+  font-size: 1.05rem;
+  line-height: 1;
+  color: transparent;
+}
+.answers button.is-selected .ans-check {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+.submit-choices {
+  width: 100%;
+  margin-top: 0.75rem;
+}
+.submit-choices.hidden { display: none; }
