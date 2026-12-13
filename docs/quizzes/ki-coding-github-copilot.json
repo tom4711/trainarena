@@ -1,0 +1,589 @@
+{
+  "title": "KI-Coding mit GitHub Copilot — Modelle, Skills, Hooks & Harness",
+  "questions": [
+    {
+      "text": "Was meint man beim KI-Coding mit dem „Harness“ eines Agenten?",
+      "displayKind": "mc",
+      "options": [
+        "Die GPU, auf der das Modell läuft",
+        "Die Laufzeitumgebung um das Modell: Tool-Schleife, Kontext, Berechtigungen",
+        "Das Trainingsdatenset des Modells",
+        "Ein spezielles Prompt-Template für Unit-Tests"
+      ],
+      "correctIndex": 1,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "harness",
+        "grundlagen"
+      ],
+      "explanation": "Das Harness (z. B. Copilot CLI, Agent-Modus in VS Code, Cloud Agent) ruft das Modell auf, führt dessen Tool-Aufrufe aus, verwaltet Kontext und Berechtigungen. Gleiches Modell + anderes Harness = anderes Verhalten.",
+      "points": 5
+    },
+    {
+      "text": "Dasselbe Modell kann in zwei verschiedenen Harnesses (z. B. VS Code Agent-Modus vs. Copilot CLI) unterschiedlich gute Ergebnisse liefern.",
+      "displayKind": "trueFalse",
+      "correctIndex": 0,
+      "timeLimitSeconds": 15,
+      "tags": [
+        "harness"
+      ],
+      "explanation": "Tools, System-Prompt, Kontextverwaltung und Berechtigungen kommen vom Harness – das beeinflusst die Ergebnisse stark.",
+      "points": 5
+    },
+    {
+      "text": "Bringe die Agenten-Schleife in die richtige Reihenfolge:",
+      "displayKind": "ordering",
+      "options": [
+        "Nutzer schickt Prompt",
+        "Modell plant und wählt ein Tool",
+        "Harness führt das Tool aus",
+        "Tool-Ergebnis geht zurück in den Kontext",
+        "Modell antwortet oder ruft das nächste Tool"
+      ],
+      "timeLimitSeconds": 40,
+      "tags": [
+        "harness",
+        "agent"
+      ],
+      "explanation": "Ein Agent läuft in einer Schleife: Modell entscheidet → Harness führt aus → Ergebnis zurück ins Modell – bis die Aufgabe fertig ist.",
+      "points": 10
+    },
+    {
+      "text": "Was passiert typischerweise, wenn das Kontextfenster einer langen Agent-Session voll wird?",
+      "displayKind": "mc",
+      "options": [
+        "Copilot wechselt in den Offline-Modus",
+        "Alle Dateien im Repo werden gelöscht",
+        "Das Modell wird automatisch neu trainiert",
+        "Der Verlauf wird zusammengefasst (Compaction)"
+      ],
+      "correctIndex": 3,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "kontext",
+        "harness"
+      ],
+      "explanation": "Das Harness verdichtet ältere Teile des Gesprächs. Copilot hat dafür sogar einen eigenen Hook: preCompact.",
+      "points": 5
+    },
+    {
+      "text": "Ein LLM „merkt“ sich von sich aus alles aus früheren Chats, auch ohne dass es im Kontext steht.",
+      "displayKind": "trueFalse",
+      "correctIndex": 1,
+      "timeLimitSeconds": 15,
+      "tags": [
+        "kontext",
+        "grundlagen"
+      ],
+      "explanation": "Das Modell sieht nur, was im aktuellen Kontext steht. Dauerhaftes Wissen kommt über Instructions, Skills, Dateien oder Memory-Funktionen des Harness.",
+      "points": 5
+    },
+    {
+      "text": "Du willst schnell eine Reihe Getter/Setter oder einfache Umbenennungen erledigen. Welche Modellklasse passt am besten?",
+      "displayKind": "mc",
+      "options": [
+        "Ein kleines, schnelles Modell (z. B. Haiku-/„mini“-Klasse)",
+        "Ein reines Bildmodell",
+        "Gar keins – KI kann das nicht",
+        "Das größte Reasoning-Modell mit maximalem Denkaufwand"
+      ],
+      "correctIndex": 0,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "modelle"
+      ],
+      "explanation": "Für einfache, repetitive Aufgaben sind schnelle, günstige Modelle ideal. GitHub empfiehlt in der Modellvergleichs-Doku genau das unter „Fast help with simple tasks“.",
+      "points": 5
+    },
+    {
+      "text": "Ein kniffliger Bug zieht sich über mehrere Module, die Ursache ist unklar. Welche Modellwahl ist sinnvoll?",
+      "displayKind": "mc",
+      "options": [
+        "Code Completion im Editor reicht",
+        "Ein Modell mit möglichst kleinem Kontextfenster",
+        "Ein starkes Reasoning-/Agenten-Modell (Opus-/Sol-Klasse)",
+        "Das kleinste verfügbare Modell, weil es am schnellsten ist"
+      ],
+      "correctIndex": 2,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "modelle",
+        "debugging"
+      ],
+      "explanation": "Deep Reasoning & Debugging profitiert von stärkeren Modellen – sie sind teurer, aber hier lohnt sich die Qualität.",
+      "points": 5
+    },
+    {
+      "text": "Was macht die Modellauswahl „Auto“ in GitHub Copilot?",
+      "displayKind": "mc",
+      "options": [
+        "Es lässt mehrere Modelle gleichzeitig antworten und mischt die Antworten",
+        "Copilot wählt pro Aufgabe ein passendes Modell aus den erlaubten Modellen",
+        "Es nutzt immer das teuerste Modell",
+        "Es schaltet die KI ab, wenn sie unsicher ist"
+      ],
+      "correctIndex": 1,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "modelle",
+        "auto"
+      ],
+      "explanation": "Auto berücksichtigt Aufgabenkomplexität und Verfügbarkeit und nur Modelle, die Plan und Admin-Richtlinien erlauben.",
+      "points": 5
+    },
+    {
+      "text": "Bei bezahlten Plänen gibt es auf Modellkosten einen Rabatt, wenn man in Copilot Chat die automatische Modellauswahl nutzt.",
+      "displayKind": "trueFalse",
+      "correctIndex": 0,
+      "timeLimitSeconds": 15,
+      "tags": [
+        "modelle",
+        "auto",
+        "kosten"
+      ],
+      "explanation": "Laut GitHub-Doku gibt es 10 % Rabatt bei Auto-Auswahl in Copilot Chat bzw. im Cloud Agent.",
+      "points": 5
+    },
+    {
+      "text": "Welche Faktoren sind sinnvoll bei der Wahl eines Modells für eine Aufgabe? (Mehrere richtig)",
+      "displayKind": "multiSelect",
+      "options": [
+        "Kosten / Credit-Verbrauch",
+        "Antwortgeschwindigkeit (Latenz)",
+        "Komplexität der Aufgabe",
+        "Ob ein Bild/Screenshot analysiert werden muss",
+        "Die Lieblingsfarbe des Teams"
+      ],
+      "correctIndexes": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "timeLimitSeconds": 35,
+      "tags": [
+        "modelle"
+      ],
+      "explanation": "Komplexität, Kosten, Latenz und Multimodalität sind die klassischen Kriterien.",
+      "points": 10
+    },
+    {
+      "text": "Ein Modell, das heute in Copilot verfügbar ist, bleibt dort garantiert für immer verfügbar.",
+      "displayKind": "trueFalse",
+      "correctIndex": 1,
+      "timeLimitSeconds": 15,
+      "tags": [
+        "modelle"
+      ],
+      "explanation": "GitHub nimmt regelmäßig ältere Modelle aus dem Angebot (siehe „Retired models“ in der Doku). Teams sollten sich nicht hart an ein Modell binden.",
+      "points": 5
+    },
+    {
+      "text": "Seit Juni 2026 rechnet Copilot (für die meisten Pläne) nicht mehr nach „Premium Requests“ ab. Wonach stattdessen?",
+      "displayKind": "mc",
+      "options": [
+        "Pauschal pro Repository",
+        "Nach Anzahl der Commits",
+        "Nach Anzahl geänderter Codezeilen",
+        "Nach AI Credits, die nach Token-Verbrauch je Modell abgebucht werden"
+      ],
+      "correctIndex": 3,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "kosten"
+      ],
+      "explanation": "GitHub hat auf nutzungsbasierte Abrechnung mit AI Credits umgestellt. Code Completions und Next Edit Suggestions verbrauchen in bezahlten Plänen keine Credits.",
+      "points": 5
+    },
+    {
+      "text": "Welche Datei enthält repo-weite Anweisungen, die Copilot automatisch bei jeder Anfrage berücksichtigt?",
+      "displayKind": "mc",
+      "options": [
+        ".github/copilot-instructions.md",
+        "README.md",
+        ".copilotignore",
+        ".github/prompts/main.prompt.md"
+      ],
+      "correctIndex": 0,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "instructions"
+      ],
+      "explanation": "Custom Instructions sind immer aktiv. Pfadspezifisch geht es mit .github/instructions/*.instructions.md.",
+      "points": 5
+    },
+    {
+      "text": "Wofür sind Prompt Files (.github/prompts/*.prompt.md) gedacht?",
+      "displayKind": "mc",
+      "options": [
+        "Shell-Befehle, die bei jedem Tool-Aufruf laufen",
+        "Immer aktive Coding-Standards",
+        "Wiederverwendbare Prompt-Vorlagen, die man manuell aufruft",
+        "Verbindungen zu externen Datenbanken"
+      ],
+      "correctIndex": 2,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "prompt-files"
+      ],
+      "explanation": "Prompt Files werden manuell gestartet, z. B. „Unit-Tests erzeugen“ mit wechselnden Eingaben.",
+      "points": 5
+    },
+    {
+      "text": "Wie heißt die Datei, die eine Agent Skill beschreibt?",
+      "displayKind": "mc",
+      "options": [
+        "skill.json",
+        "SKILL.md",
+        "AGENTS.md",
+        "copilot-skill.yml"
+      ],
+      "correctIndex": 1,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "skills"
+      ],
+      "explanation": "Jede Skill ist ein Ordner mit einer SKILL.md (Frontmatter mit name und description) plus optional Skripten und Ressourcen.",
+      "points": 5
+    },
+    {
+      "text": "In welchen Projektordnern findet Copilot Agent Skills? (Mehrere richtig)",
+      "displayKind": "multiSelect",
+      "options": [
+        ".github/skills/",
+        ".vscode/skills/",
+        ".agents/skills/",
+        "src/skills/",
+        ".claude/skills/"
+      ],
+      "correctIndexes": [
+        0,
+        2,
+        4
+      ],
+      "timeLimitSeconds": 35,
+      "tags": [
+        "skills"
+      ],
+      "explanation": "Laut GitHub-Doku: .github/skills, .claude/skills und .agents/skills. Persönliche Skills liegen in ~/.copilot/skills oder ~/.agents/skills.",
+      "points": 10
+    },
+    {
+      "text": "Wann lädt Copilot eine Agent Skill?",
+      "displayKind": "mc",
+      "options": [
+        "Nur nach einem Neustart der IDE",
+        "Nie automatisch, nur über einen Hook",
+        "Immer bei jeder Anfrage, egal worum es geht",
+        "Automatisch, wenn die description der Skill zur Aufgabe passt (oder per /skill-name)"
+      ],
+      "correctIndex": 3,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "skills"
+      ],
+      "explanation": "Die description entscheidet, ob Copilot die Skill zieht. Deshalb ist eine präzise Beschreibung so wichtig.",
+      "points": 5
+    },
+    {
+      "text": "Agent Skills sind ein offener Standard und funktionieren nicht nur in GitHub Copilot, sondern auch in anderen KI-Agenten.",
+      "displayKind": "trueFalse",
+      "correctIndex": 0,
+      "timeLimitSeconds": 15,
+      "tags": [
+        "skills"
+      ],
+      "explanation": "Die Agent-Skills-Spezifikation ist offen; deshalb liest Copilot sogar .claude/skills.",
+      "points": 5
+    },
+    {
+      "text": "Was ist der Hauptunterschied zwischen Custom Instructions und Agent Skills?",
+      "displayKind": "mc",
+      "options": [
+        "Instructions sind immer aktiv, Skills werden nur bei Bedarf geladen",
+        "Skills sind immer aktiv, Instructions nur bei Bedarf",
+        "Instructions dürfen Skripte enthalten, Skills nicht",
+        "Es gibt keinen Unterschied"
+      ],
+      "correctIndex": 0,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "skills",
+        "instructions"
+      ],
+      "explanation": "Instructions = Standards für alles. Skills = mehrstufige Workflows mit Zusatzmaterial, die nur geladen werden, wenn sie gebraucht werden – das spart Kontext.",
+      "points": 5
+    },
+    {
+      "text": "Was sind Hooks in GitHub Copilot?",
+      "displayKind": "mc",
+      "options": [
+        "Kommentare im Code, die Copilot ignoriert",
+        "Prompt-Vorlagen mit Variablen",
+        "Shell-Befehle, die an festen Punkten im Agent-Ablauf garantiert ausgeführt werden",
+        "Git-Hooks, die nur beim Push laufen"
+      ],
+      "correctIndex": 2,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "hooks"
+      ],
+      "explanation": "Hooks laufen deterministisch, z. B. vor jedem Tool-Aufruf. Konfiguration in .github/hooks/*.json.",
+      "points": 5
+    },
+    {
+      "text": "Welcher Hook kann einen Tool-Aufruf des Agenten (z. B. ein gefährliches rm -rf) blockieren, bevor er passiert?",
+      "displayKind": "mc",
+      "options": [
+        "sessionEnd",
+        "preToolUse",
+        "agentStop",
+        "postToolUse"
+      ],
+      "correctIndex": 1,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "hooks",
+        "sicherheit"
+      ],
+      "explanation": "preToolUse kann mit permissionDecision „deny“ (plus Begründung) den Aufruf verhindern.",
+      "points": 5
+    },
+    {
+      "text": "Ein Hinweis in den Custom Instructions („Führe nie rm -rf aus“) ist genauso verlässlich wie ein preToolUse-Hook, der den Befehl blockiert.",
+      "displayKind": "trueFalse",
+      "correctIndex": 1,
+      "timeLimitSeconds": 15,
+      "tags": [
+        "hooks",
+        "instructions"
+      ],
+      "explanation": "Instructions sind nur Text, den das Modell befolgen sollte. Ein Hook wird vom Harness erzwungen – das ist deterministisch.",
+      "points": 5
+    },
+    {
+      "text": "Welche typischen Einsatzzwecke passen zu Hooks? (Mehrere richtig)",
+      "displayKind": "multiSelect",
+      "options": [
+        "Das Kontextfenster vergrößern",
+        "Secret-Scanning, um geleakte Zugangsdaten zu verhindern",
+        "Dem Modell neue Sprachen beibringen",
+        "Formatter nach jeder Dateiänderung laufen lassen",
+        "Audit-Log aller Tool-Aufrufe schreiben"
+      ],
+      "correctIndexes": [
+        1,
+        3,
+        4
+      ],
+      "timeLimitSeconds": 35,
+      "tags": [
+        "hooks"
+      ],
+      "explanation": "Hooks sind für garantierte Automatisierung an Lifecycle-Punkten – nicht, um das Modell selbst zu verändern.",
+      "points": 10
+    },
+    {
+      "text": "Sortiere diese Hook-Events so, wie sie in einer typischen Session nacheinander auftreten:",
+      "displayKind": "ordering",
+      "options": [
+        "sessionStart",
+        "userPromptSubmitted",
+        "preToolUse",
+        "postToolUse",
+        "sessionEnd"
+      ],
+      "timeLimitSeconds": 40,
+      "tags": [
+        "hooks"
+      ],
+      "explanation": "Session startet → Nutzer schickt Prompt → vor dem Tool → nach dem Tool → Session endet.",
+      "points": 10
+    },
+    {
+      "text": "Was ist ein Custom Agent (.github/agents/NAME.md)?",
+      "displayKind": "mc",
+      "options": [
+        "Eine GitHub Action, die Tests ausführt",
+        "Ein lokal installiertes Sprachmodell",
+        "Ein zweiter GitHub-Account für Bots",
+        "Eine Spezialisten-Persona mit eigenen Anweisungen und eingeschränkten Tools"
+      ],
+      "correctIndex": 3,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "agents"
+      ],
+      "explanation": "Beispiel: ein „Read-only-Auditor“, der nur lesen darf, oder ein React-Reviewer.",
+      "points": 5
+    },
+    {
+      "text": "Subagents sind Dateien, die man selbst im Repo unter .github/subagents/ anlegt.",
+      "displayKind": "trueFalse",
+      "correctIndex": 1,
+      "timeLimitSeconds": 15,
+      "tags": [
+        "agents",
+        "subagents"
+      ],
+      "explanation": "Subagents sind Laufzeit-Prozesse: Der Hauptagent startet sie, um Teilaufgaben in einem isolierten Kontext zu erledigen.",
+      "points": 5
+    },
+    {
+      "text": "Wofür nutzt man MCP-Server (Model Context Protocol) mit Copilot?",
+      "displayKind": "mc",
+      "options": [
+        "Um den Agenten mit externen Tools, APIs und Daten zu verbinden",
+        "Um Code schneller zu kompilieren",
+        "Um Git-Merge-Konflikte zu vermeiden",
+        "Um das Modell lokal zu trainieren"
+      ],
+      "correctIndex": 0,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "mcp"
+      ],
+      "explanation": "Beispiele: GitHub-MCP-Server für Issues/PRs, Playwright-MCP für Browser-Tests.",
+      "points": 5
+    },
+    {
+      "text": "Ordne zu: Welche Customizations laufen AUTOMATISCH, ohne dass du sie aufrufst? (Mehrere richtig)",
+      "displayKind": "multiSelect",
+      "options": [
+        "Custom Agents",
+        "Hooks",
+        "Prompt Files",
+        "Custom Instructions"
+      ],
+      "correctIndexes": [
+        1,
+        3
+      ],
+      "timeLimitSeconds": 35,
+      "tags": [
+        "customization"
+      ],
+      "explanation": "Instructions sind immer aktiv, Hooks feuern an Lifecycle-Events. Prompt Files und Custom Agents wählst du manuell. (Skills laden automatisch bei Bedarf.)",
+      "points": 10
+    },
+    {
+      "text": "Du hast einen wiederkehrenden Ablauf „Release Notes erstellen“ mit Skript und Vorlage. Was passt am besten?",
+      "displayKind": "mc",
+      "options": [
+        "Ein preToolUse-Hook",
+        "Eine Zeile in copilot-instructions.md",
+        "Eine Agent Skill",
+        "Ein MCP-Server"
+      ],
+      "correctIndex": 2,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "skills",
+        "customization"
+      ],
+      "explanation": "Mehrstufige Workflows mit gebündelten Dateien sind der klassische Fall für Skills.",
+      "points": 5
+    },
+    {
+      "text": "Was macht der Copilot Cloud Agent (früher „Coding Agent“), wenn du ihm ein Issue zuweist?",
+      "displayKind": "mc",
+      "options": [
+        "Er schreibt nur einen Kommentar mit Vorschlägen",
+        "Er arbeitet in einer eigenen Umgebung auf einem Branch und öffnet einen Pull Request",
+        "Er merged direkt in main",
+        "Er schließt das Issue ohne Änderungen"
+      ],
+      "correctIndex": 1,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "cloud-agent"
+      ],
+      "explanation": "Der Cloud Agent arbeitet asynchron in einer GitHub-Actions-Umgebung und liefert einen PR zum Review.",
+      "points": 5
+    },
+    {
+      "text": "Bringe einen guten Ablauf für eine größere Änderung mit einem KI-Agenten in Reihenfolge:",
+      "displayKind": "ordering",
+      "options": [
+        "Aufgabe und Kontext klar beschreiben",
+        "Agent einen Plan erstellen lassen und prüfen",
+        "Umsetzung durch den Agenten",
+        "Tests laufen lassen",
+        "Diff selbst reviewen und mergen"
+      ],
+      "timeLimitSeconds": 40,
+      "tags": [
+        "workflow"
+      ],
+      "explanation": "Erst planen, dann bauen, dann verifizieren. Der Mensch bleibt für Review und Merge verantwortlich.",
+      "points": 10
+    },
+    {
+      "text": "Welche Risiken solltest du beim KI-Coding im Blick behalten? (Mehrere richtig)",
+      "displayKind": "multiSelect",
+      "options": [
+        "Prompt Injection über Dateien, Issues oder Webseiten",
+        "Erfundene (halluzinierte) Paketnamen oder APIs",
+        "Dass die KI zu gut formatiert",
+        "Secrets, die versehentlich in Code oder Logs landen"
+      ],
+      "correctIndexes": [
+        0,
+        1,
+        3
+      ],
+      "timeLimitSeconds": 35,
+      "tags": [
+        "sicherheit"
+      ],
+      "explanation": "Inhalte aus fremden Quellen können Anweisungen enthalten, Pakete können erfunden sein, und Secrets gehören nie in Prompts oder Commits.",
+      "points": 10
+    },
+    {
+      "text": "Code, den Copilot generiert hat und der kompiliert, kann man ohne Review und Tests mergen.",
+      "displayKind": "trueFalse",
+      "correctIndex": 1,
+      "timeLimitSeconds": 15,
+      "tags": [
+        "workflow",
+        "sicherheit"
+      ],
+      "explanation": "Kompilieren heißt nicht korrekt. Review und Tests bleiben Pflicht – du bist verantwortlich für den Code.",
+      "points": 5
+    },
+    {
+      "text": "Welche Datei wird von vielen KI-Agenten (nicht nur Copilot) als gemeinsame Anweisungsdatei im Repo gelesen?",
+      "displayKind": "mc",
+      "options": [
+        "LICENSE",
+        "CONTRIBUTING.md",
+        "package.json",
+        "AGENTS.md"
+      ],
+      "correctIndex": 3,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "instructions"
+      ],
+      "explanation": "AGENTS.md ist ein agentenübergreifendes Format; Copilot unterstützt es ebenfalls.",
+      "points": 5
+    },
+    {
+      "text": "Welche Prompt-Formulierung liefert beim Agenten in der Regel das beste Ergebnis?",
+      "displayKind": "mc",
+      "options": [
+        "„Füge in OrderService eine Validierung hinzu, dass Menge > 0 ist, und schreibe einen xUnit-Test dafür.“",
+        "„Fix alles.“",
+        "„Mach den Code besser.“",
+        "„Du bist ein Genie, enttäusch mich nicht.“"
+      ],
+      "correctIndex": 0,
+      "timeLimitSeconds": 25,
+      "tags": [
+        "prompting"
+      ],
+      "explanation": "Konkret, mit Ort, Ziel und Erfolgskriterium (Test) – so kann der Agent selbst prüfen, ob er fertig ist.",
+      "points": 5
+    }
+  ]
+}
