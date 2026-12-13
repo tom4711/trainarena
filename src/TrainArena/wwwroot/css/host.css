@@ -1363,3 +1363,23 @@ button.danger:hover:not(:disabled) {
 .editor .q-form [hidden] {
   display: none !important;
 }
+
+/* Ordering reveal: the correct place of each tile. */
+.options .opt-rank {
+  margin-left: auto;
+  flex: 0 0 auto;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--ok);
+  color: var(--ok-ink);
+  font-weight: 800;
+}
+/* The rank badge narrows the tile; hyphenate long German words instead of cutting them anywhere. */
+.options li:has(.opt-rank) .opt-text {
+  hyphens: auto;
+  overflow-wrap: break-word;
+  min-width: 0;
+}

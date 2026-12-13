@@ -259,7 +259,9 @@
 
   /** Short label for a question kind, or "" for single choice. */
   function kindLabel(kind) {
-    return kind === "multi" ? "Mehrfachauswahl · mehrere Antworten möglich" : "";
+    if (kind === "multi") return "Mehrfachauswahl · mehrere Antworten möglich";
+    if (kind === "order") return "Sortieren · in der richtigen Reihenfolge antippen";
+    return "";
   }
 
   window.TrainArenaShared = {

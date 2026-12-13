@@ -30,7 +30,7 @@
     const active = new Set();
 
     const countFor = (id) => inventory[id] ?? 0;
-    const fiftyFiftyAllowed = () => state.optionCount >= 3;
+    const fiftyFiftyAllowed = () => state.optionCount >= 3 && state.questionKind !== "order";
     const button = (id) => powerupsEl.querySelector(`button[data-powerup="${id}"]`);
 
     function refresh() {

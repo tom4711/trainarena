@@ -677,3 +677,23 @@ button.secondary {
   margin-top: 0.75rem;
 }
 .submit-choices.hidden { display: none; }
+
+/* Ordering: the tapped place as a number in a circle (shape + text, not only colour). */
+.answers .ans-rank {
+  margin-left: auto;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 2px dashed currentColor;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.answers button.is-selected .ans-rank {
+  border-style: solid;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}

@@ -22,6 +22,7 @@
     });
 
     let questionOpen = false;
+    let questionKind = "single";
     let arenaUsed = false;
     const timer = shared.createQuestionTimer({ timerEl, isOpen: () => questionOpen });
 
@@ -64,6 +65,7 @@
       arenaStatus.classList.remove("is-boost", "is-time", "is-pu-toast");
       setArenaVisible(true);
       setArenaButtonsEnabled(true);
+      questionKind = msg.kind || "single";
       const kindHint = shared.kindLabel(msg.kind);
       progressEl.textContent =
         `Frage ${(msg.index ?? 0) + 1} von ${msg.totalQuestions ?? "?"}` + (kindHint ? ` · ${kindHint}` : "");
@@ -96,6 +98,10 @@
       timer.end();
       optionsEl.classList.add("is-revealed");
       const correct = shared.correctIndexesOf(msg);
+      if (questionKind === "order") {
+        revealOrder(correct, msg);
+        return;
+      }
       const parts = [];
       [...optionsEl.querySelectorAll("li")].forEach((li) => {
         const index = Number(li.dataset.index);
@@ -107,6 +113,28 @@
         }
       });
       revealEl.textContent = (parts.length > 1 ? "Richtige Antworten: " : "Richtige Antwort: ") + parts.join(" · ");
+      revealEl.classList.remove("hidden");
+      shared.renderExplanation(explanationEl, msg.explanation);
+    }
+
+    /** Ordering: number every tile with its correct place and spell out the sequence. */
+    function revealOrder(correct, msg) {
+      const items = [...optionsEl.querySelectorAll("li")];
+      items.forEach((li) => {
+        const place = correct.indexOf(Number(li.dataset.index));
+        li.classList.add("is-correct");
+        li.querySelector(".opt-rank")?.remove();
+        if (place >= 0) {
+          const rank = document.createElement("span");
+          rank.className = "opt-rank";
+          rank.textContent = String(place + 1);
+          li.appendChild(rank);
+        }
+      });
+      const texts = correct.map(
+        (i, place) => `${place + 1}. ${items[i]?.querySelector(".opt-text")?.textContent ?? ""}`,
+      );
+      revealEl.textContent = `Richtige Reihenfolge: ${texts.join(" → ")}`;
       revealEl.classList.remove("hidden");
       shared.renderExplanation(explanationEl, msg.explanation);
     }

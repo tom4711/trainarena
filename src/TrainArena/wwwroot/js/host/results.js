@@ -43,13 +43,22 @@
         const block = document.createElement("article");
         block.className = "review-item";
         const correctSet = shared.correctIndexesOf(r);
-        const opts = (r.options || [])
-          .map((opt, i) => {
-            const count = (r.counts && r.counts[i]) || 0;
-            const correct = correctSet.includes(i) ? "is-correct" : "";
-            return `<li class="${correct}"><span class="opt-index">${i + 1}</span> ${shared.escapeHtml(opt)} <span class="muted">× ${count}</span></li>`;
-          })
-          .join("");
+        const opts =
+          r.kind === "order"
+            ? // Ordering: the solution in order; count = how often the item sat at its place.
+              correctSet
+                .map((i, place) => {
+                  const count = (r.counts && r.counts[i]) || 0;
+                  return `<li class="is-correct"><span class="opt-index">${place + 1}</span> ${shared.escapeHtml((r.options || [])[i] ?? "")} <span class="muted">× ${count} an richtiger Stelle</span></li>`;
+                })
+                .join("")
+            : (r.options || [])
+                .map((opt, i) => {
+                  const count = (r.counts && r.counts[i]) || 0;
+                  const correct = correctSet.includes(i) ? "is-correct" : "";
+                  return `<li class="${correct}"><span class="opt-index">${i + 1}</span> ${shared.escapeHtml(opt)} <span class="muted">× ${count}</span></li>`;
+                })
+                .join("");
         const tags = (r.tags || [])
           .map((t) => `<span class="tag-chip">${shared.escapeHtml(t)}</span>`)
           .join("");
@@ -59,7 +68,7 @@
         const ihkPts = r.ihkPoints ? `<span class="muted"> · ${r.ihkPoints} IHK-Pkte</span>` : "";
         block.innerHTML = `
       <h4><span class="review-num">${r.index + 1}.</span> <span class="review-qtext"></span></h4>
-      <p class="muted">${pct} richtig · ${r.answeredCount} von ${r.playerCount} geantwortet${r.kind === "multi" ? " · Mehrfachauswahl" : ""}${ihkPts}</p>
+      <p class="muted">${pct} richtig · ${r.answeredCount} von ${r.playerCount} geantwortet${r.kind === "multi" ? " · Mehrfachauswahl" : r.kind === "order" ? " · Sortieren" : ""}${ihkPts}</p>
       <div class="tag-row">${tags}</div>
       <ol class="options review-options">${opts}</ol>
       ${expl}`;

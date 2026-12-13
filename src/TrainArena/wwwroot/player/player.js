@@ -56,6 +56,7 @@
     state.answered = false;
     state.questionOpen = true;
     state.optionCount = (msg.options || []).length;
+    state.questionKind = msg.kind || "single";
     powerUps.clearActive();
     board.hideForQuestion();
     question.show(msg);
