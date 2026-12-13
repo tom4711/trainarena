@@ -118,10 +118,12 @@ Mindestens **zwei** der Spalten `OptionA`…`OptionF` ausfüllen (ohne Lücken d
 | Feld | Pflicht | Beschreibung |
 |------|---------|--------------|
 | `text` | ja | Fragetext (mehrzeilig ok). Code als Markdown-Fence im Text, z. B. ` ```csharp ` … ` ``` ` |
-| `displayKind` | nein | `mc` (Standard), `trueFalse` (auch `true_false`, `tf`, `wahrfalsch`, `wahr_falsch`) oder `multi` (Mehrfachauswahl; auch `multiselect`, `mehrfachauswahl`) |
+| `displayKind` | nein | `mc` (Standard), `trueFalse` (auch `true_false`, `tf`, `wahrfalsch`, `wahr_falsch`) `multi` (Mehrfachauswahl; auch `multiselect`, `mehrfachauswahl`) oder `order` (Sortieren; auch `ordering`, `sortieren`, `reihenfolge`) |
 | `options` | bei `mc` | 2–6 Strings, **ohne Lücken** in der Liste. Bei `trueFalse` entfallen — es werden automatisch `Wahr` / `Falsch` gesetzt |
-| `correctIndex` | ja (außer `multi`) | **0-basierter** Index der richtigen Option |
+| `correctIndex` | ja (außer `multi`, `order`) | **0-basierter** Index der richtigen Option |
 | `correctIndexes` | bei `multi` | 0-basierte Indizes **aller** richtigen Optionen, z. B. `[0, 2]` (mindestens eine) |
+
+Bei `order` stehen 3–6 `options` **in der richtigen Reihenfolge**; jeder Raum zeigt sie gemischt, die Spieler tippen sie der Reihe nach an. Gewertet wird nur die komplett richtige Reihenfolge, 50/50 gibt es dafür nicht.
 | `timeLimitSeconds` | nein | 5–120; sonst **20** |
 | `explanation` | nein | Freitext (wird bei >2000 Zeichen gekürzt) |
 | `tags` | nein | String-Array für Themen-Filter beim Host (Prüfungsmodus) |
@@ -132,9 +134,9 @@ Ungültige Fragen werden übersprungen; gültige werden trotzdem importiert (Hin
 
 Host und Player rendern Code-Fences mit Syntax-Highlighting (Prism, lokal unter `wwwroot/lib/prism/`).
 
-**Editor (zusätzlich zum Import):** Fragetyp **Multiple Choice** (2–6 Optionen, genau eine richtig), **Wahr/Falsch** oder **Mehrfachauswahl** (2–6 Optionen, mehrere richtig; gewertet wird nur die exakt richtige Auswahl, wie bei der IHK); optionale **Erklärung**, **Themen-Tags** und **IHK-Punkte**. **50/50** skaliert mit der Antwortanzahl: bei ≥4 Optionen zwei falsche ausblenden, bei 3 eine; bei 2 Optionen deaktiviert. Bei Mehrfachauswahl bleibt immer mindestens eine falsche Option sichtbar.
+**Editor (zusätzlich zum Import):** Fragetyp **Multiple Choice** (2–6 Optionen, genau eine richtig), **Wahr/Falsch**, **Mehrfachauswahl** (2–6 Optionen, mehrere richtig; gewertet wird nur die exakt richtige Auswahl, wie bei der IHK) oder **Sortieren** (3–6 Begriffe in richtiger Reihenfolge eintragen); optionale **Erklärung**, **Themen-Tags** und **IHK-Punkte**. **50/50** skaliert mit der Antwortanzahl: bei ≥4 Optionen zwei falsche ausblenden, bei 3 eine; bei 2 Optionen deaktiviert. Bei Mehrfachauswahl bleibt immer mindestens eine falsche Option sichtbar.
 
-**CSV:** optionale Spalte `Typ` (`mc`, `multi`, …). Bei `multi` enthält die Richtig-Spalte alle richtigen Optionen, z. B. `A;C`. Ohne `Typ`-Spalte zählt wie bisher nur die erste Angabe.
+**CSV:** optionale Spalte `Typ` (`mc`, `multi`, …). Bei `multi` enthält die Richtig-Spalte alle richtigen Optionen, z. B. `A;C`; bei `order` bleibt sie leer und die Optionen stehen in richtiger Reihenfolge. Ohne `Typ`-Spalte zählt wie bisher nur die erste Angabe.
 
 ## Download (self-contained)
 

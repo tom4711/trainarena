@@ -101,7 +101,11 @@ public static class QuizImport
 
             List<int>? correctIndexes = null;
             int correctIndex;
-            if (kind == QuestionDisplayKind.MultiSelect)
+            if (kind == QuestionDisplayKind.Ordering)
+            {
+                correctIndex = 0; // the option order is the solution
+            }
+            else if (kind == QuestionDisplayKind.MultiSelect)
             {
                 correctIndexes = [];
                 foreach (var token in SplitCorrect(correctRaw))

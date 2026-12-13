@@ -97,6 +97,11 @@ public static class QuizRules
             return "Wahr/Falsch erfordert die Optionen Wahr und Falsch.";
         }
 
+        if (kind == QuestionDisplayKind.Ordering)
+        {
+            return options.Count < 3 ? "Sortieren braucht 3 bis 6 Begriffe." : null;
+        }
+
         if (kind == QuestionDisplayKind.MultiSelect)
         {
             var set = correctIndexes ?? [];

@@ -18,6 +18,7 @@
         (QuestionDisplayKind.Mc, "Multiple Choice"),
         (QuestionDisplayKind.TrueFalse, "Wahr/Falsch"),
         (QuestionDisplayKind.MultiSelect, "Mehrfachauswahl"),
+        (QuestionDisplayKind.Ordering, "Sortieren"),
     };
 
     // Same shapes as wwwroot/js/shared.js (answerShape) so editor and live game match.
@@ -133,6 +134,7 @@
                         <fieldset class="q-answers">
                             <legend>Antworten</legend>
                             <div id="edit-mc-options-@q.Id" class="js-mc-options">
+                                <p class="muted js-order-hint" hidden>Begriffe in der richtigen Reihenfolge eintragen (A = zuerst, mindestens drei). Im Spiel werden sie gemischt.</p>
                                 <div class="q-options">
                                     @{ var editOptions = new[] { q.Option0, q.Option1, q.Option2, q.Option3, q.Option4, q.Option5 }; }
                                     @for (var oi = 0; oi < 6; oi++)
@@ -235,7 +237,16 @@
                     {
                         <span class="badge-tf">Mehrfachauswahl</span>
                     }
-                    var cardCorrect = q.DisplayKind == QuestionDisplayKind.MultiSelect ? QuizRules.ParseIndexes(q.CorrectIndexes) : new[] { q.CorrectIndex };
+                    else if (q.DisplayKind == QuestionDisplayKind.Ordering)
+                    {
+                        <span class="badge-tf">Sortieren · richtige Reihenfolge</span>
+                    }
+                    var cardCorrect = q.DisplayKind switch
+                    {
+                        QuestionDisplayKind.MultiSelect => QuizRules.ParseIndexes(q.CorrectIndexes),
+                        QuestionDisplayKind.Ordering => Array.Empty<int>(),
+                        _ => new[] { q.CorrectIndex },
+                    };
                     @if (!string.IsNullOrEmpty(q.ImagePath))
                     {
                         <img class="q-thumb" src="@q.ImagePath" alt="" />
@@ -306,6 +317,7 @@
             <fieldset class="q-answers">
                 <legend>Antworten</legend>
                 <div id="mc-options" class="js-mc-options">
+                    <p class="muted js-order-hint" hidden>Begriffe in der richtigen Reihenfolge eintragen (A = zuerst, mindestens drei). Im Spiel werden sie gemischt.</p>
                     <div class="q-options">
                         @for (var oi = 0; oi < 6; oi++)
                         {
@@ -381,6 +393,7 @@
     const correctSelect = root.querySelector('.js-correct-select');
     const correctLabel = correctSelect ? correctSelect.closest('.q-correct') : null;
     const multiBlock = root.querySelector('.js-multi-correct');
+    const orderHint = root.querySelector('.js-order-hint');
     if (!kindSelect || !mcBlock || !tfBlock) {
       return;
     }
@@ -428,17 +441,21 @@
     function setMode() {
       const tf = kindSelect.value === 'TrueFalse';
       const multi = kindSelect.value === 'MultiSelect';
+      const order = kindSelect.value === 'Ordering';
       mcBlock.hidden = tf;
       tfBlock.hidden = !tf;
-      mcInputs().forEach(function (inp) {
+      mcInputs().forEach(function (inp, i) {
         inp.disabled = tf;
-        inp.required = !tf && inp.dataset.requiredMc === 'true';
+        inp.required = !tf && (inp.dataset.requiredMc === 'true' || (order && i < 3));
       });
       if (correctSelect) {
-        correctSelect.disabled = tf || multi;
+        correctSelect.disabled = tf || multi || order;
       }
       if (correctLabel) {
-        correctLabel.hidden = multi;
+        correctLabel.hidden = multi || order;
+      }
+      if (orderHint) {
+        orderHint.hidden = !order;
       }
       if (multiBlock) {
         multiBlock.hidden = !multi;

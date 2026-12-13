@@ -131,6 +131,11 @@ internal sealed class PowerUpEngine
             return UseDisrupt(actorNickname, state, requestedTarget, disruptCandidates());
         }
 
+        if (powerUpId == PowerUpId.FiftyFifty && question.Kind == QuestionKind.Ordering)
+        {
+            return (false, GameError.FiftyFiftyNotForKind, null);
+        }
+
         var wrongCount = question.Options.Length - question.CorrectIndexes.Distinct().Count();
         var neededWrong = question.Kind == QuestionKind.MultiSelect ? 2 : 1;
         if (powerUpId == PowerUpId.FiftyFifty && (question.Options.Length < 3 || wrongCount < neededWrong))

@@ -35,6 +35,7 @@ public enum GameError
     NoValidTarget,
     InvalidTarget,
     FiftyFiftyNeedsOptions,
+    FiftyFiftyNotForKind,
     WrongPhase,
     FinishOnlyLeaderboard,
     MoreQuestions,

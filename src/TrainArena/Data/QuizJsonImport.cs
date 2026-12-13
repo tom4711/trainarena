@@ -90,7 +90,9 @@ public static class QuizJsonImport
             var correctIndexes = kind == QuestionDisplayKind.MultiSelect
                 ? (raw.CorrectIndexes ?? []).Distinct().Order().ToList()
                 : null;
-            var correctIndex = correctIndexes is { Count: > 0 } ? correctIndexes[0] : raw.CorrectIndex;
+            var correctIndex = kind == QuestionDisplayKind.Ordering
+                ? 0
+                : correctIndexes is { Count: > 0 } ? correctIndexes[0] : raw.CorrectIndex;
             var validation = QuizRules.ValidateQuestion(text, options, correctIndex, kind, correctIndexes);
             if (validation is not null)
             {
@@ -152,6 +154,7 @@ public static class QuizJsonImport
         {
             "truefalse" or "true_false" or "tf" or "wahrfalsch" or "wahr_falsch" => QuestionDisplayKind.TrueFalse,
             "multi" or "multiselect" or "multi_select" or "mehrfachauswahl" => QuestionDisplayKind.MultiSelect,
+            "order" or "ordering" or "sort" or "sortieren" or "reihenfolge" => QuestionDisplayKind.Ordering,
             _ => QuestionDisplayKind.Mc,
         };
     }

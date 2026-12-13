@@ -223,7 +223,11 @@ public sealed class GameSession
         ArgumentNullException.ThrowIfNull(questions);
         lock (_gate)
         {
-            _quizQuestions = questions.ToList();
+            // Ordering questions are stored in the right order; each room shows them shuffled once,
+            // the same for every player (classic and race).
+            _quizQuestions = questions
+                .Select(q => q.Kind == QuestionKind.Ordering ? ShuffleOrdering(q) : q)
+                .ToList();
             QuestionIndex = -1;
             _review.Reset();
             _ihkPointsPerQuestion = ExamMode
@@ -950,6 +954,45 @@ public sealed class GameSession
         Phase = GamePhase.Finished;
         _review.CompleteRace();
         return true;
+    }
+
+    /// <summary>
+    /// A copy of an ordering question with shuffled options (never the solved order) and
+    /// <see cref="QuizQuestion.CorrectIndexes"/> pointing at the displayed positions.
+    /// </summary>
+    private QuizQuestion ShuffleOrdering(QuizQuestion q)
+    {
+        var n = q.Options.Length;
+        if (n < 2)
+        {
+            return q;
+        }
+
+        var perm = Enumerable.Range(0, n).ToArray(); // perm[displayed] = original index
+        do
+        {
+            for (var i = n - 1; i > 0; i--)
+            {
+                var j = _random.Next(i + 1);
+                (perm[i], perm[j]) = (perm[j], perm[i]);
+            }
+        }
+        while (q.CorrectIndexes.SequenceEqual(perm));
+
+        var correct = q.CorrectIndexes.Select(original => Array.IndexOf(perm, original)).ToArray();
+        return new QuizQuestion
+        {
+            Text = q.Text,
+            Options = perm.Select(i => q.Options[i]).ToArray(),
+            CorrectIndex = correct[0],
+            Kind = q.Kind,
+            CorrectIndexes = correct,
+            TimeLimitSeconds = q.TimeLimitSeconds,
+            ImageUrl = q.ImageUrl,
+            Explanation = q.Explanation,
+            Tags = q.Tags,
+            Points = q.Points,
+        };
     }
 
     private static RaceSubmitResult RaceSubmitFail(GameError error) =>
