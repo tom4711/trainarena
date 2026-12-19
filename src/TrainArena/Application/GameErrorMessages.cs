@@ -58,6 +58,8 @@ public static class GameErrorMessages
         GameError.RaceExamIncompatible => "Async-Rennen und Prüfungsmodus sind nicht kombinierbar.",
         GameError.RaceAutoAdvanceIncompatible => "Async-Rennen und Auto-Advance sind nicht kombinierbar.",
         GameError.NoQuestionsForTags => "Keine Fragen für die gewählten Tags.",
+        GameError.HostTokenInvalid => "Kein Host-Zugriff auf diesen Raum.",
+        GameError.AdminOnly => "Räume können nur am Host-Rechner (oder nach PIN-Anmeldung) erstellt werden.",
         _ => error.ToString(),
     };
 }

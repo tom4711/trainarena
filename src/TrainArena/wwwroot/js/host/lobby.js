@@ -1,5 +1,7 @@
 (() => {
   const STORAGE_ROOM = "trainarena.host.room";
+  // Proves host ownership on rejoin; the room code alone is visible to everyone.
+  const STORAGE_TOKEN = "trainarena.host.token";
 
   /** Host lobby (#75): status line, room code with join link and QR, player list, start button. */
   function createLobby({ $ }) {
@@ -21,12 +23,18 @@
       return sessionStorage.getItem(STORAGE_ROOM) || "";
     }
 
-    function forgetRoom() {
-      sessionStorage.removeItem(STORAGE_ROOM);
+    function storedToken() {
+      return sessionStorage.getItem(STORAGE_TOKEN) || "";
     }
 
-    function showRoom(code) {
+    function forgetRoom() {
+      sessionStorage.removeItem(STORAGE_ROOM);
+      sessionStorage.removeItem(STORAGE_TOKEN);
+    }
+
+    function showRoom(code, hostToken) {
       sessionStorage.setItem(STORAGE_ROOM, code);
+      if (hostToken) sessionStorage.setItem(STORAGE_TOKEN, hostToken);
       roomCodeEl.textContent = code;
       roomCodeEl.classList.remove("hidden");
       const url = `${location.origin}/player/?code=${encodeURIComponent(code)}`;
@@ -61,7 +69,7 @@
       btnStart.disabled = count < 1;
     }
 
-    return { btnStart, setStatus, storedRoom, forgetRoom, showRoom, renderPlayers };
+    return { btnStart, setStatus, storedRoom, storedToken, forgetRoom, showRoom, renderPlayers };
   }
 
   window.TrainArenaHost = Object.assign(window.TrainArenaHost || {}, { createLobby });

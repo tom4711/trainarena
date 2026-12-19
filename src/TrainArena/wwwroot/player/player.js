@@ -85,6 +85,7 @@
     applyQuestionStarted(msg);
   });
 
+  hub.on(HubEvents.Joined, (msg) => join.onJoined(msg));
   hub.on(HubEvents.JoinError, (msg) => join.showError(msg.error || "Beitritt fehlgeschlagen"));
 
   hub.on(HubEvents.LobbyState, (msg) => {

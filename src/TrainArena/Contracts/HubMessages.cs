@@ -1,6 +1,10 @@
 namespace TrainArena.Contracts;
 
-public sealed record RoomCreatedMessage(string Code);
+/// <summary>Sent only to the host. <paramref name="HostToken"/> is required for <c>RejoinHost</c>.</summary>
+public sealed record RoomCreatedMessage(string Code, string HostToken);
+
+/// <summary>Sent only to the joining player. <paramref name="RejoinToken"/> is required to reclaim a connected slot.</summary>
+public sealed record JoinedMessage(string Nickname, string RejoinToken);
 
 public sealed record PlayerJoinedMessage(string Nickname, int ConnectedCount);
 

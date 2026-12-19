@@ -57,4 +57,6 @@ public enum GameError
     RaceExamIncompatible,
     RaceAutoAdvanceIncompatible,
     NoQuestionsForTags,
+    HostTokenInvalid,
+    AdminOnly,
 }

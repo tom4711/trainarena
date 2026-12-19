@@ -7,6 +7,7 @@
   const HubEvents = Object.freeze({
     RoomCreated: "RoomCreated",
     JoinError: "JoinError",
+    Joined: "Joined",
     LobbyState: "LobbyState",
     QuestionStarted: "QuestionStarted",
     AnswerAccepted: "AnswerAccepted",
@@ -43,14 +44,15 @@
       // Host
       createRoom: (quizId, powerUps, autoAdvance, exam, race) =>
         connection.invoke("CreateRoom", quizId, powerUps, autoAdvance, exam, race),
-      rejoinHost: (code) => connection.invoke("RejoinHost", code),
+      rejoinHost: (code, hostToken) => connection.invoke("RejoinHost", code, hostToken || null),
       startGame: () => connection.invoke("StartGame"),
       nextQuestion: () => connection.invoke("NextQuestion"),
       hostArenaEvent: (powerUpId) => connection.invoke("HostArenaEvent", powerUpId),
 
       // Player
       joinRoom: (code, nickname) => connection.invoke("JoinRoom", code, nickname),
-      rejoinRoom: (code, nickname) => connection.invoke("RejoinRoom", code, nickname),
+      rejoinRoom: (code, nickname, rejoinToken) =>
+        connection.invoke("RejoinRoom", code, nickname, rejoinToken || null),
       /** raceQuestionIndex: the question index in race mode, otherwise null. */
       submitAnswer: (optionIndex, raceQuestionIndex) =>
         connection.invoke("SubmitAnswer", optionIndex, raceQuestionIndex),

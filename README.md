@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/tom4711/trainarena)](https://github.com/tom4711/trainarena/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/tom4711/trainarena/total)](https://github.com/tom4711/trainarena/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)](https://github.com/tom4711/trainarena/releases)
-[![.NET](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/download)
+[![.NET](https://img.shields.io/badge/.NET-11-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/download)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 <p align="center">
@@ -53,6 +53,16 @@ Dann im Browser — am besten über die **LAN-IP** (nicht nur `localhost`), dami
 - Port freigeben (Dev-Standard: **5175**, siehe `src/TrainArena/Properties/launchSettings.json`).
 - Host-Seite über `http://<deine-lan-ip>:5175` öffnen — `localhost` im QR funktioniert auf dem Handy nicht.
 - Host und Player sind für Desktop und Mobile ausgelegt; große Arena-/Power-Up-Effekte nutzen Full-Screen-Overlays (`prefers-reduced-motion` wird respektiert).
+
+### Zugriff im LAN (Host, Editor, Spieler)
+
+Azubis sind im selben Netz wie der Host-Rechner. Deshalb gilt:
+
+- **Spieler** (`/player/`) sind für alle offen.
+- **Host-Seite, Editor und `/api/*`** (inkl. „Server beenden“) funktionieren nur **am Host-Rechner selbst** — egal ob über `localhost` oder die LAN-IP. Andere Geräte landen auf einer Anmeldeseite.
+- Soll der Host auch von einem anderen Gerät (Tablet, zweiter Laptop) bedienbar sein, beim Start eine **Admin-PIN** setzen: `TRAINARENA_ADMIN_PIN=482913`. Nach fünf falschen Versuchen ist die Anmeldung für eine Minute gesperrt; lieber 6+ Stellen wählen.
+- Der Raumcode allein reicht nicht, um den Host zu übernehmen: Host und Spieler bekommen beim Beitritt ein geheimes Token, das beim Neuladen oder Reconnect mitgeschickt wird. Ein verbundener Spieler kann nicht unter seinem Nickname „gekapert“ werden; ein getrennter Spieler kann seinen Platz auch ohne Token zurückholen.
+- **Docker:** Im Container sieht jeder Zugriff „fremd“ aus. Ohne PIN bleibt der Host dort deshalb für alle offen (mit Warnung im Startlog) — für den Unterricht `TRAINARENA_ADMIN_PIN` in `docker-compose.yml` setzen.
 
 ### Daten
 
@@ -123,12 +133,13 @@ Mindestens **zwei** der Spalten `OptionA`…`OptionF` ausfüllen (ohne Lücken d
 | `correctIndex` | ja (außer `multi`, `order`) | **0-basierter** Index der richtigen Option |
 | `correctIndexes` | bei `multi` | 0-basierte Indizes **aller** richtigen Optionen, z. B. `[0, 2]` (mindestens eine) |
 
-Bei `order` stehen 3–6 `options` **in der richtigen Reihenfolge**; jeder Raum zeigt sie gemischt, die Spieler tippen sie der Reihe nach an. Gewertet wird nur die komplett richtige Reihenfolge, 50/50 gibt es dafür nicht.
 | `timeLimitSeconds` | nein | 5–120; sonst **20** |
 | `explanation` | nein | Freitext (wird bei >2000 Zeichen gekürzt) |
 | `tags` | nein | String-Array für Themen-Filter beim Host (Prüfungsmodus) |
 | `points` | nein | IHK-Gewichtung im Prüfungsmodus: `> 0` = Gewicht, `0`/fehlend = gleichmäßig (Summe der gespielten Fragen → 100 Punkte) |
 | `image` | nein | `fileName`, `contentType` (JPEG/PNG/WebP/GIF), `base64` (roh oder `data:image/png;base64,...`). Max. **2 MB** |
+
+Bei `order` stehen 3–6 `options` **in der richtigen Reihenfolge**; jeder Raum zeigt sie gemischt, die Spieler tippen sie der Reihe nach an. Gewertet wird nur die komplett richtige Reihenfolge, 50/50 gibt es dafür nicht.
 
 Ungültige Fragen werden übersprungen; gültige werden trotzdem importiert (Hinweis mit Anzahl übersprungener Einträge).
 
@@ -175,7 +186,7 @@ Stoppen: `docker compose down` (Volumes bleiben). Volumes mit löschen: `docker 
 
 ## Features (aktueller Stand)
 
-- Text-MC-Editor (2–6 Optionen, 1 richtig) + Wahr/Falsch + optionale Bilder, Erklärungen und Themen-Tags; bestehende Fragen inline bearbeiten (inkl. Typwechsel MC ↔ Wahr/Falsch)
+- Editor mit den Fragetypen **Multiple Choice** (2–6 Optionen, 1 richtig), **Wahr/Falsch**, **Mehrfachauswahl** (mehrere richtig, Alles-oder-nichts wie bei der IHK) und **Sortieren** (3–6 Begriffe in Reihenfolge bringen); optionale Bilder, Erklärungen und Themen-Tags; bestehende Fragen inline bearbeiten (inkl. Typwechsel)
 - CSV- / Kahoot-ähnlicher Import sowie JSON-Quiz-Pack (inkl. Erklärung/Tags/Punkte)
 - Host-Raum + Code/QR-Join, Live-Runde, Server-Timer, Rangliste; nach dem Finale zeigt der Host ein **Fragen-Review** (Anteil richtig, Antwortverteilung, Erklärung/Tags)
 - **Auto-Advance:** optional beim Raumerstellen — nach der Rangliste automatisch weiter (3/5/10 s; Host kann weiterhin manuell **Weiter** drücken)
@@ -238,7 +249,7 @@ dotnet ef migrations add <Name> --project src/TrainArena --output-dir Data/Migra
 |----------|---------|--------|
 | **CI** (`.github/workflows/ci.yml`) | PR + Push `main` | `dotnet restore` / `build` / `test` |
 | **CI** Docker-Job | nur Push `main` | `docker build` mit MinVer-Version (Smoke, kein Registry-Push) |
-| **Release** (`.github/workflows/release.yml`) | Tag `v*` (oder manuell) | self-contained Publish; macOS auf `macos-14` mit Developer-ID-Signatur + Notary (siehe `docs/MACOS_SIGNING.md`) |
+| **Release** (`.github/workflows/release.yml`) | Tag `v*` (oder manuell) | self-contained Publish; macOS auf `macos-15` mit Developer-ID-Signatur + Notary (siehe `docs/MACOS_SIGNING.md`) |
 
 ### Versionierung
 
@@ -254,7 +265,7 @@ Zwischen Tags: `1.0.1-alpha.0.N` (Höhe seit dem letzten Tag). Docker lokal: `do
 ## Cloud Agent
 
 Das Cursor-Environment ist dashboard-managed. `install` führt
-[`scripts/cloud-agent-install.sh`](scripts/cloud-agent-install.sh) aus (.NET SDK 10 in `~/.dotnet`, optional `dotnet restore`).
+[`scripts/cloud-agent-install.sh`](scripts/cloud-agent-install.sh) aus (.NET SDK 11 in `~/.dotnet`, optional `dotnet restore`).
 
 ## Audio
 

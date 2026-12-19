@@ -301,7 +301,7 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
 
         await using var host2 = await ConnectAsync();
         var board = WaitFor<AsyncScoreboardMessage>(host2, "AsyncScoreboard");
-        await host2.InvokeAsync("RejoinHost", room.Code);
+        await host2.InvokeAsync("RejoinHost", room.Code, room.HostToken);
         var restored = await board;
         Assert.Single(restored.Entries);
     }
@@ -325,7 +325,9 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
             new AsyncRaceConfigDto(true));
         var room = await roomCreated;
 
+        var adaJoined = WaitFor<JoinedMessage>(ada, "Joined");
         await ada.InvokeAsync("JoinRoom", room.Code, "Ada");
+        var adaToken = (await adaJoined).RejoinToken;
         await bob.InvokeAsync("JoinRoom", room.Code, "Bob");
 
         _ = WaitFor<QuestionStartedMessage>(ada, "QuestionStarted");
@@ -341,7 +343,7 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
         await using var ada2 = await ConnectAsync();
         var board = WaitFor<AsyncScoreboardMessage>(ada2, "AsyncScoreboard");
         var endedAgain = WaitFor<QuestionEndedMessage>(ada2, "QuestionEnded");
-        await ada2.InvokeAsync("RejoinRoom", room.Code, "Ada");
+        await ada2.InvokeAsync("RejoinRoom", room.Code, "Ada", adaToken);
 
         var scoreboard = await board;
         var ended = await endedAgain;
@@ -380,7 +382,7 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
 
         await using var host2 = await ConnectAsync();
         var finished = WaitFor<GameFinishedMessage>(host2, "GameFinished");
-        await host2.InvokeAsync("RejoinHost", room.Code);
+        await host2.InvokeAsync("RejoinHost", room.Code, room.HostToken);
         var payload = await finished;
         Assert.Single(payload.Review);
         Assert.Equal("Only?", payload.Review[0].Text);
@@ -452,7 +454,9 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
             new AsyncRaceConfigDto(true));
         var room = await roomCreated;
 
+        var adaJoined = WaitFor<JoinedMessage>(ada, "Joined");
         await ada.InvokeAsync("JoinRoom", room.Code, "Ada");
+        var adaToken = (await adaJoined).RejoinToken;
 
         var adaQ = WaitFor<QuestionStartedMessage>(ada, "QuestionStarted");
         await host.InvokeAsync("StartGame");
@@ -463,7 +467,7 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
         await using var ada2 = await ConnectAsync();
         var scoreboardFirst = WaitFor<AsyncScoreboardMessage>(ada2, "AsyncScoreboard");
         var restored = WaitFor<QuestionStartedMessage>(ada2, "QuestionStarted");
-        await ada2.InvokeAsync("RejoinRoom", room.Code, "Ada");
+        await ada2.InvokeAsync("RejoinRoom", room.Code, "Ada", adaToken);
         var board = await scoreboardFirst;
         var again = await restored;
         Assert.NotEmpty(board.Entries);

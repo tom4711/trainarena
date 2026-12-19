@@ -1383,3 +1383,10 @@ button.danger:hover:not(:disabled) {
   overflow-wrap: break-word;
   min-width: 0;
 }
+
+/* Admin sign-in for other devices (/admin/login) */
+.admin-login .login-form {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 22rem;
+}

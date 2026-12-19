@@ -51,6 +51,7 @@ public sealed class GameSession
     {
         Code = code;
         HostConnectionId = hostConnectionId;
+        HostToken = SessionTokens.New();
         QuizId = quizId;
         Mode = mode;
         _random = random ?? Random.Shared;
@@ -76,6 +77,12 @@ public sealed class GameSession
 
     public string Code { get; }
     public string HostConnectionId { get; private set; }
+
+    /// <summary>
+    /// Secret given only to the browser that created the room. The room code is shown on the
+    /// projector, so it cannot prove host ownership on its own (<see cref="TryRebindHost"/>).
+    /// </summary>
+    public string HostToken { get; }
     public Guid QuizId { get; }
     // Round state is written under _gate; the getters lock too, so readers never see torn
     // DateTimeOffset? values (Monitor is reentrant, so internal use under the lock is fine).
@@ -278,9 +285,11 @@ public sealed class GameSession
                     return (false, GameError.NicknameTaken);
                 }
 
-                // Soft rejoin via JoinRoom after disconnect.
+                // Soft rejoin via JoinRoom after disconnect. The token rotates, so a browser that
+                // still holds the old one cannot take the slot back while this one is connected.
                 existing.ConnectionId = connectionId;
                 existing.IsConnected = true;
+                existing.RejoinToken = SessionTokens.New();
                 _powerUps.EnsureState(trimmed);
                 return (true, null);
             }
@@ -296,7 +305,12 @@ public sealed class GameSession
         }
     }
 
-    public (bool ok, GameError? error) TryRejoin(string nickname, string connectionId)
+    /// <summary>
+    /// Re-attach a player after a reconnect or reload. With the player's rejoin token this always
+    /// works. Without it (lost browser storage) only a player who is currently disconnected can be
+    /// reclaimed, so nobody can take over a classmate who is still playing.
+    /// </summary>
+    public (bool ok, GameError? error) TryRejoin(string nickname, string connectionId, string? rejoinToken = null)
     {
         var trimmed = nickname?.Trim() ?? "";
         if (trimmed.Length == 0)
@@ -312,15 +326,41 @@ public sealed class GameSession
                 return (false, GameError.UnknownNickname);
             }
 
+            var tokenMatches = SessionTokens.Matches(player.RejoinToken, rejoinToken);
+            if (!tokenMatches && player.IsConnected && player.ConnectionId != connectionId)
+            {
+                return (false, GameError.NicknameTaken);
+            }
+
             player.ConnectionId = connectionId;
             player.IsConnected = true;
+            if (!tokenMatches)
+            {
+                player.RejoinToken = SessionTokens.New();
+            }
+
             _powerUps.EnsureState(trimmed);
             return (true, null);
         }
     }
 
-    public bool TryRebindHost(string connectionId)
+    /// <summary>The player's current rejoin token (sent only to that player's connection).</summary>
+    public string? RejoinTokenFor(string nickname)
     {
+        lock (_gate)
+        {
+            return FindPlayerByNickname(nickname?.Trim() ?? "")?.RejoinToken;
+        }
+    }
+
+    /// <summary>Move the host role to a new connection; requires <see cref="HostToken"/>.</summary>
+    public bool TryRebindHost(string connectionId, string? hostToken)
+    {
+        if (!SessionTokens.Matches(HostToken, hostToken))
+        {
+            return false;
+        }
+
         lock (_gate)
         {
             HostConnectionId = connectionId;

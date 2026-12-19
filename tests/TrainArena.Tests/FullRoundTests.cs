@@ -110,7 +110,7 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
 
         await using var rejoinedHost = await ConnectAsync();
         var restored = WaitFor<GameFinishedMessage>(rejoinedHost, "GameFinished");
-        await rejoinedHost.InvokeAsync("RejoinHost", room.Code);
+        await rejoinedHost.InvokeAsync("RejoinHost", room.Code, room.HostToken);
         var done = await restored;
 
         Assert.Equal(2, done.Review.Count);

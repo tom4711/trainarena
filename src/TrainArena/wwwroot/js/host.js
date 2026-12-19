@@ -51,16 +51,20 @@
     $("async-scoreboard")?.classList.toggle("hidden", !active);
   }
 
-  function enterRoom(code) {
+  // Set while a reload/reconnect asks the server for the old room; a JoinError then means it is gone.
+  let rejoining = false;
+
+  function enterRoom(code, hostToken) {
     roomCode = code;
-    lobby.showRoom(code);
+    lobby.showRoom(code, hostToken);
     setup.lock();
     btnStart.classList.remove("hidden");
   }
 
   hub.on(HubEvents.RoomCreated, (msg) => {
+    rejoining = false;
     results.clearReview();
-    enterRoom(msg.code);
+    enterRoom(msg.code, msg.hostToken);
     setup.updateStartButtonLabel();
     lobby.setStatus("0 Spieler verbunden — warte auf Beitritte…");
     // User just clicked „Raum erstellen“ — unlock + start BGM (autoplay policy).
@@ -70,6 +74,13 @@
   hub.on(HubEvents.LobbyState, (msg) => lobby.renderPlayers(msg));
 
   hub.on(HubEvents.JoinError, (msg) => {
+    if (rejoining) {
+      rejoining = false;
+      lobby.forgetRoom();
+      roomCode = "";
+      lobby.setStatus(`${msg.error || "Raum nicht mehr verfügbar"} — bitte Seite neu laden.`, "is-error");
+      return;
+    }
     lobby.setStatus(msg.error || "Fehler", "is-error");
     if (!roomCode && !setup.quizSelect.disabled) {
       setup.btnCreate.disabled = false;
@@ -157,7 +168,7 @@
   hub.onReconnected(async () => {
     if (!roomCode) return;
     try {
-      await hub.rejoinHost(roomCode);
+      await hub.rejoinHost(roomCode, lobby.storedToken());
       lobby.setStatus("Wieder verbunden.", "is-ok");
     } catch (err) {
       lobby.setStatus(`Reconnect fehlgeschlagen: ${err}`, "is-error");
@@ -188,7 +199,9 @@
         return;
       }
       try {
-        await hub.rejoinHost(roomCode);
+        rejoining = true;
+        await hub.rejoinHost(roomCode, lobby.storedToken());
+        if (!roomCode) return; // JoinError: room gone or token rejected
         enterRoom(roomCode);
         lobby.setStatus("Wieder verbunden — warte auf Spieler…", "is-ok");
       } catch {

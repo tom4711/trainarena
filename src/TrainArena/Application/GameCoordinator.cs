@@ -63,7 +63,7 @@ public sealed class GameCoordinator
         session.SetQuestions(questions);
 
         await _hub.Groups.AddToGroupAsync(connectionId, GameHub.RoomGroup(session.Code));
-        await caller.RoomCreated(new RoomCreatedMessage(session.Code));
+        await caller.RoomCreated(new RoomCreatedMessage(session.Code, session.HostToken));
         await caller.LobbyState(ToLobbyState(session));
     }
 
@@ -84,13 +84,14 @@ public sealed class GameCoordinator
         }
 
         await AttachToRoomAsync(connectionId, session);
+        await SendJoinedAsync(caller, session, nickname);
         await Room(session).PlayerJoined(new PlayerJoinedMessage(nickname.Trim(), session.ConnectedPlayerCount));
         await Room(session).LobbyState(ToLobbyState(session));
         await SendInventoryUpdateAsync(session, nickname.Trim());
     }
 
     /// <summary>Re-attach a player after SignalR reconnect (same room + nickname).</summary>
-    public async Task RejoinRoomAsync(string connectionId, string code, string nickname)
+    public async Task RejoinRoomAsync(string connectionId, string code, string nickname, string? rejoinToken = null)
     {
         var caller = Client(connectionId);
         if (!_sessions.TryGet(code, out var session))
@@ -99,7 +100,7 @@ public sealed class GameCoordinator
             return;
         }
 
-        var (ok, error) = session.TryRejoin(nickname, connectionId);
+        var (ok, error) = session.TryRejoin(nickname, connectionId, rejoinToken);
         if (!ok)
         {
             await caller.JoinError(new JoinErrorMessage(Text(error ?? GameError.ReconnectFailed)));
@@ -107,13 +108,14 @@ public sealed class GameCoordinator
         }
 
         await AttachToRoomAsync(connectionId, session);
+        await SendJoinedAsync(caller, session, nickname);
         await Room(session).LobbyState(ToLobbyState(session));
         await SendInventoryUpdateAsync(session, nickname.Trim());
         await SyncToCurrentPhaseAsync(session, connectionId);
     }
 
     /// <summary>Re-attach the host after SignalR reconnect.</summary>
-    public async Task RejoinHostAsync(string connectionId, string code)
+    public async Task RejoinHostAsync(string connectionId, string code, string? hostToken)
     {
         var caller = Client(connectionId);
         if (!_sessions.TryGet(code, out var session))
@@ -122,11 +124,25 @@ public sealed class GameCoordinator
             return;
         }
 
-        session.TryRebindHost(connectionId);
+        if (!session.TryRebindHost(connectionId, hostToken))
+        {
+            await caller.JoinError(new JoinErrorMessage(Text(GameError.HostTokenInvalid)));
+            return;
+        }
+
         await AttachToRoomAsync(connectionId, session);
-        await caller.RoomCreated(new RoomCreatedMessage(session.Code));
+        await caller.RoomCreated(new RoomCreatedMessage(session.Code, session.HostToken));
         await Room(session).LobbyState(ToLobbyState(session));
         await SyncToCurrentPhaseAsync(session, connectionId);
+    }
+
+    private static async Task SendJoinedAsync(IGameClient caller, GameSession session, string nickname)
+    {
+        var token = session.RejoinTokenFor(nickname);
+        if (token is not null)
+        {
+            await caller.Joined(new JoinedMessage(nickname.Trim(), token));
+        }
     }
 
     public async Task HandleDisconnectAsync(string connectionId)

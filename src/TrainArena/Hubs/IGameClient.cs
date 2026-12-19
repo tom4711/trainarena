@@ -10,6 +10,7 @@ public interface IGameClient
 {
     Task RoomCreated(RoomCreatedMessage message);
     Task JoinError(JoinErrorMessage message);
+    Task Joined(JoinedMessage message);
     Task PlayerJoined(PlayerJoinedMessage message);
     Task LobbyState(LobbyStateMessage message);
     Task QuestionStarted(QuestionStartedMessage message);

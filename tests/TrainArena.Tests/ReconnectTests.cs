@@ -35,7 +35,7 @@ public class ReconnectTests
     public void TryRebindHost_UpdatesHostConnection()
     {
         var session = new GameSessionStore(new RoomCodeGenerator()).Create("host-old", QuizId);
-        Assert.True(session.TryRebindHost("host-new"));
+        Assert.True(session.TryRebindHost("host-new", session.HostToken));
         Assert.True(session.IsHost("host-new"));
         Assert.False(session.IsHost("host-old"));
     }
