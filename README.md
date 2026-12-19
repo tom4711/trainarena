@@ -128,9 +128,10 @@ Mindestens **zwei** der Spalten `OptionA`…`OptionF` ausfüllen (ohne Lücken d
 | Feld | Pflicht | Beschreibung |
 |------|---------|--------------|
 | `text` | ja | Fragetext (mehrzeilig ok). Code als Markdown-Fence im Text, z. B. ` ```csharp ` … ` ``` ` |
-| `displayKind` | nein | `mc` (Standard), `trueFalse` (auch `true_false`, `tf`, `wahrfalsch`, `wahr_falsch`) `multi` (Mehrfachauswahl; auch `multiselect`, `mehrfachauswahl`) oder `order` (Sortieren; auch `ordering`, `sortieren`, `reihenfolge`) |
+| `displayKind` | nein | `mc` (Standard), `trueFalse` (auch `true_false`, `tf`, `wahrfalsch`, `wahr_falsch`), `multi` (Mehrfachauswahl; auch `multiselect`, `mehrfachauswahl`), `order` (Sortieren; auch `ordering`, `sortieren`, `reihenfolge`), `text` (Code-Output/Freitext; auch `code`, `freitext`), `poll` (Umfrage; auch `umfrage`) oder `wordcloud` (Wortwolke; auch `wortwolke`) |
 | `options` | bei `mc` | 2–6 Strings, **ohne Lücken** in der Liste. Bei `trueFalse` entfallen — es werden automatisch `Wahr` / `Falsch` gesetzt |
 | `correctIndex` | ja (außer `multi`, `order`) | **0-basierter** Index der richtigen Option |
+| `ignoreCase` | nein | nur `text`: `true` = Groß-/Kleinschreibung egal (Standard: exakt) |
 | `correctIndexes` | bei `multi` | 0-basierte Indizes **aller** richtigen Optionen, z. B. `[0, 2]` (mindestens eine) |
 
 | `timeLimitSeconds` | nein | 5–120; sonst **20** |
@@ -138,6 +139,8 @@ Mindestens **zwei** der Spalten `OptionA`…`OptionF` ausfüllen (ohne Lücken d
 | `tags` | nein | String-Array für Themen-Filter beim Host (Prüfungsmodus) |
 | `points` | nein | IHK-Gewichtung im Prüfungsmodus: `> 0` = Gewicht, `0`/fehlend = gleichmäßig (Summe der gespielten Fragen → 100 Punkte) |
 | `image` | nein | `fileName`, `contentType` (JPEG/PNG/WebP/GIF), `base64` (roh oder `data:image/png;base64,...`). Max. **2 MB** |
+
+Bei `text` sind die 1–6 `options` die **akzeptierten Antworten**; die Spieler tippen ihre Antwort ein und sehen die Lösung erst bei der Auflösung. Gewertet wird exakt (Leerzeichen am Anfang/Ende egal), mit `ignoreCase` ohne Groß-/Kleinschreibung. `poll` hat 2–6 `options` ohne richtige Antwort, `wordcloud` braucht keine `options`; beide geben **keine Punkte**, beeinflussen keine Streaks und zählen im Prüfungsmodus nicht mit.
 
 Bei `order` stehen 3–6 `options` **in der richtigen Reihenfolge**; jeder Raum zeigt sie gemischt, die Spieler tippen sie der Reihe nach an. Gewertet wird nur die komplett richtige Reihenfolge, 50/50 gibt es dafür nicht.
 
@@ -186,7 +189,7 @@ Stoppen: `docker compose down` (Volumes bleiben). Volumes mit löschen: `docker 
 
 ## Features (aktueller Stand)
 
-- Editor mit den Fragetypen **Multiple Choice** (2–6 Optionen, 1 richtig), **Wahr/Falsch**, **Mehrfachauswahl** (mehrere richtig, Alles-oder-nichts wie bei der IHK) und **Sortieren** (3–6 Begriffe in Reihenfolge bringen); optionale Bilder, Erklärungen und Themen-Tags; bestehende Fragen inline bearbeiten (inkl. Typwechsel)
+- Editor mit den Fragetypen **Multiple Choice** (2–6 Optionen, 1 richtig), **Wahr/Falsch**, **Mehrfachauswahl** (mehrere richtig, Alles-oder-nichts wie bei der IHK), **Sortieren** (3–6 Begriffe in Reihenfolge bringen), **Code-Output** (Antwort eintippen, z. B. die Ausgabe eines Code-Schnipsels), **Umfrage** und **Wortwolke** (beide ohne Punkte, Ergebnis als Balken bzw. Wortwolke am Beamer); optionale Bilder, Erklärungen und Themen-Tags; bestehende Fragen inline bearbeiten (inkl. Typwechsel)
 - CSV- / Kahoot-ähnlicher Import sowie JSON-Quiz-Pack (inkl. Erklärung/Tags/Punkte)
 - Host-Raum + Code/QR-Join, Live-Runde, Server-Timer, Rangliste; nach dem Finale zeigt der Host ein **Fragen-Review** (Anteil richtig, Antwortverteilung, Erklärung/Tags); **Ergebnisse als CSV** (Rang, Punkte, im Prüfungsmodus IHK-Punkte/Note, richtig/falsch je Frage) für die Ausbildungsdokumentation — Excel-tauglich mit `;`
 - **Pause:** während einer laufenden Frage hält der Host mit **⏸ Pause** die Uhr an (z. B. um etwas zu erklären); Antworten sind dann gesperrt. **▶ Fortsetzen** läuft mit der Restzeit weiter, der Speed-Bonus zählt die Pause nicht mit. (Nicht im Async-Rennen.)

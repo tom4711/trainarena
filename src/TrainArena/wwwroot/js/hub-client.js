@@ -64,6 +64,8 @@
       /** Multi-select: all chosen option indexes at once. */
       submitChoices: (optionIndexes, raceQuestionIndex) =>
         connection.invoke("SubmitChoices", optionIndexes, raceQuestionIndex),
+      /** Code output / word cloud: the typed text. */
+      submitText: (text, raceQuestionIndex) => connection.invoke("SubmitText", text, raceQuestionIndex),
       usePowerUp: (powerUpId, targetNickname) =>
         connection.invoke("UsePowerUp", powerUpId, targetNickname),
       listRaceDisruptTargets: () => connection.invoke("ListAsyncDisruptTargets"),

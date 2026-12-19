@@ -13,6 +13,9 @@
     const submitChoicesBtn = $("btn-submit-choices");
     let multi = false;
     let order = false;
+    let kind = "single";
+    /** Typed questions: the text field (input or textarea), else null. */
+    let typedInput = null;
     /** Ordering: option indexes in the order the player tapped them. */
     let sequence = [];
     const timer = shared.createQuestionTimer({
@@ -59,10 +62,12 @@
 
     function disableAnswers() {
       answerButtons().forEach((b) => (b.disabled = true));
+      if (typedInput) typedInput.disabled = true;
       submitChoicesBtn.disabled = true;
     }
 
     function reopenAnswers() {
+      if (typedInput) typedInput.disabled = false;
       answerButtons().forEach((b) => {
         b.disabled = false;
         // Multi-select and ordering keep the player's input so they can simply send again.
@@ -110,6 +115,56 @@
       });
     }
 
+    function submitTyped() {
+      if (state.answered || !state.questionOpen || !typedInput) return;
+      const text = typedInput.value.trim();
+      if (!text) {
+        status.set("error", "Bitte eine Antwort eintippen.");
+        return;
+      }
+      state.answered = true;
+      disableAnswers();
+      powerUps.refresh();
+      status.set("muted", "Sende…");
+      hub.submitText(text, state.raceMode ? state.questionIndex : null).catch((err) => {
+        state.answered = false;
+        reopenAnswers();
+        powerUps.refresh();
+        status.set("error", `Senden fehlgeschlagen: ${err}`);
+      });
+    }
+
+    /** Code output / word cloud: one text field and a send button instead of tiles. */
+    function renderTypedAnswer() {
+      const form = document.createElement("form");
+      form.className = "typed-answer";
+      const field = document.createElement(kind === "text" ? "textarea" : "input");
+      field.maxLength = 200;
+      field.setAttribute("autocomplete", "off");
+      field.setAttribute("autocapitalize", "off");
+      field.setAttribute("autocorrect", "off");
+      field.spellcheck = false;
+      field.setAttribute("aria-label", kind === "text" ? "Deine Antwort (Ausgabe)" : "Dein Wort");
+      if (kind === "text") {
+        field.rows = 2;
+        field.placeholder = "Ausgabe genau so eintippen, wie sie erscheint";
+      } else {
+        field.type = "text";
+        field.placeholder = "Ein Wort oder Begriff";
+        field.setAttribute("enterkeyhint", "send");
+      }
+      const send = document.createElement("button");
+      send.type = "submit";
+      send.textContent = "Abgeben";
+      form.append(field, send);
+      form.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        submitTyped();
+      });
+      answers.appendChild(form);
+      typedInput = field;
+    }
+
     /** Render a new question; the caller has already reset the page state for it. */
     function show(msg) {
       panel.classList.remove("hidden");
@@ -127,8 +182,10 @@
       shared.renderExplanation(explanationEl, null);
       shared.renderIhkResults($("ihk-results"), null);
       answers.innerHTML = "";
-      multi = msg.kind === "multi";
-      order = msg.kind === "order";
+      kind = msg.kind || "single";
+      multi = kind === "multi";
+      order = kind === "order";
+      typedInput = null;
       sequence = [];
       answers.classList.toggle("is-multi", multi);
       answers.classList.toggle("is-order", order);
@@ -171,6 +228,7 @@
         }
         answers.appendChild(btn);
       });
+      if (shared.isTypedKind(kind)) renderTypedAnswer();
       timer.begin(msg.startedAtUtc, msg.endsAtUtc);
       powerUps.ensureButtons();
       powerUps.refresh();
@@ -189,6 +247,8 @@
       disableAnswers();
       powerUps.refresh();
       status.set("status-ok", msg.points > 0 ? `Gesendet (+${msg.points} Punkte)` : "Gesendet");
+      // Polls and word clouds have no right answer: no right/wrong sound.
+      if (shared.isUnscoredKind(kind)) return;
       // Heuristic without a gameplay change: points > 0 ≈ correct (disrupt can yield 0).
       audio.playAnswerResult(msg.points);
     }
@@ -201,6 +261,10 @@
       powerUps.hide();
       if (!state.answered) {
         status.set("status-warn", "Zeit abgelaufen");
+      }
+      if (kind === "text" && msg?.acceptedAnswers?.length) {
+        hintEl.textContent = `Richtig: ${msg.acceptedAnswers.join(" · ")}`;
+        hintEl.classList.remove("hidden");
       }
       shared.renderExplanation(explanationEl, msg?.explanation);
     }

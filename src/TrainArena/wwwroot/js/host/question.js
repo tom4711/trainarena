@@ -16,6 +16,11 @@
     const btnTimePlus = $("btn-time-plus");
     const arenaStatus = $("arena-status");
     const btnPause = $("btn-pause");
+    // Extra reveal content for the new kinds (typed answers, word cloud); created once.
+    const revealExtra = document.createElement("div");
+    revealExtra.id = "reveal-extra";
+    revealExtra.className = "hidden";
+    revealEl.insertAdjacentElement("afterend", revealExtra);
     let paused = false;
     const fx = shared.createFxController({
       overlay: $("fx-overlay"),
@@ -83,6 +88,18 @@
       }
       optionsEl.innerHTML = "";
       optionsEl.classList.remove("is-revealed");
+      revealExtra.classList.add("hidden");
+      revealExtra.innerHTML = "";
+      if (shared.isTypedKind(questionKind)) {
+        // Accepted answers are secret until the reveal; the beamer only says what to do.
+        const li = document.createElement("li");
+        li.className = "typed-placeholder muted";
+        li.textContent =
+          questionKind === "wordcloud"
+            ? "Die Teilnehmer tippen ein Wort auf dem Handy — die Wortwolke erscheint bei der Auflösung."
+            : "Die Teilnehmer tippen ihre Antwort auf dem Handy ein.";
+        optionsEl.appendChild(li);
+      }
       (msg.options || []).forEach((opt, i) => {
         const li = document.createElement("li");
         li.dataset.index = String(i);
@@ -125,6 +142,10 @@
         revealOrder(correct, msg);
         return;
       }
+      if (questionKind === "text" || questionKind === "wordcloud" || questionKind === "poll") {
+        revealNewKinds(msg);
+        return;
+      }
       const parts = [];
       [...optionsEl.querySelectorAll("li")].forEach((li) => {
         const index = Number(li.dataset.index);
@@ -137,6 +158,43 @@
       });
       revealEl.textContent = (parts.length > 1 ? "Richtige Antworten: " : "Richtige Antwort: ") + parts.join(" · ");
       revealEl.classList.remove("hidden");
+      shared.renderExplanation(explanationEl, msg.explanation);
+    }
+
+    /** Code output, word cloud and poll: no tile is "correct" in the usual sense. */
+    function revealNewKinds(msg) {
+      if (questionKind === "text") {
+        const accepted = msg.acceptedAnswers || [];
+        revealEl.textContent = (accepted.length > 1 ? "Richtige Antworten: " : "Richtige Antwort: ") + accepted.join(" · ");
+        revealEl.classList.remove("hidden");
+        shared.renderTypedAnswers(revealExtra, msg.textAnswers);
+        revealExtra.classList.toggle("hidden", !(msg.textAnswers || []).length);
+      } else if (questionKind === "wordcloud") {
+        optionsEl.innerHTML = "";
+        const total = (msg.textAnswers || []).reduce((n, a) => n + (a.count || 0), 0);
+        revealEl.textContent = `Wortwolke · ${total} ${total === 1 ? "Antwort" : "Antworten"}`;
+        revealEl.classList.remove("hidden");
+        shared.renderWordCloud(revealExtra, msg.textAnswers);
+        revealExtra.classList.remove("hidden");
+      } else {
+        // Poll: no tile is wrong, so do not dim any of them.
+        optionsEl.classList.remove("is-revealed");
+        const counts = msg.counts || [];
+        const total = counts.reduce((n, c) => n + c, 0);
+        [...optionsEl.querySelectorAll("li")].forEach((li) => {
+          const count = counts[Number(li.dataset.index)] || 0;
+          const pct = total > 0 ? Math.round((100 * count) / total) : 0;
+          li.classList.add("is-poll");
+          li.style.setProperty("--poll-pct", `${pct}%`);
+          li.querySelector(".poll-count")?.remove();
+          const badge = document.createElement("span");
+          badge.className = "poll-count";
+          badge.textContent = `${count} · ${pct} %`;
+          li.appendChild(badge);
+        });
+        revealEl.textContent = `Umfrage-Ergebnis · ${total} ${total === 1 ? "Stimme" : "Stimmen"}`;
+        revealEl.classList.remove("hidden");
+      }
       shared.renderExplanation(explanationEl, msg.explanation);
     }
 
