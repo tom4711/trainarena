@@ -22,6 +22,15 @@ public sealed class QuizQuestion
         init => _correctIndexes = value;
     }
 
+    /// <summary>Typed answers (<see cref="QuestionKind.Text"/>): compare without case.</summary>
+    public bool IgnoreCase { get; init; }
+
+    /// <summary>False for polls and word clouds: no right answer, no points, no streak.</summary>
+    public bool IsScored => Kind is not (QuestionKind.Poll or QuestionKind.WordCloud);
+
+    /// <summary>Players type their answer; <see cref="Options"/> (accepted answers) stay secret until the reveal.</summary>
+    public bool IsTyped => Kind is QuestionKind.Text or QuestionKind.WordCloud;
+
     public int TimeLimitSeconds { get; init; } = 20;
     public string? ImageUrl { get; init; }
     public string? Explanation { get; init; }
@@ -37,6 +46,15 @@ public enum QuestionKind
 
     /// <summary>Put all options in the right order; <see cref="QuizQuestion.CorrectIndexes"/> is the sequence.</summary>
     Ordering,
+
+    /// <summary>Type the answer (e.g. code output); <see cref="QuizQuestion.Options"/> are the accepted answers.</summary>
+    Text,
+
+    /// <summary>Pick one option; no right answer, no points (opinion poll).</summary>
+    Poll,
+
+    /// <summary>Type a word; no right answer, no points; the reveal shows a word cloud.</summary>
+    WordCloud,
 }
 
 public enum GamePhase

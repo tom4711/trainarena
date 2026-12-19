@@ -56,14 +56,15 @@ public static class QuizJsonExport
         return new ExportedQuestion(
             q.Text,
             KindName(q.DisplayKind),
-            q.DisplayKind == QuestionDisplayKind.TrueFalse ? null : QuizRules.GetFilledOptions(q),
+            q.DisplayKind is QuestionDisplayKind.TrueFalse or QuestionDisplayKind.WordCloud ? null : QuizRules.GetFilledOptions(q),
             q.DisplayKind is QuestionDisplayKind.Mc or QuestionDisplayKind.TrueFalse ? q.CorrectIndex : null,
             q.DisplayKind == QuestionDisplayKind.MultiSelect ? QuizRules.ParseIndexes(q.CorrectIndexes) : null,
             q.TimeLimitSeconds,
             q.Explanation,
             tags.Count > 0 ? tags : null,
             q.Points > 0 ? q.Points : null,
-            image is null ? null : new ExportedImage(image.FileName, image.ContentType, Convert.ToBase64String(image.Bytes)));
+            image is null ? null : new ExportedImage(image.FileName, image.ContentType, Convert.ToBase64String(image.Bytes)),
+            q.DisplayKind == QuestionDisplayKind.Text && q.IgnoreCase ? true : null);
     }
 
     internal static string KindName(QuestionDisplayKind kind) => kind switch
@@ -71,6 +72,9 @@ public static class QuizJsonExport
         QuestionDisplayKind.TrueFalse => "trueFalse",
         QuestionDisplayKind.MultiSelect => "multi",
         QuestionDisplayKind.Ordering => "order",
+        QuestionDisplayKind.Text => "text",
+        QuestionDisplayKind.Poll => "poll",
+        QuestionDisplayKind.WordCloud => "wordcloud",
         _ => "mc",
     };
 
@@ -84,7 +88,8 @@ public static class QuizJsonExport
         string? Explanation,
         IReadOnlyList<string>? Tags,
         int? Points,
-        ExportedImage? Image);
+        ExportedImage? Image,
+        bool? IgnoreCase);
 
     private sealed record ExportedImage(string FileName, string ContentType, string Base64);
 }

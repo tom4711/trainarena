@@ -131,7 +131,8 @@ internal sealed class PowerUpEngine
             return UseDisrupt(actorNickname, state, requestedTarget, disruptCandidates());
         }
 
-        if (powerUpId == PowerUpId.FiftyFifty && question.Kind == QuestionKind.Ordering)
+        if (powerUpId == PowerUpId.FiftyFifty
+            && question.Kind is QuestionKind.Ordering or QuestionKind.Text or QuestionKind.Poll or QuestionKind.WordCloud)
         {
             return (false, GameError.FiftyFiftyNotForKind, null);
         }

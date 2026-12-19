@@ -451,7 +451,11 @@ public sealed class GameCoordinator
             closed.QuestionIndex,
             closed.QuestionCount,
             closed.Explanation,
-            closed.CorrectIndexes?.ToArray()));
+            closed.CorrectIndexes?.ToArray(),
+            QuestionKinds.ToWire(closed.Kind),
+            closed.AcceptedAnswers,
+            closed.Counts?.ToArray(),
+            ToTextAnswers(closed.TextAnswers)));
         await BroadcastInventoryUpdatesAsync(session);
         await room.Leaderboard(ToLeaderboard(session));
         await ScheduleAutoAdvanceAsync(session);
@@ -635,7 +639,9 @@ public sealed class GameCoordinator
             result.NextIndex - 1,
             result.Total,
             result.Explanation,
-            result.CorrectIndexes?.ToArray()));
+            result.CorrectIndexes?.ToArray(),
+            QuestionKinds.ToWire(result.Kind),
+            result.AcceptedAnswers));
 
         if (!result.PlayerFinished && result.NextQuestion is not null
             && result.NextStartedAtUtc is not null && result.NextEndsAtUtc is not null)
@@ -783,7 +789,10 @@ public sealed class GameCoordinator
                     last.CorrectIndex,
                     race.Index - 1,
                     race.Order.Count,
-                    last.Explanation));
+                    last.Explanation,
+                    last.CorrectIndexes.ToArray(),
+                    QuestionKinds.ToWire(last.Kind),
+                    last.Kind == QuestionKind.Text ? last.Options : null));
             }
 
             return;
@@ -885,7 +894,8 @@ public sealed class GameCoordinator
             index,
             total,
             question.Text,
-            question.Options,
+            // Typed questions: the accepted answers must not reach the phones before the reveal.
+            question.IsTyped ? [] : question.Options,
             startedAtUtc,
             endsAtUtc,
             question.ImageUrl,
@@ -933,7 +943,13 @@ public sealed class GameCoordinator
             r.Tags.ToList(),
             r.IhkPoints,
             QuestionKinds.ToWire(r.Kind),
-            r.CorrectIndexes.ToArray())).ToList();
+            r.CorrectIndexes.ToArray(),
+            ToTextAnswers(r.TextAnswers))).ToList();
+
+    private static IReadOnlyList<TextAnswerDto>? ToTextAnswers(IReadOnlyList<TextAnswerCount>? answers) =>
+        answers is null || answers.Count == 0
+            ? null
+            : answers.Select(a => new TextAnswerDto(a.Text, a.Count, a.Correct)).ToList();
 
     private static GameFinishedMessage ToFinished(GameSession session)
     {

@@ -32,12 +32,21 @@ public sealed record QuestionPausedMessage(int Index, int RemainingMs);
 /// <summary>The question continues with a shifted window (pause time does not count).</summary>
 public sealed record QuestionResumedMessage(int Index, DateTimeOffset StartedAtUtc, DateTimeOffset EndsAtUtc);
 
+/// <param name="AcceptedAnswers">Code output: the accepted answers (secret until now).</param>
+/// <param name="Counts">Poll: votes per option.</param>
+/// <param name="TextAnswers">Typed questions: most frequent answers (word cloud, typical mistakes).</param>
 public sealed record QuestionEndedMessage(
     int CorrectIndex,
     int Index,
     int TotalQuestions,
     string? Explanation = null,
-    int[]? CorrectIndexes = null);
+    int[]? CorrectIndexes = null,
+    string Kind = QuestionKinds.Single,
+    IReadOnlyList<string>? AcceptedAnswers = null,
+    int[]? Counts = null,
+    IReadOnlyList<TextAnswerDto>? TextAnswers = null);
+
+public sealed record TextAnswerDto(string Text, int Count, bool Correct);
 
 public sealed record ScoreUpdateMessage(string Nickname, int Score, int PointsAwarded);
 
@@ -62,7 +71,8 @@ public sealed record QuestionReviewDto(
     IReadOnlyList<string>? Tags = null,
     int IhkPoints = 0,
     string Kind = QuestionKinds.Single,
-    int[]? CorrectIndexes = null);
+    int[]? CorrectIndexes = null,
+    IReadOnlyList<TextAnswerDto>? TextAnswers = null);
 
 public sealed record IhkResultDto(string Nickname, int Points, int Grade, bool Passed);
 
@@ -146,11 +156,17 @@ public static class QuestionKinds
     public const string Single = "single";
     public const string MultiSelect = "multi";
     public const string Ordering = "order";
+    public const string Text = "text";
+    public const string Poll = "poll";
+    public const string WordCloud = "wordcloud";
 
     public static string ToWire(TrainArena.Game.QuestionKind kind) => kind switch
     {
         TrainArena.Game.QuestionKind.MultiSelect => MultiSelect,
         TrainArena.Game.QuestionKind.Ordering => Ordering,
+        TrainArena.Game.QuestionKind.Text => Text,
+        TrainArena.Game.QuestionKind.Poll => Poll,
+        TrainArena.Game.QuestionKind.WordCloud => WordCloud,
         _ => Single,
     };
 }

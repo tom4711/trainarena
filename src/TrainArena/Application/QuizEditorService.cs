@@ -14,7 +14,8 @@ public sealed record QuestionInput(
     string? Explanation,
     string? Tags,
     int Points,
-    IReadOnlyList<int>? CorrectIndexes = null);
+    IReadOnlyList<int>? CorrectIndexes = null,
+    bool IgnoreCase = false);
 
 /// <summary>An uploaded image file (stream, client file name and content type).</summary>
 public sealed record ImageUpload(Stream Content, string FileName, string ContentType);
@@ -167,6 +168,7 @@ public sealed class QuizEditorService
                 Explanation = q.Explanation,
                 Tags = q.Tags,
                 Points = q.Points,
+                IgnoreCase = q.IgnoreCase,
             });
         }
 
@@ -313,13 +315,17 @@ public sealed class QuizEditorService
         var correctIndexes = kind == QuestionDisplayKind.MultiSelect
             ? (input.CorrectIndexes ?? []).Distinct().Order().ToList()
             : null;
-        var correctIndex = kind == QuestionDisplayKind.Ordering
+        var correctIndex = kind is QuestionDisplayKind.Ordering or QuestionDisplayKind.Text
+                or QuestionDisplayKind.Poll or QuestionDisplayKind.WordCloud
             ? 0
             : correctIndexes is { Count: > 0 } ? correctIndexes[0] : input.CorrectIndex;
 
-        IReadOnlyList<string?> raw = kind == QuestionDisplayKind.TrueFalse
-            ? [QuizRules.TrueLabel, QuizRules.FalseLabel, "", "", "", ""]
-            : input.RawOptions;
+        IReadOnlyList<string?> raw = kind switch
+        {
+            QuestionDisplayKind.TrueFalse => [QuizRules.TrueLabel, QuizRules.FalseLabel, "", "", "", ""],
+            QuestionDisplayKind.WordCloud => [],
+            _ => input.RawOptions,
+        };
         var options = QuizRules.CollectOptions(raw);
 
         var error = QuizRules.ValidateQuestion(input.Text, options, correctIndex, kind, correctIndexes);
@@ -358,6 +364,7 @@ public sealed class QuizEditorService
         var tagStorage = QuestionTags.NormalizeStorage(input.Tags);
         question.Tags = string.IsNullOrEmpty(tagStorage) ? null : tagStorage;
         question.Points = QuizRules.NormalizePoints(input.Points);
+        question.IgnoreCase = kind == QuestionDisplayKind.Text && input.IgnoreCase;
         QuizRules.ApplyOptions(question, options);
         return null;
     }

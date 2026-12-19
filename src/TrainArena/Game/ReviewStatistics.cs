@@ -13,6 +13,8 @@ internal sealed class ReviewStatistics
     private int[]? _raceAnswered;
     private int[]? _raceCorrect;
     private int _racePlayers;
+    private Dictionary<string, int>[]? _raceTexts;
+    public const int MaxTextAnswers = 30;
 
     // nickname → question index (quiz order in races, play order otherwise) → answered correctly
     private readonly Dictionary<string, Dictionary<int, bool>> _perPlayer = new(StringComparer.OrdinalIgnoreCase);
@@ -45,6 +47,7 @@ internal sealed class ReviewStatistics
         _raceAnswered = null;
         _raceCorrect = null;
         _racePlayers = 0;
+        _raceTexts = null;
         _perPlayer.Clear();
     }
 
@@ -58,10 +61,16 @@ internal sealed class ReviewStatistics
     {
         var counts = new int[question.Options.Length];
         var correct = 0;
+        var texts = new Dictionary<string, int>(TextKeyComparer(question));
         foreach (var (nickname, answer) in answersByPlayer)
         {
             var right = Count(question, answer, counts);
-            RecordPlayer(nickname, questionIndex, right);
+            Tally(question, answer, texts);
+            if (question.IsScored)
+            {
+                RecordPlayer(nickname, questionIndex, right);
+            }
+
             if (right)
             {
                 correct++;
@@ -77,6 +86,7 @@ internal sealed class ReviewStatistics
             CorrectIndexes = question.CorrectIndexes.ToArray(),
             Kind = question.Kind,
             Counts = counts,
+            TextAnswers = TopTexts(question, texts),
             AnsweredCount = answersByPlayer.Count,
             PlayerCount = Math.Max(connectedPlayers, answersByPlayer.Count),
             CorrectCount = correct,
@@ -94,8 +104,10 @@ internal sealed class ReviewStatistics
         _raceOptionCounts = new int[questions.Count][];
         _raceAnswered = new int[questions.Count];
         _raceCorrect = new int[questions.Count];
+        _raceTexts = new Dictionary<string, int>[questions.Count];
         for (var i = 0; i < questions.Count; i++)
         {
+            _raceTexts[i] = new Dictionary<string, int>(TextKeyComparer(questions[i]));
             _raceOptionCounts[i] = new int[questions[i].Options.Length];
         }
     }
@@ -124,7 +136,15 @@ internal sealed class ReviewStatistics
 
         _raceAnswered[index]++;
         var right = Count(question, answer, _raceOptionCounts[index]);
-        RecordPlayer(nickname, index, right);
+        if (_raceTexts is not null)
+        {
+            Tally(question, answer, _raceTexts[index]);
+        }
+
+        if (question.IsScored)
+        {
+            RecordPlayer(nickname, index, right);
+        }
         if (right)
         {
             _raceCorrect[index]++;
@@ -151,6 +171,7 @@ internal sealed class ReviewStatistics
                 CorrectIndexes = question.CorrectIndexes.ToArray(),
                 Kind = question.Kind,
                 Counts = _raceOptionCounts[i].ToArray(),
+                TextAnswers = _raceTexts is null ? [] : TopTexts(question, _raceTexts[i]),
                 AnsweredCount = _raceAnswered[i],
                 PlayerCount = Math.Max(_racePlayers, _raceAnswered[i]),
                 CorrectCount = _raceCorrect[i],
@@ -165,6 +186,21 @@ internal sealed class ReviewStatistics
     private static bool Count(QuizQuestion question, PlayerAnswer answer, int[] counts)
     {
         var (invalid, correct) = AnswerGrading.Grade(question, answer);
+        if (question.IsTyped)
+        {
+            // Code output: count which accepted answer was typed.
+            if (invalid is null && question.Kind == QuestionKind.Text)
+            {
+                var match = AnswerGrading.MatchingAnswer(question, AnswerGrading.NormalizeTyped(answer.Text));
+                if (match >= 0 && match < counts.Length)
+                {
+                    counts[match]++;
+                }
+            }
+
+            return invalid is null && correct;
+        }
+
         if (question.Kind == QuestionKind.Ordering)
         {
             // Ordering: count how often each option sat at its correct place.
@@ -192,4 +228,37 @@ internal sealed class ReviewStatistics
 
         return invalid is null && correct;
     }
+
+    /// <summary>Word clouds ignore case ("Docker" = "docker"); code output follows the question.</summary>
+    private static StringComparer TextKeyComparer(QuizQuestion question) =>
+        question.Kind == QuestionKind.WordCloud || question.IgnoreCase
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal;
+
+    private static void Tally(QuizQuestion question, PlayerAnswer answer, Dictionary<string, int> texts)
+    {
+        if (!question.IsTyped)
+        {
+            return;
+        }
+
+        var typed = AnswerGrading.NormalizeTyped(answer.Text);
+        if (typed.Length == 0)
+        {
+            return;
+        }
+
+        texts[typed] = texts.TryGetValue(typed, out var n) ? n + 1 : 1;
+    }
+
+    private static IReadOnlyList<TextAnswerCount> TopTexts(QuizQuestion question, Dictionary<string, int> texts) =>
+        texts
+            .OrderByDescending(kv => kv.Value)
+            .ThenBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+            .Take(MaxTextAnswers)
+            .Select(kv => new TextAnswerCount(
+                kv.Key,
+                kv.Value,
+                question.Kind == QuestionKind.Text && AnswerGrading.MatchingAnswer(question, kv.Key) >= 0))
+            .ToList();
 }
