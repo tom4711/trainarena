@@ -1408,3 +1408,11 @@ button.danger:hover:not(:disabled) {
   gap: 0.6rem;
   max-width: 22rem;
 }
+
+/* Host pause (#pause): frozen clock */
+.timer.is-paused { color: var(--muted, inherit); font-style: italic; }
+.live-meta .btn-pause {
+  min-height: 2.35rem;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.9rem;
+}

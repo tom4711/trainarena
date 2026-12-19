@@ -233,6 +233,7 @@
       stop,
       /** New question: remember its window and start ticking. */
       begin(startedAtUtc, endsAtUtc) {
+        timerEl.classList.remove("is-paused");
         startedAt = new Date(startedAtUtc);
         endsAt = new Date(endsAtUtc);
         start();
@@ -246,7 +247,21 @@
       end(extraClasses = []) {
         stop();
         timerEl.textContent = "0s";
-        timerEl.classList.remove("is-urgent", "is-critical", ...extraClasses);
+        timerEl.classList.remove("is-urgent", "is-critical", "is-paused", ...extraClasses);
+      },
+      /** Host paused the question: freeze and show the time that is left. */
+      pause(remainingMs) {
+        stop();
+        timerEl.textContent = `Pausiert · ${Math.ceil(Math.max(0, remainingMs) / 1000)}s`;
+        timerEl.classList.remove("is-urgent", "is-critical");
+        timerEl.classList.add("is-paused");
+      },
+      /** Paused question continues with the shifted window from the server. */
+      resume(startedAtUtc, endsAtUtc) {
+        timerEl.classList.remove("is-paused");
+        startedAt = new Date(startedAtUtc);
+        endsAt = new Date(endsAtUtc);
+        start();
       },
     };
   }

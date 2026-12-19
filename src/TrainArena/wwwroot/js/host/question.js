@@ -15,6 +15,8 @@
     const btnBoost = $("btn-boost");
     const btnTimePlus = $("btn-time-plus");
     const arenaStatus = $("arena-status");
+    const btnPause = $("btn-pause");
+    let paused = false;
     const fx = shared.createFxController({
       overlay: $("fx-overlay"),
       titleEl: $("fx-title"),
@@ -65,6 +67,8 @@
       arenaStatus.classList.remove("is-boost", "is-time", "is-pu-toast");
       setArenaVisible(true);
       setArenaButtonsEnabled(true);
+      setPaused(false);
+      btnPause?.classList.remove("hidden");
       questionKind = msg.kind || "single";
       const kindHint = shared.kindLabel(msg.kind);
       progressEl.textContent =
@@ -92,8 +96,27 @@
       timer.begin(msg.startedAtUtc, msg.endsAtUtc);
     }
 
+    function setPaused(value) {
+      paused = value;
+      if (!btnPause) return;
+      btnPause.textContent = value ? "▶ Fortsetzen" : "⏸ Pause";
+      btnPause.setAttribute("aria-pressed", value ? "true" : "false");
+    }
+
+    function onPaused(msg) {
+      setPaused(true);
+      timer.pause(msg.remainingMs);
+    }
+
+    function onResumed(msg) {
+      setPaused(false);
+      timer.resume(msg.startedAtUtc, msg.endsAtUtc);
+    }
+
     function reveal(msg) {
       questionOpen = false;
+      setPaused(false);
+      btnPause?.classList.add("hidden");
       setArenaVisible(false);
       timer.end();
       optionsEl.classList.add("is-revealed");
@@ -192,6 +215,11 @@
     }
 
     function bind() {
+      btnPause?.addEventListener("click", () => {
+        if (!questionOpen) return;
+        if (paused) hub.resumeQuestion();
+        else hub.pauseQuestion();
+      });
       for (const [btn, powerUpId] of [[btnBoost, "boost_all"], [btnTimePlus, "time_plus"]]) {
         btn.addEventListener("click", () => {
           if (!questionOpen || arenaUsed) return;
@@ -210,6 +238,9 @@
         progressEl.textContent = text;
       },
       hideReveal: () => revealEl.classList.add("hidden"),
+      onPaused,
+      onResumed,
+      hidePause: () => btnPause?.classList.add("hidden"),
       onPowerUpFx,
       onArenaEvent,
       onPowerUpUsed,

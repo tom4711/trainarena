@@ -61,6 +61,11 @@ public sealed class GameHub : Hub<IGameClient>
 
     public Task NextQuestion() => _game.NextQuestionAsync(Context.ConnectionId);
 
+    /// <summary>Host: stop the clock of the running question (not in races).</summary>
+    public Task PauseQuestion() => _game.PauseQuestionAsync(Context.ConnectionId);
+
+    public Task ResumeQuestion() => _game.ResumeQuestionAsync(Context.ConnectionId);
+
     public Task SubmitAnswer(int optionIndex, int? questionIndex) =>
         _game.SubmitAnswerAsync(Context.ConnectionId, optionIndex, questionIndex);
 

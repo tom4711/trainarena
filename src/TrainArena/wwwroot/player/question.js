@@ -205,6 +205,25 @@
       shared.renderExplanation(explanationEl, msg?.explanation);
     }
 
+    /** Host paused: lock answers and freeze the clock. */
+    function onPaused(msg) {
+      if (msg?.index !== undefined && msg.index !== state.questionIndex) return;
+      state.questionOpen = false;
+      disableAnswers();
+      timer.pause(msg.remainingMs);
+      status.set("status-warn", "Pausiert — gleich geht's weiter");
+    }
+
+    function onResumed(msg) {
+      if (msg?.index !== undefined && msg.index !== state.questionIndex) return;
+      state.questionOpen = true;
+      timer.resume(msg.startedAtUtc, msg.endsAtUtc);
+      if (!state.answered) {
+        reopenAnswers();
+        status.set("muted", "");
+      }
+    }
+
     /** Extra time from a power-up or the host. */
     function extendDeadline(endsAtUtc) {
       if (!endsAtUtc) return;
@@ -219,6 +238,8 @@
       end,
       onAnswerAccepted,
       extendDeadline,
+      onPaused,
+      onResumed,
       hide: () => panel.classList.add("hidden"),
       explanationVisible: () => !!explanationEl && !explanationEl.classList.contains("hidden"),
     };

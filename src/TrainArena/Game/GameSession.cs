@@ -477,6 +477,11 @@ public sealed class GameSession
                 return (false, GameError.NoActiveQuestion, 0);
             }
 
+            if (_round.IsPaused)
+            {
+                return (false, GameError.QuestionPaused, 0);
+            }
+
             if (serverUtc > _round.EndsAtUtc.Value)
             {
                 return (false, GameError.QuestionEnded, 0);
@@ -511,6 +516,60 @@ public sealed class GameSession
 
             player.Score += points;
             return (true, null, points);
+        }
+    }
+
+    /// <summary>Time left while the active question is paused; null when nothing is paused.</summary>
+    public TimeSpan? PausedRemaining
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _phase == GamePhase.QuestionActive && _round.IsPaused
+                    ? _round.EndsAtUtc!.Value - _round.PausedAtUtc!.Value
+                    : null;
+            }
+        }
+    }
+
+    /// <summary>Host pauses the running question (classic and exam rooms, not races).</summary>
+    public (bool ok, GameError? error, TimeSpan remaining) TryPauseQuestion(string hostConnectionId, DateTimeOffset nowUtc)
+    {
+        lock (_gate)
+        {
+            if (!IsHost(hostConnectionId))
+            {
+                return (false, GameError.HostOnly, TimeSpan.Zero);
+            }
+
+            if (_phase != GamePhase.QuestionActive || _round.Question is null || _round.IsPaused
+                || _round.EndsAtUtc is null || nowUtc >= _round.EndsAtUtc.Value)
+            {
+                return (false, GameError.PauseNotPossible, TimeSpan.Zero);
+            }
+
+            return (true, null, _round.Pause(nowUtc));
+        }
+    }
+
+    /// <summary>Continue a paused question; returns the shifted question window.</summary>
+    public (bool ok, GameError? error, ActiveQuestion? active) TryResumeQuestion(string hostConnectionId, DateTimeOffset nowUtc)
+    {
+        lock (_gate)
+        {
+            if (!IsHost(hostConnectionId))
+            {
+                return (false, GameError.HostOnly, null);
+            }
+
+            if (_phase != GamePhase.QuestionActive || !_round.IsPaused)
+            {
+                return (false, GameError.PauseNotPossible, null);
+            }
+
+            _round.Resume(nowUtc);
+            return (true, null, GetActiveQuestion());
         }
     }
 
@@ -843,7 +902,7 @@ public sealed class GameSession
 
     private bool CanEndQuestionNow(DateTimeOffset nowUtc)
     {
-        if (_phase != GamePhase.QuestionActive || _round.EndsAtUtc is null)
+        if (_phase != GamePhase.QuestionActive || _round.EndsAtUtc is null || _round.IsPaused)
         {
             return false;
         }

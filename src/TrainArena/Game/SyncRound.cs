@@ -18,6 +18,11 @@ internal sealed class SyncRound
     /// <summary>The time window used for speed scoring (the original limit, not extensions).</summary>
     public TimeSpan ScoreLimit { get; private set; }
 
+    /// <summary>Set while the host paused the question; the clock does not run then.</summary>
+    public DateTimeOffset? PausedAtUtc { get; private set; }
+
+    public bool IsPaused => PausedAtUtc is not null;
+
     public int AnswerCount => _answers.Count;
     public IReadOnlyCollection<PlayerAnswer> Answers => _answers.Values;
     public IReadOnlyDictionary<string, PlayerAnswer> AnswersByPlayer => _answers;
@@ -32,6 +37,7 @@ internal sealed class SyncRound
         _answers.Clear();
         _countsAsCorrect.Clear();
         _extraTimeUsed = false;
+        PausedAtUtc = null;
     }
 
     public bool HasAnswered(string nickname) => _answers.ContainsKey(nickname);
@@ -48,6 +54,26 @@ internal sealed class SyncRound
 
     /// <summary>Streaks were applied; correctness must not count twice.</summary>
     public void ForgetCorrectness() => _countsAsCorrect.Clear();
+
+    /// <summary>Stop the clock; returns the time that was left.</summary>
+    public TimeSpan Pause(DateTimeOffset nowUtc)
+    {
+        PausedAtUtc = nowUtc;
+        var left = EndsAtUtc!.Value - nowUtc;
+        return left < TimeSpan.Zero ? TimeSpan.Zero : left;
+    }
+
+    /// <summary>
+    /// Restart the clock. Start and end move by the paused time, so neither the time left nor the
+    /// speed bonus changes because of the pause.
+    /// </summary>
+    public void Resume(DateTimeOffset nowUtc)
+    {
+        var paused = nowUtc - PausedAtUtc!.Value;
+        StartedAtUtc = StartedAtUtc!.Value + paused;
+        EndsAtUtc = EndsAtUtc!.Value + paused;
+        PausedAtUtc = null;
+    }
 
     /// <summary>Extend the shared clock (host TimePlus); returns the new end.</summary>
     public DateTimeOffset? Extend(TimeSpan by)

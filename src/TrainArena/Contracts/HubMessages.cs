@@ -26,6 +26,12 @@ public sealed record QuestionStartedMessage(
     string? ImageUrl,
     string Kind = QuestionKinds.Single);
 
+/// <summary>The host paused question <paramref name="Index"/>; <paramref name="RemainingMs"/> are left on the clock.</summary>
+public sealed record QuestionPausedMessage(int Index, int RemainingMs);
+
+/// <summary>The question continues with a shifted window (pause time does not count).</summary>
+public sealed record QuestionResumedMessage(int Index, DateTimeOffset StartedAtUtc, DateTimeOffset EndsAtUtc);
+
 public sealed record QuestionEndedMessage(
     int CorrectIndex,
     int Index,

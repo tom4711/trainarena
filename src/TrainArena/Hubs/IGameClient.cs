@@ -15,6 +15,8 @@ public interface IGameClient
     Task LobbyState(LobbyStateMessage message);
     Task QuestionStarted(QuestionStartedMessage message);
     Task AnswerAccepted(AnswerAcceptedMessage message);
+    Task QuestionPaused(QuestionPausedMessage message);
+    Task QuestionResumed(QuestionResumedMessage message);
     Task ScoreUpdate(ScoreUpdateMessage message);
     Task QuestionEnded(QuestionEndedMessage message);
     Task Leaderboard(LeaderboardMessage message);

@@ -151,6 +151,8 @@
     question.setProgress(msg.examMode ? "Prüfung beendet" : raceMode ? "Rennen beendet" : "Finale");
   });
 
+  hub.on(HubEvents.QuestionPaused, (msg) => question.onPaused(msg));
+  hub.on(HubEvents.QuestionResumed, (msg) => question.onResumed(msg));
   hub.on(HubEvents.PowerUpFx, (msg) => question.onPowerUpFx(msg));
   hub.on(HubEvents.ArenaEvent, (msg) => question.onArenaEvent(msg));
   hub.on(HubEvents.PowerUpUsed, (msg) => question.onPowerUpUsed(msg));

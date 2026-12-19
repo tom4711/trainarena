@@ -59,4 +59,6 @@ public enum GameError
     NoQuestionsForTags,
     HostTokenInvalid,
     AdminOnly,
+    QuestionPaused,
+    PauseNotPossible,
 }

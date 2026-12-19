@@ -11,6 +11,8 @@
     LobbyState: "LobbyState",
     QuestionStarted: "QuestionStarted",
     AnswerAccepted: "AnswerAccepted",
+    QuestionPaused: "QuestionPaused",
+    QuestionResumed: "QuestionResumed",
     QuestionEnded: "QuestionEnded",
     Leaderboard: "Leaderboard",
     GameFinished: "GameFinished",
@@ -48,6 +50,8 @@
       rejoinHost: (code, hostToken) => connection.invoke("RejoinHost", code, hostToken || null),
       startGame: () => connection.invoke("StartGame"),
       nextQuestion: () => connection.invoke("NextQuestion"),
+      pauseQuestion: () => connection.invoke("PauseQuestion"),
+      resumeQuestion: () => connection.invoke("ResumeQuestion"),
       hostArenaEvent: (powerUpId) => connection.invoke("HostArenaEvent", powerUpId),
 
       // Player

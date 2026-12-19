@@ -697,3 +697,6 @@ button.secondary {
   border-style: solid;
   background: color-mix(in srgb, currentColor 18%, transparent);
 }
+
+/* Host paused the question */
+.is-paused { font-style: italic; opacity: 0.8; }

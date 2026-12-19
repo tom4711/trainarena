@@ -215,6 +215,42 @@ public sealed class GameCoordinator
         await AdvanceFromLeaderboardAsync(session, notifyConnectionId: connectionId);
     }
 
+    public async Task PauseQuestionAsync(string connectionId)
+    {
+        if (!TryGetHostSession(connectionId, out var session))
+        {
+            return;
+        }
+
+        var (ok, error, remaining) = session.TryPauseQuestion(connectionId, _time.GetUtcNow());
+        if (!ok)
+        {
+            await NotifyErrorAsync(connectionId, error ?? GameError.PauseNotPossible);
+            return;
+        }
+
+        _scheduler.CancelRoundTimer(session.Code);
+        await Room(session).QuestionPaused(new QuestionPausedMessage(session.QuestionIndex, (int)remaining.TotalMilliseconds));
+    }
+
+    public async Task ResumeQuestionAsync(string connectionId)
+    {
+        if (!TryGetHostSession(connectionId, out var session))
+        {
+            return;
+        }
+
+        var (ok, error, active) = session.TryResumeQuestion(connectionId, _time.GetUtcNow());
+        if (!ok || active is null)
+        {
+            await NotifyErrorAsync(connectionId, error ?? GameError.PauseNotPossible);
+            return;
+        }
+
+        ScheduleQuestionEnd(session);
+        await Room(session).QuestionResumed(new QuestionResumedMessage(active.Index, active.StartedAtUtc, active.EndsAtUtc));
+    }
+
     public async Task HostArenaEventAsync(string connectionId, string powerUpId)
     {
         var caller = Client(connectionId);
@@ -463,6 +499,13 @@ public sealed class GameCoordinator
             return null;
         }
 
+        // Paused: no timer; ResumeQuestionAsync arms it again for the shifted deadline.
+        if (session.PausedRemaining is not null)
+        {
+            _scheduler.CancelRoundTimer(session.Code);
+            return active;
+        }
+
         var code = session.Code;
         _scheduler.ScheduleRoundTimer(code, active.EndsAtUtc - _time.GetUtcNow(), async _ =>
         {
@@ -690,6 +733,11 @@ public sealed class GameCoordinator
         {
             case GamePhase.QuestionActive when session.GetActiveQuestion() is { } active:
                 await caller.QuestionStarted(ToQuestionStartedMessage(active));
+                if (session.PausedRemaining is { } left)
+                {
+                    await caller.QuestionPaused(new QuestionPausedMessage(active.Index, (int)left.TotalMilliseconds));
+                }
+
                 break;
             case GamePhase.Leaderboard:
                 await caller.Leaderboard(ToLeaderboard(session));
