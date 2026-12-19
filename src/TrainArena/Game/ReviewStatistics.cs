@@ -14,7 +14,28 @@ internal sealed class ReviewStatistics
     private int[]? _raceCorrect;
     private int _racePlayers;
 
+    // nickname → question index (quiz order in races, play order otherwise) → answered correctly
+    private readonly Dictionary<string, Dictionary<int, bool>> _perPlayer = new(StringComparer.OrdinalIgnoreCase);
+
     public IReadOnlyList<QuestionReviewStat> Snapshot() => _stats.ToList();
+
+    /// <summary>Per player and question: whether the answer was right; missing = not answered.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<int, bool>> PlayerResults() =>
+        _perPlayer.ToDictionary(
+            kv => kv.Key,
+            kv => (IReadOnlyDictionary<int, bool>)new Dictionary<int, bool>(kv.Value),
+            StringComparer.OrdinalIgnoreCase);
+
+    private void RecordPlayer(string nickname, int questionIndex, bool correct)
+    {
+        if (!_perPlayer.TryGetValue(nickname, out var byQuestion))
+        {
+            byQuestion = [];
+            _perPlayer[nickname] = byQuestion;
+        }
+
+        byQuestion[questionIndex] = correct;
+    }
 
     public void Reset()
     {
@@ -24,21 +45,24 @@ internal sealed class ReviewStatistics
         _raceAnswered = null;
         _raceCorrect = null;
         _racePlayers = 0;
+        _perPlayer.Clear();
     }
 
     /// <summary>Sync round: record how the room answered <paramref name="question"/>.</summary>
     public void CaptureQuestion(
         int questionIndex,
         QuizQuestion question,
-        IReadOnlyCollection<PlayerAnswer> answers,
+        IReadOnlyDictionary<string, PlayerAnswer> answersByPlayer,
         int connectedPlayers,
         int ihkPoints)
     {
         var counts = new int[question.Options.Length];
         var correct = 0;
-        foreach (var answer in answers)
+        foreach (var (nickname, answer) in answersByPlayer)
         {
-            if (Count(question, answer, counts))
+            var right = Count(question, answer, counts);
+            RecordPlayer(nickname, questionIndex, right);
+            if (right)
             {
                 correct++;
             }
@@ -53,8 +77,8 @@ internal sealed class ReviewStatistics
             CorrectIndexes = question.CorrectIndexes.ToArray(),
             Kind = question.Kind,
             Counts = counts,
-            AnsweredCount = answers.Count,
-            PlayerCount = Math.Max(connectedPlayers, answers.Count),
+            AnsweredCount = answersByPlayer.Count,
+            PlayerCount = Math.Max(connectedPlayers, answersByPlayer.Count),
             CorrectCount = correct,
             Explanation = question.Explanation,
             Tags = question.Tags,
@@ -76,7 +100,7 @@ internal sealed class ReviewStatistics
         }
     }
 
-    public void RecordRaceAnswer(QuizQuestion question, PlayerAnswer answer)
+    public void RecordRaceAnswer(string nickname, QuizQuestion question, PlayerAnswer answer)
     {
         if (_raceOptionCounts is null || _raceAnswered is null || _raceCorrect is null)
         {
@@ -99,7 +123,9 @@ internal sealed class ReviewStatistics
         }
 
         _raceAnswered[index]++;
-        if (Count(question, answer, _raceOptionCounts[index]))
+        var right = Count(question, answer, _raceOptionCounts[index]);
+        RecordPlayer(nickname, index, right);
+        if (right)
         {
             _raceCorrect[index]++;
         }

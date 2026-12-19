@@ -19,6 +19,7 @@ public interface IGameClient
     Task QuestionEnded(QuestionEndedMessage message);
     Task Leaderboard(LeaderboardMessage message);
     Task GameFinished(GameFinishedMessage message);
+    Task HostResults(HostResultsMessage message);
     Task AsyncScoreboard(AsyncScoreboardMessage message);
     Task InventoryUpdate(InventoryUpdateMessage message);
     Task PowerUpUsed(PowerUpUsedMessage message);

@@ -14,6 +14,7 @@
     QuestionEnded: "QuestionEnded",
     Leaderboard: "Leaderboard",
     GameFinished: "GameFinished",
+    HostResults: "HostResults",
     // Race mode scoreboard; the wire name predates the "race" naming.
     RaceScoreboard: "AsyncScoreboard",
     InventoryUpdate: "InventoryUpdate",

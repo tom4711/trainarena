@@ -444,6 +444,7 @@ public sealed class GameCoordinator
         }
 
         await Room(session).GameFinished(ToFinished(session));
+        await Client(session.HostConnectionId).HostResults(ToHostResults(session));
         ScheduleRoomCleanup(session.Code);
     }
 
@@ -673,6 +674,7 @@ public sealed class GameCoordinator
     private async Task FinishRaceAsync(GameSession session)
     {
         await Room(session).GameFinished(ToRaceFinished(session));
+        await Client(session.HostConnectionId).HostResults(ToHostResults(session));
         ScheduleRoomCleanup(session.Code);
     }
 
@@ -694,6 +696,11 @@ public sealed class GameCoordinator
                 break;
             case GamePhase.Finished:
                 await caller.GameFinished(session.RaceEnabled ? ToRaceFinished(session) : ToFinished(session));
+                if (session.IsHost(connectionId))
+                {
+                    await caller.HostResults(ToHostResults(session));
+                }
+
                 break;
             case GamePhase.Racing:
                 await SyncToRacePhaseAsync(session, connectionId);
@@ -891,6 +898,25 @@ public sealed class GameCoordinator
         }
 
         return new GameFinishedMessage(ToLeaderboardEntries(session), ToReview(session), session.ExamMode, ihk);
+    }
+
+    private static HostResultsMessage ToHostResults(GameSession session)
+    {
+        var questionCount = session.Review.Count;
+        var results = session.PlayerResults;
+        var players = session.Players
+            .OrderByDescending(p => p.Score)
+            .ThenBy(p => p.Nickname, StringComparer.OrdinalIgnoreCase)
+            .Select(p =>
+            {
+                results.TryGetValue(p.Nickname, out var byQuestion);
+                var answers = Enumerable.Range(0, questionCount)
+                    .Select(i => byQuestion is not null && byQuestion.TryGetValue(i, out var ok) ? ok : (bool?)null)
+                    .ToList();
+                return new PlayerResultDto(p.Nickname, p.Score, answers);
+            })
+            .ToList();
+        return new HostResultsMessage(players);
     }
 
     private static GameFinishedMessage ToRaceFinished(GameSession session) =>

@@ -148,6 +148,18 @@ public sealed class GameSession
         }
     }
 
+    /// <summary>Per player and question index (same indexes as <see cref="Review"/>): answered correctly?</summary>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<int, bool>> PlayerResults
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _review.PlayerResults();
+            }
+        }
+    }
+
     public IReadOnlyList<QuestionReviewStat> Review
     {
         get
@@ -773,7 +785,7 @@ public sealed class GameSession
             var startedAt = race.QuestionStartedAtUtc ?? nowUtc;
             var points = ScoreAnswer(player.Nickname, countsAsCorrect, nowUtc, startedAt, RaceTrack.TimeLimit(question));
             player.Score += points;
-            _review.RecordRaceAnswer(question, answer);
+            _review.RecordRaceAnswer(player.Nickname, question, answer);
 
             return AdvanceRacePlayer(player.Nickname, race, question, nowUtc, points, correct, countsAsCorrect);
         }
@@ -848,7 +860,7 @@ public sealed class GameSession
             _review.CaptureQuestion(
                 QuestionIndex,
                 _round.Question,
-                _round.Answers.ToList(),
+                new Dictionary<string, PlayerAnswer>(_round.AnswersByPlayer, StringComparer.OrdinalIgnoreCase),
                 _players.Count(p => p.IsConnected),
                 IhkPointsAt(QuestionIndex));
         }

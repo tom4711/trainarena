@@ -63,6 +63,9 @@
 
   hub.on(HubEvents.RoomCreated, (msg) => {
     rejoining = false;
+    lastFinished = null;
+    lastHostResults = null;
+    updateExportButton();
     results.clearReview();
     enterRoom(msg.code, msg.hostToken);
     setup.updateStartButtonLabel();
@@ -122,7 +125,25 @@
   hub.on(HubEvents.AutoAdvanceScheduled, (msg) => results.onAutoAdvanceScheduled(msg));
   hub.on(HubEvents.AutoAdvanceCancelled, () => results.onAutoAdvanceCancelled());
 
+  // Results export: GameFinished (everyone) + HostResults (host only, per-player detail).
+  const btnExportResults = $("btn-export-results");
+  let lastFinished = null;
+  let lastHostResults = null;
+  function updateExportButton() {
+    btnExportResults?.classList.toggle("hidden", !(lastFinished && lastHostResults));
+  }
+  btnExportResults?.addEventListener("click", () => {
+    const { resultsCsv } = window.TrainArenaHost;
+    resultsCsv.download(resultsCsv.buildResultsCsv(lastFinished, lastHostResults), resultsCsv.fileName());
+  });
+  hub.on(HubEvents.HostResults, (msg) => {
+    lastHostResults = msg;
+    updateExportButton();
+  });
+
   hub.on(HubEvents.GameFinished, (msg) => {
+    lastFinished = msg;
+    updateExportButton();
     showLive();
     btnStart.classList.add("hidden");
     question.setArenaVisible(false);

@@ -20,6 +20,7 @@ internal sealed class SyncRound
 
     public int AnswerCount => _answers.Count;
     public IReadOnlyCollection<PlayerAnswer> Answers => _answers.Values;
+    public IReadOnlyDictionary<string, PlayerAnswer> AnswersByPlayer => _answers;
 
     public void Start(QuizQuestion question, DateTimeOffset nowUtc)
     {

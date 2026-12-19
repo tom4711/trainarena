@@ -66,6 +66,12 @@ public sealed record GameFinishedMessage(
     bool ExamMode = false,
     IReadOnlyList<IhkResultDto>? IhkResults = null);
 
+/// <summary>One row of the host's results export; <paramref name="Answers"/> follows the review order (null = not answered).</summary>
+public sealed record PlayerResultDto(string Nickname, int Score, IReadOnlyList<bool?> Answers);
+
+/// <summary>Sent only to the host after the game: per-player detail for the CSV export.</summary>
+public sealed record HostResultsMessage(IReadOnlyList<PlayerResultDto> Players);
+
 public sealed record ExamConfigDto(bool Enabled, IReadOnlyList<string>? Tags = null);
 
 public sealed record AsyncRaceConfigDto(bool Enabled);
