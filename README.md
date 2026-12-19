@@ -72,9 +72,9 @@ Quizzes liegen in SQLite (`trainarena.db` neben der App, EF Core). Beim ersten S
 dotnet test TrainArena.sln
 ```
 
-### Import CSV / JSON
+### Import CSV / JSON, Export und Duplizieren
 
-Im Editor unter einem Quiz: **Import CSV / JSON**. Beispiele: [`docs/quizzes/`](docs/quizzes/).
+Im Editor unter einem Quiz: **Import CSV / JSON**. In der Quiz-Liste lädt **Exportieren** ein Quiz als JSON-Quiz-Pack herunter (inkl. Bilder, Erklärungen, Tags und Punkte — genau das Import-Format, also zum Teilen mit anderen Ausbildern oder als Backup). **Duplizieren** legt eine vollständige Kopie „… (Kopie)“ an. Beispiele: [`docs/quizzes/`](docs/quizzes/).
 
 **TrainArena-CSV** (Header-Zeile Pflicht):
 

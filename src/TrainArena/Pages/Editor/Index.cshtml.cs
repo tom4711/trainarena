@@ -32,6 +32,25 @@ public sealed class IndexModel : PageModel
         return RedirectToPage("Edit", new { id });
     }
 
+    /// <summary>Download the quiz as a JSON quiz pack (re-importable).</summary>
+    public async Task<IActionResult> OnGetExportAsync(Guid id)
+    {
+        var export = await _editor.ExportQuizAsync(id);
+        if (export is null)
+        {
+            return NotFound();
+        }
+
+        var (fileName, json) = export.Value;
+        return File(System.Text.Encoding.UTF8.GetBytes(json), "application/json; charset=utf-8", fileName);
+    }
+
+    public async Task<IActionResult> OnPostDuplicateAsync(Guid id)
+    {
+        var copyId = await _editor.DuplicateQuizAsync(id);
+        return copyId is null ? NotFound() : RedirectToPage("Edit", new { id = copyId });
+    }
+
     public async Task<IActionResult> OnPostDeleteAsync(Guid id)
     {
         await _editor.DeleteQuizAsync(id);

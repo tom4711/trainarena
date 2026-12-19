@@ -70,6 +70,38 @@ public sealed class QuestionImageStore
         return "/uploads/" + storedName;
     }
 
+    /// <summary>Read a stored image back (export, duplicate). Null when the path or file is gone.</summary>
+    public StoredImage? TryRead(string? publicPath)
+    {
+        var physical = PhysicalPathFor(publicPath);
+        if (physical is null || !File.Exists(physical))
+        {
+            return null;
+        }
+
+        var name = Path.GetFileName(physical);
+        var contentType = Path.GetExtension(name).ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            ".gif" => "image/gif",
+            _ => null,
+        };
+        return contentType is null ? null : new StoredImage(name, contentType, File.ReadAllBytes(physical));
+    }
+
+    private string? PhysicalPathFor(string? publicPath)
+    {
+        if (string.IsNullOrWhiteSpace(publicPath) || !publicPath.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var name = Path.GetFileName(publicPath);
+        return string.IsNullOrWhiteSpace(name) ? null : Path.Combine(UploadsPhysicalPath, name);
+    }
+
     public void TryDelete(string? publicPath)
     {
         if (string.IsNullOrWhiteSpace(publicPath) || !publicPath.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase))
@@ -119,4 +151,6 @@ public sealed class QuestionImageStore
 }
 
 /// <summary>The uploaded file is not an allowed image or too large; the message is shown to the host.</summary>
+public sealed record StoredImage(string FileName, string ContentType, byte[] Bytes);
+
 public sealed class ImageRejectedException(string message) : Exception(message);

@@ -906,11 +906,29 @@ a { color: var(--accent); }
 .quiz-row-actions {
   flex: 0 0 auto;
   margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
 }
-.quiz-row-actions button {
+.quiz-row-actions form {
+  margin: 0;
+}
+.quiz-row-actions button,
+.quiz-row-actions .button-link {
   min-height: 2.35rem;
   padding: 0.45rem 0.85rem;
   font-size: 0.9rem;
+}
+.button-link.secondary {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--panel-border);
+  font-weight: 700;
+  text-decoration: none;
 }
 
 button.danger {
