@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.SignalR;
 using TrainArena.Application;
 using TrainArena.Contracts;
 using TrainArena.Game;
+using TrainArena.Hosting;
 
 namespace TrainArena.Hubs;
 
@@ -13,10 +14,12 @@ namespace TrainArena.Hubs;
 public sealed class GameHub : Hub<IGameClient>
 {
     private readonly GameCoordinator _game;
+    private readonly AdminAccess _admin;
 
-    public GameHub(GameCoordinator game)
+    public GameHub(GameCoordinator game, AdminAccess admin)
     {
         _game = game;
+        _admin = admin;
     }
 
     public static string RoomGroup(string code) => $"room:{code.ToUpperInvariant()}";
@@ -26,19 +29,29 @@ public sealed class GameHub : Hub<IGameClient>
         PowerUpConfigDto? powerUpConfig,
         AutoAdvanceConfigDto? autoAdvance,
         ExamConfigDto? exam,
-        AsyncRaceConfigDto? asyncRace = null) =>
-        _game.CreateRoomAsync(Context.ConnectionId, quizId, powerUpConfig, autoAdvance, exam, asyncRace);
+        AsyncRaceConfigDto? asyncRace = null)
+    {
+        // A host sees every answer at the reveal, so creating rooms is limited like the editor.
+        var http = Context.GetHttpContext();
+        if (http is not null && !_admin.IsAdmin(http))
+        {
+            return Clients.Caller.JoinError(new JoinErrorMessage(GameErrorMessages.For(GameError.AdminOnly)));
+        }
+
+        return _game.CreateRoomAsync(Context.ConnectionId, quizId, powerUpConfig, autoAdvance, exam, asyncRace);
+    }
 
     public Task JoinRoom(string code, string nickname) =>
         _game.JoinRoomAsync(Context.ConnectionId, code, nickname);
 
     /// <summary>Re-attach a player after SignalR reconnect (same room + nickname).</summary>
-    public Task RejoinRoom(string code, string nickname) =>
-        _game.RejoinRoomAsync(Context.ConnectionId, code, nickname);
+    /// <remarks>Always pass <paramref name="rejoinToken"/> (null when unknown): SignalR has no optional parameters.</remarks>
+    public Task RejoinRoom(string code, string nickname, string? rejoinToken) =>
+        _game.RejoinRoomAsync(Context.ConnectionId, code, nickname, rejoinToken);
 
-    /// <summary>Re-attach the host after SignalR reconnect.</summary>
-    public Task RejoinHost(string code) =>
-        _game.RejoinHostAsync(Context.ConnectionId, code);
+    /// <summary>Re-attach the host after SignalR reconnect; needs the token from <c>RoomCreated</c>.</summary>
+    public Task RejoinHost(string code, string? hostToken) =>
+        _game.RejoinHostAsync(Context.ConnectionId, code, hostToken);
 
     /// <summary>Phase 0 single-question demo (ignores full quiz list).</summary>
     public Task StartDemo() => _game.StartDemoAsync(Context.ConnectionId);
@@ -48,12 +61,21 @@ public sealed class GameHub : Hub<IGameClient>
 
     public Task NextQuestion() => _game.NextQuestionAsync(Context.ConnectionId);
 
+    /// <summary>Host: stop the clock of the running question (not in races).</summary>
+    public Task PauseQuestion() => _game.PauseQuestionAsync(Context.ConnectionId);
+
+    public Task ResumeQuestion() => _game.ResumeQuestionAsync(Context.ConnectionId);
+
     public Task SubmitAnswer(int optionIndex, int? questionIndex) =>
         _game.SubmitAnswerAsync(Context.ConnectionId, optionIndex, questionIndex);
 
     /// <summary>Several options at once (multi-select). Null/empty arrays are rejected as invalid.</summary>
     public Task SubmitChoices(int[]? optionIndexes, int? questionIndex) =>
         _game.SubmitAnswerAsync(Context.ConnectionId, new PlayerAnswer(optionIndexes ?? []), questionIndex);
+
+    /// <summary>Typed answer (code output, word cloud).</summary>
+    public Task SubmitText(string? text, int? questionIndex) =>
+        _game.SubmitAnswerAsync(Context.ConnectionId, PlayerAnswer.Typed(text), questionIndex);
 
     /// <summary>Eligible Störimpuls targets during race (open question, not self).</summary>
     public Task<string[]> ListAsyncDisruptTargets() =>

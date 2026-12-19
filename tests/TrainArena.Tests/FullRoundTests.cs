@@ -65,8 +65,14 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
         var lb2 = await board2;
         Assert.False(lb2.HasMoreQuestions);
 
+        var hostResults = WaitFor<HostResultsMessage>(host, "HostResults");
         await host.InvokeAsync("NextQuestion");
         var done = await finished;
+        var detail = await hostResults;
+        var row = Assert.Single(detail.Players);
+        Assert.Equal("Azubi1", row.Nickname);
+        Assert.Equal(2, row.Answers.Count);
+        Assert.Equal(new bool?[] { true, true }, row.Answers);
         Assert.Contains(done.Entries, e => e.Nickname == "Azubi1");
         Assert.Equal(2, done.Review.Count);
         Assert.Equal(0, done.Review[0].Index);
@@ -110,7 +116,7 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
 
         await using var rejoinedHost = await ConnectAsync();
         var restored = WaitFor<GameFinishedMessage>(rejoinedHost, "GameFinished");
-        await rejoinedHost.InvokeAsync("RejoinHost", room.Code);
+        await rejoinedHost.InvokeAsync("RejoinHost", room.Code, room.HostToken);
         var done = await restored;
 
         Assert.Equal(2, done.Review.Count);

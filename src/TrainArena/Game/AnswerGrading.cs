@@ -12,6 +12,17 @@ public static class AnswerGrading
         ArgumentNullException.ThrowIfNull(question);
         ArgumentNullException.ThrowIfNull(answer);
 
+        if (question.IsTyped)
+        {
+            var typed = NormalizeTyped(answer.Text);
+            if (typed.Length == 0 || typed.Length > PlayerAnswer.MaxTextLength || answer.Indexes.Count > 0)
+            {
+                return (GameError.InvalidOption, false);
+            }
+
+            return (null, question.Kind == QuestionKind.Text && MatchingAnswer(question, typed) >= 0);
+        }
+
         var chosen = answer.Indexes;
         if (chosen.Count == 0 || chosen.Any(i => i < 0 || i >= question.Options.Length))
         {
@@ -41,7 +52,36 @@ public static class AnswerGrading
                     return (GameError.InvalidOption, false);
                 }
 
-                return (null, chosen[0] == question.CorrectIndex);
+                return (null, question.IsScored && chosen[0] == question.CorrectIndex);
         }
+    }
+
+    /// <summary>
+    /// Typed answers: surrounding whitespace never counts and line endings are unified; everything
+    /// else must match exactly. Case matters unless the question ignores it.
+    /// </summary>
+    public static string NormalizeTyped(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return "";
+        }
+
+        return text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
+    }
+
+    /// <summary>Index of the accepted answer that <paramref name="typed"/> matches, or -1.</summary>
+    public static int MatchingAnswer(QuizQuestion question, string typed)
+    {
+        var comparison = question.IgnoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        for (var i = 0; i < question.Options.Length; i++)
+        {
+            if (string.Equals(NormalizeTyped(question.Options[i]), typed, comparison))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 }

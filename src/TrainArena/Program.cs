@@ -48,8 +48,10 @@ try
         await SeedData.EnsureSeededAsync(db);
     }
 
+    app.UseAdminGuard();
     app.UseDefaultFiles();
     app.UseStaticFiles();
+    app.MapAdminLogin();
     app.MapRazorPages();
     app.MapHub<GameHub>("/hubs/game");
     app.MapTrainArenaApi(browserUrl, dataRoot);
@@ -65,6 +67,12 @@ try
         });
     }
 
+    var adminAccess = app.Services.GetRequiredService<AdminAccess>();
+    StartupLog.Write(dataRoot, adminAccess.OpenToEveryone
+        ? "WARNING: Container without TRAINARENA_ADMIN_PIN — host UI and editor are open to the whole network."
+        : adminAccess.PinConfigured
+            ? "Admin: host machine or PIN sign-in"
+            : "Admin: host machine only (set TRAINARENA_ADMIN_PIN for other devices)");
     StartupLog.Write(dataRoot, "Host starting");
     await app.RunAsync();
 }

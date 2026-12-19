@@ -14,7 +14,8 @@ public sealed record QuestionInput(
     string? Explanation,
     string? Tags,
     int Points,
-    IReadOnlyList<int>? CorrectIndexes = null);
+    IReadOnlyList<int>? CorrectIndexes = null,
+    bool IgnoreCase = false);
 
 /// <summary>An uploaded image file (stream, client file name and content type).</summary>
 public sealed record ImageUpload(Stream Content, string FileName, string ContentType);
@@ -107,6 +108,72 @@ public sealed class QuizEditorService
         paths.ForEach(images.MarkObsolete);
         _db.Quizzes.Remove(quiz);
         await SaveWithImagesAsync(images);
+    }
+
+    /// <summary>The quiz as a JSON quiz pack (same format as the import), or null if it does not exist.</summary>
+    public async Task<(string FileName, string Json)?> ExportQuizAsync(Guid id)
+    {
+        var quiz = await LoadQuizAsync(id);
+        if (quiz is null)
+        {
+            return null;
+        }
+
+        return (QuizJsonExport.FileName(quiz.Title), QuizJsonExport.Export(quiz, _images.TryRead));
+    }
+
+    /// <summary>
+    /// Copy a quiz with all questions as "… (Kopie)". Images are copied to new files, because
+    /// deleting one quiz deletes its image files.
+    /// </summary>
+    public async Task<Guid?> DuplicateQuizAsync(Guid id)
+    {
+        var source = await LoadQuizAsync(id);
+        if (source is null)
+        {
+            return null;
+        }
+
+        var copy = new Quiz { Id = Guid.NewGuid(), Title = $"{source.Title} (Kopie)" };
+        _db.Quizzes.Add(copy);
+        var images = new ImageChanges();
+        foreach (var q in source.Questions.OrderBy(q => q.SortOrder))
+        {
+            string? imagePath = null;
+            var stored = _images.TryRead(q.ImagePath);
+            if (stored is not null)
+            {
+                await using var ms = new MemoryStream(stored.Bytes);
+                imagePath = await _images.SaveAsync(ms, stored.FileName, stored.ContentType);
+                images.Written.Add(imagePath);
+            }
+
+            _db.Questions.Add(new Question
+            {
+                Id = Guid.NewGuid(),
+                QuizId = copy.Id,
+                Text = q.Text,
+                Option0 = q.Option0,
+                Option1 = q.Option1,
+                Option2 = q.Option2,
+                Option3 = q.Option3,
+                Option4 = q.Option4,
+                Option5 = q.Option5,
+                DisplayKind = q.DisplayKind,
+                CorrectIndex = q.CorrectIndex,
+                CorrectIndexes = q.CorrectIndexes,
+                TimeLimitSeconds = q.TimeLimitSeconds,
+                SortOrder = q.SortOrder,
+                ImagePath = imagePath,
+                Explanation = q.Explanation,
+                Tags = q.Tags,
+                Points = q.Points,
+                IgnoreCase = q.IgnoreCase,
+            });
+        }
+
+        await SaveWithImagesAsync(images);
+        return copy.Id;
     }
 
     // ── Questions ─────────────────────────────────────────────────────────
@@ -248,13 +315,17 @@ public sealed class QuizEditorService
         var correctIndexes = kind == QuestionDisplayKind.MultiSelect
             ? (input.CorrectIndexes ?? []).Distinct().Order().ToList()
             : null;
-        var correctIndex = kind == QuestionDisplayKind.Ordering
+        var correctIndex = kind is QuestionDisplayKind.Ordering or QuestionDisplayKind.Text
+                or QuestionDisplayKind.Poll or QuestionDisplayKind.WordCloud
             ? 0
             : correctIndexes is { Count: > 0 } ? correctIndexes[0] : input.CorrectIndex;
 
-        IReadOnlyList<string?> raw = kind == QuestionDisplayKind.TrueFalse
-            ? [QuizRules.TrueLabel, QuizRules.FalseLabel, "", "", "", ""]
-            : input.RawOptions;
+        IReadOnlyList<string?> raw = kind switch
+        {
+            QuestionDisplayKind.TrueFalse => [QuizRules.TrueLabel, QuizRules.FalseLabel, "", "", "", ""],
+            QuestionDisplayKind.WordCloud => [],
+            _ => input.RawOptions,
+        };
         var options = QuizRules.CollectOptions(raw);
 
         var error = QuizRules.ValidateQuestion(input.Text, options, correctIndex, kind, correctIndexes);
@@ -293,6 +364,7 @@ public sealed class QuizEditorService
         var tagStorage = QuestionTags.NormalizeStorage(input.Tags);
         question.Tags = string.IsNullOrEmpty(tagStorage) ? null : tagStorage;
         question.Points = QuizRules.NormalizePoints(input.Points);
+        question.IgnoreCase = kind == QuestionDisplayKind.Text && input.IgnoreCase;
         QuizRules.ApplyOptions(question, options);
         return null;
     }

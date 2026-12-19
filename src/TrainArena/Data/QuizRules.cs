@@ -68,12 +68,34 @@ public static class QuizRules
 
         ArgumentNullException.ThrowIfNull(options);
 
+        if (kind == QuestionDisplayKind.WordCloud)
+        {
+            return null; // free words, nothing to configure
+        }
+
         for (var i = 0; i < options.Count; i++)
         {
             if (string.IsNullOrWhiteSpace(options[i]))
             {
                 return "Antwortoptionen dürfen keine Lücken haben.";
             }
+        }
+
+        if (kind == QuestionDisplayKind.Text)
+        {
+            if (options.Count == 0)
+            {
+                return "Mindestens eine richtige Antwort eintragen.";
+            }
+
+            if (options.Count > MaxOptions)
+            {
+                return "Maximal sechs richtige Antworten erlaubt.";
+            }
+
+            return options.Any(o => o.Length > Game.PlayerAnswer.MaxTextLength)
+                ? $"Eine Antwort darf höchstens {Game.PlayerAnswer.MaxTextLength} Zeichen haben."
+                : null;
         }
 
         if (options.Count < MinOptions)
@@ -95,6 +117,11 @@ public static class QuizRules
             && (options[0] != TrueLabel || options[1] != FalseLabel))
         {
             return "Wahr/Falsch erfordert die Optionen Wahr und Falsch.";
+        }
+
+        if (kind == QuestionDisplayKind.Poll)
+        {
+            return null; // no right answer
         }
 
         if (kind == QuestionDisplayKind.Ordering)

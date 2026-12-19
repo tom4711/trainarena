@@ -1,6 +1,8 @@
 (() => {
   const STORAGE_CODE = "trainarena.player.code";
   const STORAGE_NICK = "trainarena.player.nickname";
+  // Proves this browser owns the nickname, so nobody else can take over a connected player.
+  const STORAGE_TOKEN = "trainarena.player.token";
 
   /**
    * Player join form (#75): room code from the link or the last session, nickname, join with
@@ -23,19 +25,29 @@
       joinError.textContent = text;
     }
 
+    function storedToken() {
+      return sessionStorage.getItem(STORAGE_TOKEN) || null;
+    }
+
+    /** Server confirmed the join: keep the rejoin token for reloads and reconnects. */
+    function onJoined(msg) {
+      if (msg?.rejoinToken) sessionStorage.setItem(STORAGE_TOKEN, msg.rejoinToken);
+    }
+
     async function joinOrRejoin(code, nick, preferRejoin) {
+      if (code !== roomCode || nick !== state.nickname) sessionStorage.removeItem(STORAGE_TOKEN);
       roomCode = code;
       state.nickname = nick;
       sessionStorage.setItem(STORAGE_CODE, code);
       sessionStorage.setItem(STORAGE_NICK, nick);
       $("me").textContent = nick;
       if (preferRejoin) {
-        await hub.rejoinRoom(code, nick);
+        await hub.rejoinRoom(code, nick, storedToken());
       } else {
         try {
           await hub.joinRoom(code, nick);
         } catch {
-          await hub.rejoinRoom(code, nick);
+          await hub.rejoinRoom(code, nick, storedToken());
         }
       }
     }
@@ -84,7 +96,7 @@
     async function rejoinAfterReconnect() {
       if (!roomCode || !state.nickname) return;
       try {
-        await hub.rejoinRoom(roomCode, state.nickname);
+        await hub.rejoinRoom(roomCode, state.nickname, storedToken());
       } catch (err) {
         showError(`Reconnect fehlgeschlagen: ${err}`);
       }
@@ -129,6 +141,7 @@
 
     return {
       bind,
+      onJoined,
       showVersion,
       showError,
       resume,

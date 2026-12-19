@@ -63,7 +63,7 @@ public sealed class GameCoordinator
         session.SetQuestions(questions);
 
         await _hub.Groups.AddToGroupAsync(connectionId, GameHub.RoomGroup(session.Code));
-        await caller.RoomCreated(new RoomCreatedMessage(session.Code));
+        await caller.RoomCreated(new RoomCreatedMessage(session.Code, session.HostToken));
         await caller.LobbyState(ToLobbyState(session));
     }
 
@@ -84,13 +84,14 @@ public sealed class GameCoordinator
         }
 
         await AttachToRoomAsync(connectionId, session);
+        await SendJoinedAsync(caller, session, nickname);
         await Room(session).PlayerJoined(new PlayerJoinedMessage(nickname.Trim(), session.ConnectedPlayerCount));
         await Room(session).LobbyState(ToLobbyState(session));
         await SendInventoryUpdateAsync(session, nickname.Trim());
     }
 
     /// <summary>Re-attach a player after SignalR reconnect (same room + nickname).</summary>
-    public async Task RejoinRoomAsync(string connectionId, string code, string nickname)
+    public async Task RejoinRoomAsync(string connectionId, string code, string nickname, string? rejoinToken = null)
     {
         var caller = Client(connectionId);
         if (!_sessions.TryGet(code, out var session))
@@ -99,7 +100,7 @@ public sealed class GameCoordinator
             return;
         }
 
-        var (ok, error) = session.TryRejoin(nickname, connectionId);
+        var (ok, error) = session.TryRejoin(nickname, connectionId, rejoinToken);
         if (!ok)
         {
             await caller.JoinError(new JoinErrorMessage(Text(error ?? GameError.ReconnectFailed)));
@@ -107,13 +108,14 @@ public sealed class GameCoordinator
         }
 
         await AttachToRoomAsync(connectionId, session);
+        await SendJoinedAsync(caller, session, nickname);
         await Room(session).LobbyState(ToLobbyState(session));
         await SendInventoryUpdateAsync(session, nickname.Trim());
         await SyncToCurrentPhaseAsync(session, connectionId);
     }
 
     /// <summary>Re-attach the host after SignalR reconnect.</summary>
-    public async Task RejoinHostAsync(string connectionId, string code)
+    public async Task RejoinHostAsync(string connectionId, string code, string? hostToken)
     {
         var caller = Client(connectionId);
         if (!_sessions.TryGet(code, out var session))
@@ -122,11 +124,25 @@ public sealed class GameCoordinator
             return;
         }
 
-        session.TryRebindHost(connectionId);
+        if (!session.TryRebindHost(connectionId, hostToken))
+        {
+            await caller.JoinError(new JoinErrorMessage(Text(GameError.HostTokenInvalid)));
+            return;
+        }
+
         await AttachToRoomAsync(connectionId, session);
-        await caller.RoomCreated(new RoomCreatedMessage(session.Code));
+        await caller.RoomCreated(new RoomCreatedMessage(session.Code, session.HostToken));
         await Room(session).LobbyState(ToLobbyState(session));
         await SyncToCurrentPhaseAsync(session, connectionId);
+    }
+
+    private static async Task SendJoinedAsync(IGameClient caller, GameSession session, string nickname)
+    {
+        var token = session.RejoinTokenFor(nickname);
+        if (token is not null)
+        {
+            await caller.Joined(new JoinedMessage(nickname.Trim(), token));
+        }
     }
 
     public async Task HandleDisconnectAsync(string connectionId)
@@ -197,6 +213,42 @@ public sealed class GameCoordinator
 
         await CancelAutoAdvanceAsync(session.Code, announce: true);
         await AdvanceFromLeaderboardAsync(session, notifyConnectionId: connectionId);
+    }
+
+    public async Task PauseQuestionAsync(string connectionId)
+    {
+        if (!TryGetHostSession(connectionId, out var session))
+        {
+            return;
+        }
+
+        var (ok, error, remaining) = session.TryPauseQuestion(connectionId, _time.GetUtcNow());
+        if (!ok)
+        {
+            await NotifyErrorAsync(connectionId, error ?? GameError.PauseNotPossible);
+            return;
+        }
+
+        _scheduler.CancelRoundTimer(session.Code);
+        await Room(session).QuestionPaused(new QuestionPausedMessage(session.QuestionIndex, (int)remaining.TotalMilliseconds));
+    }
+
+    public async Task ResumeQuestionAsync(string connectionId)
+    {
+        if (!TryGetHostSession(connectionId, out var session))
+        {
+            return;
+        }
+
+        var (ok, error, active) = session.TryResumeQuestion(connectionId, _time.GetUtcNow());
+        if (!ok || active is null)
+        {
+            await NotifyErrorAsync(connectionId, error ?? GameError.PauseNotPossible);
+            return;
+        }
+
+        ScheduleQuestionEnd(session);
+        await Room(session).QuestionResumed(new QuestionResumedMessage(active.Index, active.StartedAtUtc, active.EndsAtUtc));
     }
 
     public async Task HostArenaEventAsync(string connectionId, string powerUpId)
@@ -399,7 +451,11 @@ public sealed class GameCoordinator
             closed.QuestionIndex,
             closed.QuestionCount,
             closed.Explanation,
-            closed.CorrectIndexes?.ToArray()));
+            closed.CorrectIndexes?.ToArray(),
+            QuestionKinds.ToWire(closed.Kind),
+            closed.AcceptedAnswers,
+            closed.Counts?.ToArray(),
+            ToTextAnswers(closed.TextAnswers)));
         await BroadcastInventoryUpdatesAsync(session);
         await room.Leaderboard(ToLeaderboard(session));
         await ScheduleAutoAdvanceAsync(session);
@@ -428,6 +484,7 @@ public sealed class GameCoordinator
         }
 
         await Room(session).GameFinished(ToFinished(session));
+        await Client(session.HostConnectionId).HostResults(ToHostResults(session));
         ScheduleRoomCleanup(session.Code);
     }
 
@@ -444,6 +501,13 @@ public sealed class GameCoordinator
         if (active is null)
         {
             return null;
+        }
+
+        // Paused: no timer; ResumeQuestionAsync arms it again for the shifted deadline.
+        if (session.PausedRemaining is not null)
+        {
+            _scheduler.CancelRoundTimer(session.Code);
+            return active;
         }
 
         var code = session.Code;
@@ -575,7 +639,9 @@ public sealed class GameCoordinator
             result.NextIndex - 1,
             result.Total,
             result.Explanation,
-            result.CorrectIndexes?.ToArray()));
+            result.CorrectIndexes?.ToArray(),
+            QuestionKinds.ToWire(result.Kind),
+            result.AcceptedAnswers));
 
         if (!result.PlayerFinished && result.NextQuestion is not null
             && result.NextStartedAtUtc is not null && result.NextEndsAtUtc is not null)
@@ -657,6 +723,7 @@ public sealed class GameCoordinator
     private async Task FinishRaceAsync(GameSession session)
     {
         await Room(session).GameFinished(ToRaceFinished(session));
+        await Client(session.HostConnectionId).HostResults(ToHostResults(session));
         ScheduleRoomCleanup(session.Code);
     }
 
@@ -672,12 +739,22 @@ public sealed class GameCoordinator
         {
             case GamePhase.QuestionActive when session.GetActiveQuestion() is { } active:
                 await caller.QuestionStarted(ToQuestionStartedMessage(active));
+                if (session.PausedRemaining is { } left)
+                {
+                    await caller.QuestionPaused(new QuestionPausedMessage(active.Index, (int)left.TotalMilliseconds));
+                }
+
                 break;
             case GamePhase.Leaderboard:
                 await caller.Leaderboard(ToLeaderboard(session));
                 break;
             case GamePhase.Finished:
                 await caller.GameFinished(session.RaceEnabled ? ToRaceFinished(session) : ToFinished(session));
+                if (session.IsHost(connectionId))
+                {
+                    await caller.HostResults(ToHostResults(session));
+                }
+
                 break;
             case GamePhase.Racing:
                 await SyncToRacePhaseAsync(session, connectionId);
@@ -712,7 +789,10 @@ public sealed class GameCoordinator
                     last.CorrectIndex,
                     race.Index - 1,
                     race.Order.Count,
-                    last.Explanation));
+                    last.Explanation,
+                    last.CorrectIndexes.ToArray(),
+                    QuestionKinds.ToWire(last.Kind),
+                    last.Kind == QuestionKind.Text ? last.Options : null));
             }
 
             return;
@@ -814,7 +894,8 @@ public sealed class GameCoordinator
             index,
             total,
             question.Text,
-            question.Options,
+            // Typed questions: the accepted answers must not reach the phones before the reveal.
+            question.IsTyped ? [] : question.Options,
             startedAtUtc,
             endsAtUtc,
             question.ImageUrl,
@@ -862,7 +943,13 @@ public sealed class GameCoordinator
             r.Tags.ToList(),
             r.IhkPoints,
             QuestionKinds.ToWire(r.Kind),
-            r.CorrectIndexes.ToArray())).ToList();
+            r.CorrectIndexes.ToArray(),
+            ToTextAnswers(r.TextAnswers))).ToList();
+
+    private static IReadOnlyList<TextAnswerDto>? ToTextAnswers(IReadOnlyList<TextAnswerCount>? answers) =>
+        answers is null || answers.Count == 0
+            ? null
+            : answers.Select(a => new TextAnswerDto(a.Text, a.Count, a.Correct)).ToList();
 
     private static GameFinishedMessage ToFinished(GameSession session)
     {
@@ -875,6 +962,25 @@ public sealed class GameCoordinator
         }
 
         return new GameFinishedMessage(ToLeaderboardEntries(session), ToReview(session), session.ExamMode, ihk);
+    }
+
+    private static HostResultsMessage ToHostResults(GameSession session)
+    {
+        var questionCount = session.Review.Count;
+        var results = session.PlayerResults;
+        var players = session.Players
+            .OrderByDescending(p => p.Score)
+            .ThenBy(p => p.Nickname, StringComparer.OrdinalIgnoreCase)
+            .Select(p =>
+            {
+                results.TryGetValue(p.Nickname, out var byQuestion);
+                var answers = Enumerable.Range(0, questionCount)
+                    .Select(i => byQuestion is not null && byQuestion.TryGetValue(i, out var ok) ? ok : (bool?)null)
+                    .ToList();
+                return new PlayerResultDto(p.Nickname, p.Score, answers);
+            })
+            .ToList();
+        return new HostResultsMessage(players);
     }
 
     private static GameFinishedMessage ToRaceFinished(GameSession session) =>

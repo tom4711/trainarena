@@ -8,5 +8,8 @@ internal sealed class PlayerInfo
     public bool IsConnected { get; set; } = true;
     public int Score { get; set; }
 
+    /// <summary>Secret handed only to this player's browser; proves ownership on rejoin.</summary>
+    public string RejoinToken { get; set; } = SessionTokens.New();
+
     public PlayerSnapshot ToSnapshot() => new(Nickname, ConnectionId, IsConnected, Score);
 }

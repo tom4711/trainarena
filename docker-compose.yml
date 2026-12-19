@@ -8,6 +8,8 @@ services:
       ASPNETCORE_URLS: http://0.0.0.0:8080
       ASPNETCORE_ENVIRONMENT: Production
       TRAINARENA_DB: /data/trainarena.db
+      # Admin-PIN für Host/Editor (im Container nötig, sonst ist der Host für alle im LAN offen)
+      TRAINARENA_ADMIN_PIN: ${TRAINARENA_ADMIN_PIN:-}
     volumes:
       - trainarena-data:/data
       - trainarena-uploads:/app/wwwroot/uploads

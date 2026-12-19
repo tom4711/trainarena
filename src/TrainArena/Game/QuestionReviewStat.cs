@@ -15,4 +15,7 @@ public sealed class QuestionReviewStat
     public int IhkPoints { get; init; }
     public QuestionKind Kind { get; init; } = QuestionKind.Single;
     public IReadOnlyList<int> CorrectIndexes { get; init; } = [];
+
+    /// <summary>Typed questions: the most frequent answers (word cloud, wrong code outputs).</summary>
+    public IReadOnlyList<TextAnswerCount> TextAnswers { get; init; } = [];
 }

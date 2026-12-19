@@ -13,7 +13,13 @@ public sealed record QuestionClosed(
     string? Explanation,
     IReadOnlyList<StreakGrant> StreakGrants,
     IReadOnlyList<int>? CorrectIndexes = null,
-    QuestionKind Kind = QuestionKind.Single);
+    QuestionKind Kind = QuestionKind.Single,
+    IReadOnlyList<string>? AcceptedAnswers = null,
+    IReadOnlyList<int>? Counts = null,
+    IReadOnlyList<TextAnswerCount>? TextAnswers = null);
+
+/// <summary>How many players typed one (normalized) answer; <see cref="Correct"/> only for code output.</summary>
+public sealed record TextAnswerCount(string Text, int Count, bool Correct);
 
 /// <summary>A power-up granted for a correct-answer streak.</summary>
 public sealed record StreakGrant(string Nickname, PowerUpId PowerUpId);

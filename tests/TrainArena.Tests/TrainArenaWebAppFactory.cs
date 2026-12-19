@@ -21,6 +21,8 @@ public class TrainArenaWebAppFactory : WebApplicationFactory<Program>
                 options.UseSqlite($"Data Source={_dbPath}"));
         });
         builder.UseEnvironment("Development");
+        // The SDK container sets DOTNET_RUNNING_IN_CONTAINER; tests must not depend on it.
+        builder.UseSetting("TrainArena:AdminOpenWithoutPin", "false");
     }
 
     protected override void Dispose(bool disposing)

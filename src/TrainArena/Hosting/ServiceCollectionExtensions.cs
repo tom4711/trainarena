@@ -25,6 +25,7 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<GameSessionStore>();
         services.AddSingleton<RoomScheduler>();
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<AdminAccess>();
         services.AddSingleton<IQuizQuestionSource, EfQuizQuestionSource>();
         services.AddSingleton<GameCoordinator>();
         services.AddSingleton(sp =>

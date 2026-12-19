@@ -77,6 +77,10 @@ public static class QuizJsonImport
             {
                 options = [QuizRules.TrueLabel, QuizRules.FalseLabel];
             }
+            else if (kind == QuestionDisplayKind.WordCloud)
+            {
+                options = [];
+            }
             else
             {
                 options = QuizRules.CollectOptions(raw.Options ?? []);
@@ -90,7 +94,8 @@ public static class QuizJsonImport
             var correctIndexes = kind == QuestionDisplayKind.MultiSelect
                 ? (raw.CorrectIndexes ?? []).Distinct().Order().ToList()
                 : null;
-            var correctIndex = kind == QuestionDisplayKind.Ordering
+            var correctIndex = kind is QuestionDisplayKind.Ordering or QuestionDisplayKind.Text
+                    or QuestionDisplayKind.Poll or QuestionDisplayKind.WordCloud
                 ? 0
                 : correctIndexes is { Count: > 0 } ? correctIndexes[0] : raw.CorrectIndex;
             var validation = QuizRules.ValidateQuestion(text, options, correctIndex, kind, correctIndexes);
@@ -131,7 +136,8 @@ public static class QuizJsonImport
                 explanation,
                 tags,
                 points,
-                correctIndexes));
+                correctIndexes,
+                raw.IgnoreCase ?? false));
         }
 
         if (questions.Count == 0 && errors.Count == 0)
@@ -155,6 +161,9 @@ public static class QuizJsonImport
             "truefalse" or "true_false" or "tf" or "wahrfalsch" or "wahr_falsch" => QuestionDisplayKind.TrueFalse,
             "multi" or "multiselect" or "multi_select" or "mehrfachauswahl" => QuestionDisplayKind.MultiSelect,
             "order" or "ordering" or "sort" or "sortieren" or "reihenfolge" => QuestionDisplayKind.Ordering,
+            "text" or "code" or "codeoutput" or "code_output" or "freitext" => QuestionDisplayKind.Text,
+            "poll" or "umfrage" => QuestionDisplayKind.Poll,
+            "wordcloud" or "word_cloud" or "wortwolke" => QuestionDisplayKind.WordCloud,
             _ => QuestionDisplayKind.Mc,
         };
     }
@@ -245,6 +254,7 @@ public static class QuizJsonImport
         public string? Explanation { get; set; }
         public List<string>? Tags { get; set; }
         public int? Points { get; set; }
+        public bool? IgnoreCase { get; set; }
     }
 
     private sealed class QuizJsonImage
