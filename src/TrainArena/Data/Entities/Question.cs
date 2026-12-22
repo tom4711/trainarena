@@ -17,6 +17,9 @@ public sealed class Question
 
     /// <summary>Multi-select only: all correct option indexes, comma-separated ("0,2").</summary>
     public string? CorrectIndexes { get; set; }
+    /// <summary>Typed answers only: accept the answer regardless of upper/lower case.</summary>
+    public bool IgnoreCase { get; set; }
+
     public int TimeLimitSeconds { get; set; } = 20;
     public int SortOrder { get; set; }
 

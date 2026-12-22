@@ -7,12 +7,16 @@
   const HubEvents = Object.freeze({
     RoomCreated: "RoomCreated",
     JoinError: "JoinError",
+    Joined: "Joined",
     LobbyState: "LobbyState",
     QuestionStarted: "QuestionStarted",
     AnswerAccepted: "AnswerAccepted",
+    QuestionPaused: "QuestionPaused",
+    QuestionResumed: "QuestionResumed",
     QuestionEnded: "QuestionEnded",
     Leaderboard: "Leaderboard",
     GameFinished: "GameFinished",
+    HostResults: "HostResults",
     // Race mode scoreboard; the wire name predates the "race" naming.
     RaceScoreboard: "AsyncScoreboard",
     InventoryUpdate: "InventoryUpdate",
@@ -43,20 +47,25 @@
       // Host
       createRoom: (quizId, powerUps, autoAdvance, exam, race) =>
         connection.invoke("CreateRoom", quizId, powerUps, autoAdvance, exam, race),
-      rejoinHost: (code) => connection.invoke("RejoinHost", code),
+      rejoinHost: (code, hostToken) => connection.invoke("RejoinHost", code, hostToken || null),
       startGame: () => connection.invoke("StartGame"),
       nextQuestion: () => connection.invoke("NextQuestion"),
+      pauseQuestion: () => connection.invoke("PauseQuestion"),
+      resumeQuestion: () => connection.invoke("ResumeQuestion"),
       hostArenaEvent: (powerUpId) => connection.invoke("HostArenaEvent", powerUpId),
 
       // Player
       joinRoom: (code, nickname) => connection.invoke("JoinRoom", code, nickname),
-      rejoinRoom: (code, nickname) => connection.invoke("RejoinRoom", code, nickname),
+      rejoinRoom: (code, nickname, rejoinToken) =>
+        connection.invoke("RejoinRoom", code, nickname, rejoinToken || null),
       /** raceQuestionIndex: the question index in race mode, otherwise null. */
       submitAnswer: (optionIndex, raceQuestionIndex) =>
         connection.invoke("SubmitAnswer", optionIndex, raceQuestionIndex),
       /** Multi-select: all chosen option indexes at once. */
       submitChoices: (optionIndexes, raceQuestionIndex) =>
         connection.invoke("SubmitChoices", optionIndexes, raceQuestionIndex),
+      /** Code output / word cloud: the typed text. */
+      submitText: (text, raceQuestionIndex) => connection.invoke("SubmitText", text, raceQuestionIndex),
       usePowerUp: (powerUpId, targetNickname) =>
         connection.invoke("UsePowerUp", powerUpId, targetNickname),
       listRaceDisruptTargets: () => connection.invoke("ListAsyncDisruptTargets"),

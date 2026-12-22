@@ -38,6 +38,10 @@
         return;
       }
       items.forEach((r) => {
+        if (r.kind === "poll" || r.kind === "wordcloud") {
+          reviewList.appendChild(renderUnscoredReview(r));
+          return;
+        }
         const pct =
           r.answeredCount > 0 ? Math.round((100 * r.correctCount) / r.answeredCount) + " %" : "—";
         const block = document.createElement("article");
@@ -68,17 +72,60 @@
         const ihkPts = r.ihkPoints ? `<span class="muted"> · ${r.ihkPoints} IHK-Pkte</span>` : "";
         block.innerHTML = `
       <h4><span class="review-num">${r.index + 1}.</span> <span class="review-qtext"></span></h4>
-      <p class="muted">${pct} richtig · ${r.answeredCount} von ${r.playerCount} geantwortet${r.kind === "multi" ? " · Mehrfachauswahl" : r.kind === "order" ? " · Sortieren" : ""}${ihkPts}</p>
+      <p class="muted">${pct} richtig · ${r.answeredCount} von ${r.playerCount} geantwortet${r.kind === "multi" ? " · Mehrfachauswahl" : r.kind === "order" ? " · Sortieren" : r.kind === "text" ? " · Code-Output" : ""}${ihkPts}</p>
       <div class="tag-row">${tags}</div>
       <ol class="options review-options">${opts}</ol>
       ${expl}`;
         shared.renderRichText(block.querySelector(".review-qtext"), r.text);
+        if (r.kind === "text" && r.textAnswers?.length) {
+          const typed = document.createElement("div");
+          shared.renderTypedAnswers(typed, r.textAnswers);
+          block.querySelector(".review-options").insertAdjacentElement("afterend", typed);
+        }
         if (r.explanation) {
           shared.renderRichText(block.querySelector(".explanation-body"), r.explanation);
         }
         reviewList.appendChild(block);
       });
       reviewEl.classList.remove("hidden");
+    }
+
+    /** Poll / word cloud review: distribution or cloud, no "richtig". */
+    function renderUnscoredReview(r) {
+      const block = document.createElement("article");
+      block.className = "review-item";
+      const label = r.kind === "poll" ? "Umfrage" : "Wortwolke";
+      block.innerHTML = `
+      <h4><span class="review-num">${r.index + 1}.</span> <span class="review-qtext"></span></h4>
+      <p class="muted">${label} · ${r.answeredCount} von ${r.playerCount} geantwortet · ohne Punkte</p>
+      <div class="review-body"></div>`;
+      shared.renderRichText(block.querySelector(".review-qtext"), r.text);
+      const body = block.querySelector(".review-body");
+      if (r.kind === "poll") {
+        const total = (r.counts || []).reduce((n, c) => n + c, 0);
+        const list = document.createElement("ol");
+        list.className = "options review-options";
+        (r.options || []).forEach((opt, i) => {
+          const count = (r.counts && r.counts[i]) || 0;
+          const li = document.createElement("li");
+          li.className = "is-poll";
+          li.style.setProperty("--poll-pct", `${total > 0 ? Math.round((100 * count) / total) : 0}%`);
+          li.innerHTML = `<span class="opt-index">${i + 1}</span> <span class="opt-text"></span> <span class="muted">× ${count}</span>`;
+          li.querySelector(".opt-text").textContent = opt;
+          list.appendChild(li);
+        });
+        body.appendChild(list);
+      } else {
+        shared.renderWordCloud(body, r.textAnswers);
+      }
+      if (r.explanation) {
+        const expl = document.createElement("div");
+        expl.className = "explanation";
+        expl.innerHTML = "<strong>Erklärung:</strong> <span class=\"explanation-body\"></span>";
+        shared.renderRichText(expl.querySelector(".explanation-body"), r.explanation);
+        block.appendChild(expl);
+      }
+      return block;
     }
 
     /** A new question starts: hide everything from the previous round. */

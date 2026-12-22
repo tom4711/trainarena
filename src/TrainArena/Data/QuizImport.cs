@@ -23,7 +23,8 @@ public sealed record ImportedQuestion(
     string? Explanation = null,
     IReadOnlyList<string>? Tags = null,
     int Points = 0,
-    IReadOnlyList<int>? CorrectIndexes = null);
+    IReadOnlyList<int>? CorrectIndexes = null,
+    bool IgnoreCase = false);
 
 /// <summary>
 /// Parses TrainArena CSV / Kahoot CSV or JSON quiz packs into questions.
@@ -101,9 +102,16 @@ public static class QuizImport
 
             List<int>? correctIndexes = null;
             int correctIndex;
-            if (kind == QuestionDisplayKind.Ordering)
+            if (kind is QuestionDisplayKind.Ordering or QuestionDisplayKind.Text
+                or QuestionDisplayKind.Poll or QuestionDisplayKind.WordCloud)
             {
-                correctIndex = 0; // the option order is the solution
+                // Ordering: the option order is the solution. Code output: all options are accepted
+                // answers. Poll / word cloud: no right answer.
+                correctIndex = 0;
+                if (kind == QuestionDisplayKind.WordCloud)
+                {
+                    filled = [];
+                }
             }
             else if (kind == QuestionDisplayKind.MultiSelect)
             {
@@ -179,6 +187,7 @@ public static class QuizImport
             Explanation = QuizRules.NormalizeExplanation(q.Explanation),
             Tags = QuestionTags.NormalizeStorage(q.Tags),
             Points = QuizRules.NormalizePoints(q.Points),
+            IgnoreCase = q.DisplayKind == QuestionDisplayKind.Text && q.IgnoreCase,
             CorrectIndexes = q.DisplayKind == QuestionDisplayKind.MultiSelect && q.CorrectIndexes is { Count: > 0 }
                 ? QuizRules.FormatIndexes(q.CorrectIndexes)
                 : null,

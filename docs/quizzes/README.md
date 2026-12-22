@@ -44,6 +44,6 @@ Import im Editor unter einem Quiz: **Import CSV / JSON**.
 }
 ```
 
-`displayKind`: `mc` (Default), `trueFalse` oder `multi` (Mehrfachauswahl, richtige Optionen in `correctIndexes`; gewertet wird nur die exakt richtige Auswahl) oder `order` (Sortieren: 3–6 Optionen in richtiger Reihenfolge, im Spiel gemischt). Bilder max. 2 MB (JPEG/PNG/WebP/GIF).
+`displayKind`: `mc` (Default), `trueFalse` oder `multi` (Mehrfachauswahl, richtige Optionen in `correctIndexes`; gewertet wird nur die exakt richtige Auswahl) `order` (Sortieren: 3–6 Optionen in richtiger Reihenfolge, im Spiel gemischt), `text` (Code-Output: `options` = akzeptierte Antworten, exakt bzw. mit `"ignoreCase": true`), `poll` (Umfrage, ohne Punkte) oder `wordcloud` (Wortwolke, ohne `options`, ohne Punkte). Bilder max. 2 MB (JPEG/PNG/WebP/GIF).
 
 Optional: `explanation`, `tags` (Themen-Filter beim Host), `points` (IHK-Gewicht im Prüfungsmodus; 0 = gleichmäßig, Summe der gespielten Fragen wird auf 100 normiert).

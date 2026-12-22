@@ -697,3 +697,32 @@ button.secondary {
   border-style: solid;
   background: color-mix(in srgb, currentColor 18%, transparent);
 }
+
+/* Host paused the question */
+.is-paused { font-style: italic; opacity: 0.8; }
+
+/* Typed answers (code output, word cloud) */
+.typed-answer {
+  display: grid;
+  gap: 0.6rem;
+}
+.typed-answer textarea,
+.typed-answer input {
+  width: 100%;
+  font: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.1rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid var(--panel-border, #ccd);
+  background: var(--panel-2, transparent);
+  color: inherit;
+  box-sizing: border-box;
+}
+.typed-answer input { font-family: inherit; }
+.answers .typed-answer { grid-column: 1 / -1; }
+.answers .typed-answer button {
+  justify-content: center;
+  background: var(--accent);
+  color: var(--accent-ink);
+}

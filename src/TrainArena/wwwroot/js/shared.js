@@ -233,6 +233,7 @@
       stop,
       /** New question: remember its window and start ticking. */
       begin(startedAtUtc, endsAtUtc) {
+        timerEl.classList.remove("is-paused");
         startedAt = new Date(startedAtUtc);
         endsAt = new Date(endsAtUtc);
         start();
@@ -246,7 +247,21 @@
       end(extraClasses = []) {
         stop();
         timerEl.textContent = "0s";
-        timerEl.classList.remove("is-urgent", "is-critical", ...extraClasses);
+        timerEl.classList.remove("is-urgent", "is-critical", "is-paused", ...extraClasses);
+      },
+      /** Host paused the question: freeze and show the time that is left. */
+      pause(remainingMs) {
+        stop();
+        timerEl.textContent = `Pausiert · ${Math.ceil(Math.max(0, remainingMs) / 1000)}s`;
+        timerEl.classList.remove("is-urgent", "is-critical");
+        timerEl.classList.add("is-paused");
+      },
+      /** Paused question continues with the shifted window from the server. */
+      resume(startedAtUtc, endsAtUtc) {
+        timerEl.classList.remove("is-paused");
+        startedAt = new Date(startedAtUtc);
+        endsAt = new Date(endsAtUtc);
+        start();
       },
     };
   }
@@ -261,12 +276,72 @@
   function kindLabel(kind) {
     if (kind === "multi") return "Mehrfachauswahl · mehrere Antworten möglich";
     if (kind === "order") return "Sortieren · in der richtigen Reihenfolge antippen";
+    if (kind === "text") return "Code-Output · Antwort eintippen";
+    if (kind === "poll") return "Umfrage · keine richtige Antwort, keine Punkte";
+    if (kind === "wordcloud") return "Wortwolke · ein Wort oder Begriff, keine Punkte";
     return "";
+  }
+
+  /** Polls and word clouds have no right answer and give no points. */
+  function isUnscoredKind(kind) {
+    return kind === "poll" || kind === "wordcloud";
+  }
+
+  /** Players type the answer instead of tapping an option. */
+  function isTypedKind(kind) {
+    return kind === "text" || kind === "wordcloud";
+  }
+
+  /** Word cloud: answers sized by how often they were typed (largest first, max. 30). */
+  function renderWordCloud(container, textAnswers) {
+    container.innerHTML = "";
+    container.className = "word-cloud";
+    const items = (textAnswers || []).filter((a) => a && a.text);
+    if (!items.length) {
+      container.innerHTML = '<p class="muted">Keine Antworten.</p>';
+      return;
+    }
+    const max = Math.max(...items.map((a) => a.count || 1));
+    items.forEach((a, i) => {
+      const word = document.createElement("span");
+      word.className = "word-cloud-word";
+      const weight = max <= 1 ? 0.5 : ((a.count || 1) - 1) / (max - 1);
+      word.style.fontSize = `${(1 + weight * 1.8).toFixed(2)}rem`;
+      word.style.setProperty("--word-hue", String((i * 47) % 360));
+      word.textContent = a.text;
+      word.title = `${a.count}×`;
+      container.appendChild(word);
+    });
+  }
+
+  /** Typed answers as a ranked list (code output: right ones marked). */
+  function renderTypedAnswers(container, textAnswers) {
+    container.innerHTML = "";
+    container.className = "typed-answers";
+    const items = textAnswers || [];
+    if (!items.length) return;
+    const title = document.createElement("p");
+    title.className = "muted";
+    title.textContent = "Häufigste Eingaben:";
+    const list = document.createElement("ul");
+    items.slice(0, 8).forEach((a) => {
+      const li = document.createElement("li");
+      li.className = a.correct ? "is-correct" : "is-wrong";
+      const code = document.createElement("code");
+      code.textContent = a.text;
+      li.append(a.correct ? "✓ " : "✗ ", code, ` × ${a.count}`);
+      list.appendChild(li);
+    });
+    container.append(title, list);
   }
 
   window.TrainArenaShared = {
     correctIndexesOf,
     kindLabel,
+    isUnscoredKind,
+    isTypedKind,
+    renderWordCloud,
+    renderTypedAnswers,
     escapeHtml,
     setTimerUrgency,
     renderBoardList,

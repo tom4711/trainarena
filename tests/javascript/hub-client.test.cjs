@@ -58,11 +58,20 @@ test("typed methods invoke the GameHub method names", async () => {
   await client.usePowerUp("disrupt", "Bob");
   await client.listRaceDisruptTargets();
   await client.createRoom("q", null, { enabled: false }, { enabled: false, tags: [] }, { enabled: true });
+  await client.rejoinHost("ABCD", "host-secret");
+  await client.rejoinRoom("ABCD", "Ada", undefined);
+  await client.pauseQuestion();
+  await client.resumeQuestion();
   assert.deepEqual(calls.map((c) => Array.from(c)), [
     ["SubmitAnswer", 2, null],
     ["SubmitChoices", [0, 2], 3],
     ["UsePowerUp", "disrupt", "Bob"],
     ["ListAsyncDisruptTargets"],
     ["CreateRoom", "q", null, { enabled: false }, { enabled: false, tags: [] }, { enabled: true }],
+    // Tokens are always sent (null when unknown): SignalR has no optional hub parameters.
+    ["RejoinHost", "ABCD", "host-secret"],
+    ["RejoinRoom", "ABCD", "Ada", null],
+    ["PauseQuestion"],
+    ["ResumeQuestion"],
   ]);
 });

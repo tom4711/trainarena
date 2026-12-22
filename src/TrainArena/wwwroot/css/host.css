@@ -906,11 +906,29 @@ a { color: var(--accent); }
 .quiz-row-actions {
   flex: 0 0 auto;
   margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
 }
-.quiz-row-actions button {
+.quiz-row-actions form {
+  margin: 0;
+}
+.quiz-row-actions button,
+.quiz-row-actions .button-link {
   min-height: 2.35rem;
   padding: 0.45rem 0.85rem;
   font-size: 0.9rem;
+}
+.button-link.secondary {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--panel-border);
+  font-weight: 700;
+  text-decoration: none;
 }
 
 button.danger {
@@ -1382,4 +1400,71 @@ button.danger:hover:not(:disabled) {
   hyphens: auto;
   overflow-wrap: break-word;
   min-width: 0;
+}
+
+/* Admin sign-in for other devices (/admin/login) */
+.admin-login .login-form {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 22rem;
+}
+
+/* Host pause (#pause): frozen clock */
+.timer.is-paused { color: var(--muted, inherit); font-style: italic; }
+.live-meta .btn-pause {
+  min-height: 2.35rem;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.9rem;
+}
+
+/* New question kinds: word cloud, poll bars, typed answers */
+.word-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.35rem 0.9rem;
+  padding: 1rem;
+  margin-top: 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  border: 1px solid var(--panel-border);
+}
+.word-cloud-word {
+  font-weight: 800;
+  line-height: 1.15;
+  color: color-mix(in srgb, hsl(var(--word-hue, 220) 70% 55%) 70%, var(--text));
+  overflow-wrap: anywhere;
+}
+.options li.is-poll {
+  background-image: linear-gradient(90deg,
+    color-mix(in srgb, var(--accent) 22%, transparent) var(--poll-pct, 0%),
+    transparent var(--poll-pct, 0%));
+}
+.poll-count {
+  margin-left: auto;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.options .typed-placeholder {
+  font-size: 1.05rem;
+  font-weight: 500;
+  list-style: none;
+  font-style: italic;
+}
+.typed-answers ul {
+  list-style: none;
+  padding: 0;
+  margin: 0.35rem 0 0;
+  display: grid;
+  gap: 0.25rem;
+}
+.typed-answers li.is-correct { color: var(--ok); }
+.typed-answers li.is-wrong { color: var(--danger); }
+.typed-answers code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--panel-2);
+  padding: 0.05rem 0.35rem;
+  border-radius: 4px;
+  color: var(--text);
 }

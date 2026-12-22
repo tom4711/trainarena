@@ -63,6 +63,7 @@ async function loadPlayer() {
   const elements = new Map();
   const messages = new Map();
   const calls = [];
+  let reconnectedHandler = async () => {};
   function element(id) {
     if (!elements.has(id)) elements.set(id, {
       value: id === "code" ? "ABCD" : id === "nickname" ? "Tester" : "",
@@ -77,7 +78,7 @@ async function loadPlayer() {
   const session = new Map();
   const connection = {
     on: (event, handler) => messages.set(event, handler),
-    onreconnected() {},
+    onreconnected: (handler) => { reconnectedHandler = handler; },
     start: () => Promise.resolve(),
     invoke: async (...args) => { calls.push(args); },
   };
@@ -88,6 +89,7 @@ async function loadPlayer() {
     sessionStorage: {
       getItem: (key) => session.get(key) ?? null,
       setItem: (key, value) => session.set(key, value),
+      removeItem: (key) => session.delete(key),
     },
     signalR: {
       HubConnectionBuilder: class {
@@ -111,7 +113,7 @@ async function loadPlayer() {
   }
   // Finish initial connection setup before simulating a user gesture.
   await new Promise(setImmediate);
-  return { ...env, events, messages, calls };
+  return { ...env, events, messages, calls, reconnected: () => reconnectedHandler() };
 }
 
 for (const gesture of ["click", "Enter"]) {
@@ -126,3 +128,12 @@ for (const gesture of ["click", "Enter"]) {
     assert.deepEqual(plays, [{ src: "/audio/sfx-correct.ogg", volume: 0.55 }]);
   });
 }
+
+test("player: rejoin after reconnect sends the token from Joined", async () => {
+  const { events, messages, calls, reconnected } = await loadPlayer();
+  await events.get("btn-join:click")();
+  messages.get("Joined")({ nickname: "Tester", rejoinToken: "tok-123" });
+  calls.length = 0;
+  await reconnected();
+  assert.deepEqual(Array.from(calls[0]), ["RejoinRoom", "ABCD", "Tester", "tok-123"]);
+});

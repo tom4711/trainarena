@@ -9,7 +9,7 @@ namespace TrainArena.Tests;
 public sealed class SchemaMigrationTests : IDisposable
 {
     private const string InitialCreate = "20261201205851_InitialCreate";
-    private static readonly string[] AllMigrations = [InitialCreate, "20261212221224_AddMultiSelect"];
+    private static readonly string[] AllMigrations = [InitialCreate, "20261212221224_AddMultiSelect", "20261219181829_AddTypedAndPollQuestions"];
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"ta-mig-{Guid.NewGuid():N}.db");
 
     public void Dispose()
@@ -40,6 +40,7 @@ public sealed class SchemaMigrationTests : IDisposable
             // EnsureCreated builds today's model; strip the columns added by later migrations so the
             // file looks like a real pre-#74 database (InitialCreate schema only).
             await db.Database.ExecuteSqlRawAsync("ALTER TABLE Questions DROP COLUMN CorrectIndexes;");
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE Questions DROP COLUMN IgnoreCase;");
             db.Quizzes.Add(new Quiz { Id = quizId, Title = "Alt" });
             await db.SaveChangesAsync();
         }

@@ -51,16 +51,23 @@
     $("async-scoreboard")?.classList.toggle("hidden", !active);
   }
 
-  function enterRoom(code) {
+  // Set while a reload/reconnect asks the server for the old room; a JoinError then means it is gone.
+  let rejoining = false;
+
+  function enterRoom(code, hostToken) {
     roomCode = code;
-    lobby.showRoom(code);
+    lobby.showRoom(code, hostToken);
     setup.lock();
     btnStart.classList.remove("hidden");
   }
 
   hub.on(HubEvents.RoomCreated, (msg) => {
+    rejoining = false;
+    lastFinished = null;
+    lastHostResults = null;
+    updateExportButton();
     results.clearReview();
-    enterRoom(msg.code);
+    enterRoom(msg.code, msg.hostToken);
     setup.updateStartButtonLabel();
     lobby.setStatus("0 Spieler verbunden — warte auf Beitritte…");
     // User just clicked „Raum erstellen“ — unlock + start BGM (autoplay policy).
@@ -70,6 +77,13 @@
   hub.on(HubEvents.LobbyState, (msg) => lobby.renderPlayers(msg));
 
   hub.on(HubEvents.JoinError, (msg) => {
+    if (rejoining) {
+      rejoining = false;
+      lobby.forgetRoom();
+      roomCode = "";
+      lobby.setStatus(`${msg.error || "Raum nicht mehr verfügbar"} — bitte Seite neu laden.`, "is-error");
+      return;
+    }
     lobby.setStatus(msg.error || "Fehler", "is-error");
     if (!roomCode && !setup.quizSelect.disabled) {
       setup.btnCreate.disabled = false;
@@ -111,7 +125,25 @@
   hub.on(HubEvents.AutoAdvanceScheduled, (msg) => results.onAutoAdvanceScheduled(msg));
   hub.on(HubEvents.AutoAdvanceCancelled, () => results.onAutoAdvanceCancelled());
 
+  // Results export: GameFinished (everyone) + HostResults (host only, per-player detail).
+  const btnExportResults = $("btn-export-results");
+  let lastFinished = null;
+  let lastHostResults = null;
+  function updateExportButton() {
+    btnExportResults?.classList.toggle("hidden", !(lastFinished && lastHostResults));
+  }
+  btnExportResults?.addEventListener("click", () => {
+    const { resultsCsv } = window.TrainArenaHost;
+    resultsCsv.download(resultsCsv.buildResultsCsv(lastFinished, lastHostResults), resultsCsv.fileName());
+  });
+  hub.on(HubEvents.HostResults, (msg) => {
+    lastHostResults = msg;
+    updateExportButton();
+  });
+
   hub.on(HubEvents.GameFinished, (msg) => {
+    lastFinished = msg;
+    updateExportButton();
     showLive();
     btnStart.classList.add("hidden");
     question.setArenaVisible(false);
@@ -119,6 +151,8 @@
     question.setProgress(msg.examMode ? "Prüfung beendet" : raceMode ? "Rennen beendet" : "Finale");
   });
 
+  hub.on(HubEvents.QuestionPaused, (msg) => question.onPaused(msg));
+  hub.on(HubEvents.QuestionResumed, (msg) => question.onResumed(msg));
   hub.on(HubEvents.PowerUpFx, (msg) => question.onPowerUpFx(msg));
   hub.on(HubEvents.ArenaEvent, (msg) => question.onArenaEvent(msg));
   hub.on(HubEvents.PowerUpUsed, (msg) => question.onPowerUpUsed(msg));
@@ -157,7 +191,7 @@
   hub.onReconnected(async () => {
     if (!roomCode) return;
     try {
-      await hub.rejoinHost(roomCode);
+      await hub.rejoinHost(roomCode, lobby.storedToken());
       lobby.setStatus("Wieder verbunden.", "is-ok");
     } catch (err) {
       lobby.setStatus(`Reconnect fehlgeschlagen: ${err}`, "is-error");
@@ -188,7 +222,9 @@
         return;
       }
       try {
-        await hub.rejoinHost(roomCode);
+        rejoining = true;
+        await hub.rejoinHost(roomCode, lobby.storedToken());
+        if (!roomCode) return; // JoinError: room gone or token rejected
         enterRoom(roomCode);
         lobby.setStatus("Wieder verbunden — warte auf Spieler…", "is-ok");
       } catch {

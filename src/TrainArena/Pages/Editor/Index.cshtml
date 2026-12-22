@@ -71,10 +71,17 @@
                             </div>
                         }
                     </div>
-                    <form method="post" asp-page-handler="Delete" class="quiz-row-actions">
-                        <input type="hidden" name="id" value="@quiz.Id" />
-                        <button type="submit" class="danger" onclick="return confirm('Quiz löschen?');">Löschen</button>
-                    </form>
+                    <div class="quiz-row-actions">
+                        <a class="button-link secondary" asp-page-handler="Export" asp-route-id="@quiz.Id" title="Als JSON-Quiz-Pack herunterladen (inkl. Bilder)">Exportieren</a>
+                        <form method="post" asp-page-handler="Duplicate">
+                            <input type="hidden" name="id" value="@quiz.Id" />
+                            <button type="submit" class="secondary">Duplizieren</button>
+                        </form>
+                        <form method="post" asp-page-handler="Delete">
+                            <input type="hidden" name="id" value="@quiz.Id" />
+                            <button type="submit" class="danger" onclick="return confirm('Quiz löschen?');">Löschen</button>
+                        </form>
+                    </div>
                 </li>
             }
             </ul>

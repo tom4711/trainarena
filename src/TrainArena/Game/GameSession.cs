@@ -19,7 +19,8 @@ public sealed record RaceSubmitResult(
     int Total,
     StreakGrant? StreakGrant = null,
     IReadOnlyList<int>? CorrectIndexes = null,
-    QuestionKind Kind = QuestionKind.Single);
+    QuestionKind Kind = QuestionKind.Single,
+    IReadOnlyList<string>? AcceptedAnswers = null);
 
 /// <summary>
 /// In-memory state for one live room (aggregate root). All state changes happen under one lock;
@@ -51,6 +52,7 @@ public sealed class GameSession
     {
         Code = code;
         HostConnectionId = hostConnectionId;
+        HostToken = SessionTokens.New();
         QuizId = quizId;
         Mode = mode;
         _random = random ?? Random.Shared;
@@ -76,6 +78,12 @@ public sealed class GameSession
 
     public string Code { get; }
     public string HostConnectionId { get; private set; }
+
+    /// <summary>
+    /// Secret given only to the browser that created the room. The room code is shown on the
+    /// projector, so it cannot prove host ownership on its own (<see cref="TryRebindHost"/>).
+    /// </summary>
+    public string HostToken { get; }
     public Guid QuizId { get; }
     // Round state is written under _gate; the getters lock too, so readers never see torn
     // DateTimeOffset? values (Monitor is reentrant, so internal use under the lock is fine).
@@ -138,6 +146,18 @@ public sealed class GameSession
         lock (_gate)
         {
             return new RoundProgress(_questionIndex, _quizQuestions.Count, _questionIndex + 1 < _quizQuestions.Count);
+        }
+    }
+
+    /// <summary>Per player and question index (same indexes as <see cref="Review"/>): answered correctly?</summary>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<int, bool>> PlayerResults
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _review.PlayerResults();
+            }
         }
     }
 
@@ -230,9 +250,7 @@ public sealed class GameSession
                 .ToList();
             QuestionIndex = -1;
             _review.Reset();
-            _ihkPointsPerQuestion = ExamMode
-                ? IhkGrading.NormalizeToHundred(_quizQuestions.Select(q => q.Points).ToList())
-                : [];
+            _ihkPointsPerQuestion = ExamMode ? ExamWeights(_quizQuestions) : [];
         }
     }
 
@@ -278,9 +296,11 @@ public sealed class GameSession
                     return (false, GameError.NicknameTaken);
                 }
 
-                // Soft rejoin via JoinRoom after disconnect.
+                // Soft rejoin via JoinRoom after disconnect. The token rotates, so a browser that
+                // still holds the old one cannot take the slot back while this one is connected.
                 existing.ConnectionId = connectionId;
                 existing.IsConnected = true;
+                existing.RejoinToken = SessionTokens.New();
                 _powerUps.EnsureState(trimmed);
                 return (true, null);
             }
@@ -296,7 +316,12 @@ public sealed class GameSession
         }
     }
 
-    public (bool ok, GameError? error) TryRejoin(string nickname, string connectionId)
+    /// <summary>
+    /// Re-attach a player after a reconnect or reload. With the player's rejoin token this always
+    /// works. Without it (lost browser storage) only a player who is currently disconnected can be
+    /// reclaimed, so nobody can take over a classmate who is still playing.
+    /// </summary>
+    public (bool ok, GameError? error) TryRejoin(string nickname, string connectionId, string? rejoinToken = null)
     {
         var trimmed = nickname?.Trim() ?? "";
         if (trimmed.Length == 0)
@@ -312,15 +337,41 @@ public sealed class GameSession
                 return (false, GameError.UnknownNickname);
             }
 
+            var tokenMatches = SessionTokens.Matches(player.RejoinToken, rejoinToken);
+            if (!tokenMatches && player.IsConnected && player.ConnectionId != connectionId)
+            {
+                return (false, GameError.NicknameTaken);
+            }
+
             player.ConnectionId = connectionId;
             player.IsConnected = true;
+            if (!tokenMatches)
+            {
+                player.RejoinToken = SessionTokens.New();
+            }
+
             _powerUps.EnsureState(trimmed);
             return (true, null);
         }
     }
 
-    public bool TryRebindHost(string connectionId)
+    /// <summary>The player's current rejoin token (sent only to that player's connection).</summary>
+    public string? RejoinTokenFor(string nickname)
     {
+        lock (_gate)
+        {
+            return FindPlayerByNickname(nickname?.Trim() ?? "")?.RejoinToken;
+        }
+    }
+
+    /// <summary>Move the host role to a new connection; requires <see cref="HostToken"/>.</summary>
+    public bool TryRebindHost(string connectionId, string? hostToken)
+    {
+        if (!SessionTokens.Matches(HostToken, hostToken))
+        {
+            return false;
+        }
+
         lock (_gate)
         {
             HostConnectionId = connectionId;
@@ -372,14 +423,20 @@ public sealed class GameSession
     {
         ArgumentNullException.ThrowIfNull(question);
         var n = question.Options.Length;
-        if (n is < 2 or > 6)
+        var (min, max) = question.Kind switch
+        {
+            QuestionKind.WordCloud => (0, 0),
+            QuestionKind.Text => (1, 6), // accepted answers
+            _ => (2, 6),
+        };
+        if (n < min || n > max)
         {
             return (false, GameError.OptionsRange);
         }
 
-        if (question.CorrectIndexes.Count == 0
+        if (question.IsScored && question.CorrectIndexes.Count == 0
             || question.CorrectIndexes.Any(i => i < 0 || i >= n)
-            || question.CorrectIndex < 0 || question.CorrectIndex >= n)
+            || (question.IsScored && (question.CorrectIndex < 0 || question.CorrectIndex >= n)))
         {
             return (false, GameError.InvalidCorrectIndex);
         }
@@ -425,6 +482,11 @@ public sealed class GameSession
                 return (false, GameError.NoActiveQuestion, 0);
             }
 
+            if (_round.IsPaused)
+            {
+                return (false, GameError.QuestionPaused, 0);
+            }
+
             if (serverUtc > _round.EndsAtUtc.Value)
             {
                 return (false, GameError.QuestionEnded, 0);
@@ -447,6 +509,13 @@ public sealed class GameSession
                 return (false, invalid, 0);
             }
 
+            if (!question.IsScored)
+            {
+                // Poll / word cloud: no points, power-ups (Double, Störimpuls) stay for the next question.
+                _round.RecordAnswer(player.Nickname, answer, countsAsCorrect: false);
+                return (true, null, 0);
+            }
+
             // Disrupted answers never score and do not count for streak.
             var countsAsCorrect = correct && !_powerUps.IsDisrupted(player.Nickname);
             _round.RecordAnswer(player.Nickname, answer, countsAsCorrect);
@@ -459,6 +528,60 @@ public sealed class GameSession
 
             player.Score += points;
             return (true, null, points);
+        }
+    }
+
+    /// <summary>Time left while the active question is paused; null when nothing is paused.</summary>
+    public TimeSpan? PausedRemaining
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _phase == GamePhase.QuestionActive && _round.IsPaused
+                    ? _round.EndsAtUtc!.Value - _round.PausedAtUtc!.Value
+                    : null;
+            }
+        }
+    }
+
+    /// <summary>Host pauses the running question (classic and exam rooms, not races).</summary>
+    public (bool ok, GameError? error, TimeSpan remaining) TryPauseQuestion(string hostConnectionId, DateTimeOffset nowUtc)
+    {
+        lock (_gate)
+        {
+            if (!IsHost(hostConnectionId))
+            {
+                return (false, GameError.HostOnly, TimeSpan.Zero);
+            }
+
+            if (_phase != GamePhase.QuestionActive || _round.Question is null || _round.IsPaused
+                || _round.EndsAtUtc is null || nowUtc >= _round.EndsAtUtc.Value)
+            {
+                return (false, GameError.PauseNotPossible, TimeSpan.Zero);
+            }
+
+            return (true, null, _round.Pause(nowUtc));
+        }
+    }
+
+    /// <summary>Continue a paused question; returns the shifted question window.</summary>
+    public (bool ok, GameError? error, ActiveQuestion? active) TryResumeQuestion(string hostConnectionId, DateTimeOffset nowUtc)
+    {
+        lock (_gate)
+        {
+            if (!IsHost(hostConnectionId))
+            {
+                return (false, GameError.HostOnly, null);
+            }
+
+            if (_phase != GamePhase.QuestionActive || !_round.IsPaused)
+            {
+                return (false, GameError.PauseNotPossible, null);
+            }
+
+            _round.Resume(nowUtc);
+            return (true, null, GetActiveQuestion());
         }
     }
 
@@ -502,6 +625,7 @@ public sealed class GameSession
         var question = _round.Question;
         var grants = RevealCurrentQuestion();
         _phase = GamePhase.Leaderboard;
+        var stat = _review.Snapshot().LastOrDefault();
         return new QuestionClosed(
             question.CorrectIndex,
             _questionIndex,
@@ -509,7 +633,10 @@ public sealed class GameSession
             ExamMode ? null : question.Explanation,
             grants,
             question.CorrectIndexes,
-            question.Kind);
+            question.Kind,
+            question.Kind == QuestionKind.Text ? question.Options : null,
+            question.IsScored ? null : stat?.Counts,
+            question.IsTyped ? stat?.TextAnswers : null);
     }
 
     public (bool ok, GameError? error) TryFinish()
@@ -729,11 +856,17 @@ public sealed class GameSession
                 return RaceSubmitFail(invalid.Value);
             }
 
+            if (!question.IsScored)
+            {
+                _review.RecordRaceAnswer(player.Nickname, question, answer);
+                return AdvanceRacePlayer(player.Nickname, race, question, nowUtc, 0, correct: false, countsAsCorrect: false);
+            }
+
             var countsAsCorrect = correct && !_powerUps.IsDisrupted(player.Nickname);
             var startedAt = race.QuestionStartedAtUtc ?? nowUtc;
             var points = ScoreAnswer(player.Nickname, countsAsCorrect, nowUtc, startedAt, RaceTrack.TimeLimit(question));
             player.Score += points;
-            _review.RecordRaceAnswer(question, answer);
+            _review.RecordRaceAnswer(player.Nickname, question, answer);
 
             return AdvanceRacePlayer(player.Nickname, race, question, nowUtc, points, correct, countsAsCorrect);
         }
@@ -762,7 +895,10 @@ public sealed class GameSession
             var question = race.Current!;
 
             // Consume one-shot effects (Double, Disrupt) exactly as a wrong answer would.
-            _ = _powerUps.ApplyScoreModifiers(nickname, 0, ExamMode);
+            if (question.IsScored)
+            {
+                _ = _powerUps.ApplyScoreModifiers(nickname, 0, ExamMode);
+            }
 
             var result = AdvanceRacePlayer(
                 nickname,
@@ -786,12 +922,26 @@ public sealed class GameSession
     private PlayerInfo? FindConnectedPlayer(string connectionId) =>
         _players.FirstOrDefault(p => p.ConnectionId == connectionId && p.IsConnected);
 
+    /// <summary>IHK points per question; polls and word clouds get none and do not dilute the rest.</summary>
+    private static int[] ExamWeights(IReadOnlyList<QuizQuestion> questions)
+    {
+        var scored = questions.Select((q, i) => (q, i)).Where(x => x.q.IsScored).ToList();
+        var normalized = IhkGrading.NormalizeToHundred(scored.Select(x => x.q.Points).ToList());
+        var result = new int[questions.Count];
+        for (var k = 0; k < scored.Count; k++)
+        {
+            result[scored[k].i] = normalized[k];
+        }
+
+        return result;
+    }
+
     private int IhkPointsAt(int index) =>
         index >= 0 && index < _ihkPointsPerQuestion.Length ? _ihkPointsPerQuestion[index] : 0;
 
     private bool CanEndQuestionNow(DateTimeOffset nowUtc)
     {
-        if (_phase != GamePhase.QuestionActive || _round.EndsAtUtc is null)
+        if (_phase != GamePhase.QuestionActive || _round.EndsAtUtc is null || _round.IsPaused)
         {
             return false;
         }
@@ -808,13 +958,20 @@ public sealed class GameSession
             _review.CaptureQuestion(
                 QuestionIndex,
                 _round.Question,
-                _round.Answers.ToList(),
+                new Dictionary<string, PlayerAnswer>(_round.AnswersByPlayer, StringComparer.OrdinalIgnoreCase),
                 _players.Count(p => p.IsConnected),
                 IhkPointsAt(QuestionIndex));
         }
 
-        _powerUps.ClearDoubleForAll();
         var grants = new List<StreakGrant>();
+        if (_round.Question is { IsScored: false })
+        {
+            // Polls and word clouds neither extend nor break a streak, and Double stays armed.
+            _round.ForgetCorrectness();
+            return grants;
+        }
+
+        _powerUps.ClearDoubleForAll();
         foreach (var player in _players)
         {
             var grant = _powerUps.AdvanceStreak(player.Nickname, _round.AnsweredCorrectly(player.Nickname));
@@ -918,7 +1075,7 @@ public sealed class GameSession
         bool countsAsCorrect)
     {
         _powerUps.ResetPlayerForNextQuestion(nickname);
-        var streakGrant = _powerUps.AdvanceStreak(nickname, countsAsCorrect);
+        var streakGrant = answeredQuestion.IsScored ? _powerUps.AdvanceStreak(nickname, countsAsCorrect) : null;
 
         var (nextQuestion, nextStartedAtUtc, nextEndsAtUtc) = _race.Advance(race, nowUtc);
         var playerFinished = race.Finished;
@@ -941,7 +1098,8 @@ public sealed class GameSession
             Total: race.Order.Count,
             StreakGrant: streakGrant,
             CorrectIndexes: answeredQuestion.CorrectIndexes,
-            Kind: answeredQuestion.Kind);
+            Kind: answeredQuestion.Kind,
+            AcceptedAnswers: answeredQuestion.Kind == QuestionKind.Text ? answeredQuestion.Options : null);
     }
 
     private bool TryFinishRaceIfAllPlayersDone()
