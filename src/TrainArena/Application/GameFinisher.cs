@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using TrainArena.Game;
 
 namespace TrainArena.Application;
@@ -8,17 +9,20 @@ public sealed partial class GameFinisher
     private readonly GameSessionStore _sessions;
     private readonly RoomNotifier _notifier;
     private readonly RoomScheduler _scheduler;
+    private readonly TimeSpan _retention;
     private readonly ILogger<GameFinisher> _logger;
 
     public GameFinisher(
         GameSessionStore sessions,
         RoomNotifier notifier,
         RoomScheduler scheduler,
+        IOptions<RoomRetentionOptions> options,
         ILogger<GameFinisher> logger)
     {
         _sessions = sessions;
         _notifier = notifier;
         _scheduler = scheduler;
+        _retention = options.Value.Retention;
         _logger = logger;
     }
 
@@ -37,7 +41,7 @@ public sealed partial class GameFinisher
     {
         LogGameFinished(code);
         _scheduler.CancelGameplay(code);
-        _scheduler.ScheduleCleanup(code, RoomScheduler.FinishedRetention, _ =>
+        _scheduler.ScheduleCleanup(code, _retention, _ =>
         {
             _sessions.Remove(code);
             LogRoomRemoved(code);

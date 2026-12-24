@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using TrainArena.Game;
 
 namespace TrainArena.Application;
@@ -9,19 +10,18 @@ namespace TrainArena.Application;
 /// </summary>
 public sealed partial class AbandonedRoomSweeper
 {
-    /// <summary>How long an empty room stays available for a reconnect.</summary>
-    public static readonly TimeSpan Retention = TimeSpan.FromMinutes(30);
-
     private readonly GameSessionStore _sessions;
     private readonly RoomScheduler _scheduler;
     private readonly TimeProvider _time;
+    private readonly TimeSpan _retention;
     private readonly ILogger<AbandonedRoomSweeper> _logger;
     private readonly Dictionary<GameSession, DateTimeOffset> _emptySince = [];
 
-    public AbandonedRoomSweeper(GameSessionStore sessions, RoomScheduler scheduler, TimeProvider time, ILogger<AbandonedRoomSweeper> logger)
+    public AbandonedRoomSweeper(GameSessionStore sessions, RoomScheduler scheduler, IOptions<RoomRetentionOptions> options, TimeProvider time, ILogger<AbandonedRoomSweeper> logger)
     {
         _sessions = sessions;
         _scheduler = scheduler;
+        _retention = options.Value.Retention;
         _time = time;
         _logger = logger;
     }
@@ -47,7 +47,7 @@ public sealed partial class AbandonedRoomSweeper
                 continue;
             }
 
-            if (now - since < Retention)
+            if (now - since < _retention)
             {
                 continue;
             }

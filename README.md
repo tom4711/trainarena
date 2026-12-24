@@ -65,6 +65,19 @@ Azubis sind im selben Netz wie der Host-Rechner. Deshalb gilt:
 - Der Raumcode allein reicht nicht, um den Host zu übernehmen: Host und Spieler bekommen beim Beitritt ein geheimes Token, das beim Neuladen oder Reconnect mitgeschickt wird. Ein verbundener Spieler kann nicht unter seinem Nickname „gekapert“ werden; ein getrennter Spieler kann seinen Platz auch ohne Token zurückholen.
 - **Docker:** Im Container sieht jeder Zugriff „fremd“ aus. Ohne PIN bleibt der Host dort deshalb für alle offen (mit Warnung im Startlog) — für den Unterricht `TRAINARENA_ADMIN_PIN` in `docker-compose.yml` setzen.
 
+### Einstellungen
+
+Alles ist optional. Kurznamen gibt es nur als Umgebungsvariable; die Optionen im Abschnitt `TrainArena` lassen sich in `appsettings.json` oder als Umgebungsvariable `TrainArena__<Name>` setzen und haben Vorrang vor dem Kurznamen. Bei einem ungültigen Wert startet die App nicht und nennt die Einstellung.
+
+| Umgebungsvariable | Option in `TrainArena` | Standard | Bedeutung |
+|-------------------|------------------------|----------|-----------|
+| `TRAINARENA_ADMIN_PIN` | `AdminPin` | keine | PIN für Host und Editor auf anderen Geräten, mindestens **4** Zeichen |
+| `TRAINARENA_DB` | `Database` | `trainarena.db` im Datenordner | Pfad der SQLite-Datei |
+| `TRAINARENA_KEYS` | `KeyDirectory` | Standard von ASP.NET Core | Ordner für die Schlüssel, die Editor-Formulare absichern (im Docker-Image `/data/keys`) |
+| – | `AdminOpenWithoutPin` | `false`, im Container `true` | Host und Editor ohne PIN für alle Geräte öffnen |
+| – | `RoomRetentionMinutes` | `30` | Wie lange beendete und verlassene Räume wieder aufrufbar bleiben (1–1440 Minuten) |
+| `ASPNETCORE_URLS` | – (`urls`) | `http://0.0.0.0:5175` | Adresse und Port; ist der Port belegt, nimmt die App den nächsten freien |
+
 ### Daten
 
 Quizzes liegen in SQLite (`trainarena.db` neben der App, EF Core). Beim ersten Start wird **Ausbildung Basics** geseedet. Fragebilder unter `wwwroot/uploads/` (max. **2 MB**, JPEG/PNG/WebP/GIF).
