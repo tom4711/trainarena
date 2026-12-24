@@ -5,14 +5,13 @@ using Microsoft.Extensions.DependencyInjection;
 using TrainArena.Contracts;
 using TrainArena.Data;
 using TrainArena.Data.Entities;
+using TrainArena.Game;
 
 namespace TrainArena.Tests;
 
 public class AutoAdvanceHubTests : IClassFixture<FakeClockWebAppFactory>
 {
     /// <summary>Real time to let timer callbacks that the fake clock released deliver their messages.</summary>
-    private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(300);
-
     private readonly FakeClockWebAppFactory _factory;
 
     public AutoAdvanceHubTests(FakeClockWebAppFactory factory)
@@ -25,10 +24,10 @@ public class AutoAdvanceHubTests : IClassFixture<FakeClockWebAppFactory>
     {
         var quizId = await SeedSingleQuestionQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var player = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var player = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -40,9 +39,9 @@ public class AutoAdvanceHubTests : IClassFixture<FakeClockWebAppFactory>
 
         await player.InvokeAsync("JoinRoom", room.Code, "Azubi1");
 
-        var q1 = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
-        var scheduled = WaitFor<AutoAdvanceScheduledMessage>(player, "AutoAdvanceScheduled");
-        var board = WaitFor<LeaderboardMessage>(player, "Leaderboard");
+        var q1 = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var scheduled = player.WaitFor<AutoAdvanceScheduledMessage>("AutoAdvanceScheduled");
+        var board = player.WaitFor<LeaderboardMessage>("Leaderboard");
 
         await host.InvokeAsync("StartGame");
         await q1;
@@ -58,10 +57,10 @@ public class AutoAdvanceHubTests : IClassFixture<FakeClockWebAppFactory>
     {
         var quizId = await SeedTwoQuestionQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var player = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var player = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -73,9 +72,9 @@ public class AutoAdvanceHubTests : IClassFixture<FakeClockWebAppFactory>
 
         await player.InvokeAsync("JoinRoom", room.Code, "Azubi1");
 
-        var q1 = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
-        var scheduled = WaitFor<AutoAdvanceScheduledMessage>(player, "AutoAdvanceScheduled");
-        var board1 = WaitFor<LeaderboardMessage>(player, "Leaderboard");
+        var q1 = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var scheduled = player.WaitFor<AutoAdvanceScheduledMessage>("AutoAdvanceScheduled");
+        var board1 = player.WaitFor<LeaderboardMessage>("Leaderboard");
 
         await host.InvokeAsync("StartGame");
         await q1;
@@ -83,7 +82,7 @@ public class AutoAdvanceHubTests : IClassFixture<FakeClockWebAppFactory>
         await board1;
         await scheduled;
 
-        var q2 = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
+        var q2 = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
         _factory.Clock.Advance(TimeSpan.FromSeconds(3));
 
         var second = await q2;
@@ -95,29 +94,24 @@ public class AutoAdvanceHubTests : IClassFixture<FakeClockWebAppFactory>
     {
         var quizId = await SeedTwoQuestionQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var player = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var player = await _factory.ConnectAsync();
 
-        var autoAdvanceScheduled = false;
-        player.On<JsonElement>("AutoAdvanceScheduled", _ => autoAdvanceScheduled = true);
-
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync("CreateRoom", quizId, null, null, null, null);
         var room = await roomCreated;
 
         await player.InvokeAsync("JoinRoom", room.Code, "Azubi1");
 
-        var q1 = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
-        var board1 = WaitFor<LeaderboardMessage>(player, "Leaderboard");
+        var q1 = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var board1 = player.WaitFor<LeaderboardMessage>("Leaderboard");
 
         await host.InvokeAsync("StartGame");
         await q1;
         await player.InvokeAsync("SubmitAnswer", 0, null);
         await board1;
 
-        _factory.Clock.Advance(TimeSpan.FromSeconds(10));
-        await Task.Delay(Settle);
-        Assert.False(autoAdvanceScheduled);
+        AssertStaysOn(room.Code, GamePhase.Leaderboard, questionIndex: 0);
     }
 
     [Fact]
@@ -125,10 +119,10 @@ public class AutoAdvanceHubTests : IClassFixture<FakeClockWebAppFactory>
     {
         var quizId = await SeedTwoQuestionQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var player = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var player = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -140,9 +134,9 @@ public class AutoAdvanceHubTests : IClassFixture<FakeClockWebAppFactory>
 
         await player.InvokeAsync("JoinRoom", room.Code, "Azubi1");
 
-        var q1 = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
-        var scheduled = WaitFor<AutoAdvanceScheduledMessage>(player, "AutoAdvanceScheduled");
-        var board1 = WaitFor<LeaderboardMessage>(player, "Leaderboard");
+        var q1 = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var scheduled = player.WaitFor<AutoAdvanceScheduledMessage>("AutoAdvanceScheduled");
+        var board1 = player.WaitFor<LeaderboardMessage>("Leaderboard");
 
         await host.InvokeAsync("StartGame");
         await q1;
@@ -150,20 +144,15 @@ public class AutoAdvanceHubTests : IClassFixture<FakeClockWebAppFactory>
         await board1;
         await scheduled;
 
-        var cancelled = WaitFor<AutoAdvanceCancelledMessage>(player, "AutoAdvanceCancelled");
-        var q2 = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
+        var cancelled = player.WaitFor<AutoAdvanceCancelledMessage>("AutoAdvanceCancelled");
+        var q2 = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
 
         await host.InvokeAsync("NextQuestion");
         await cancelled;
         var second = await q2;
         Assert.Equal(1, second.Index);
 
-        var extraQuestionStarted = false;
-        player.On<JsonElement>("QuestionStarted", _ => extraQuestionStarted = true);
-
-        _factory.Clock.Advance(TimeSpan.FromSeconds(4));
-        await Task.Delay(Settle);
-        Assert.False(extraQuestionStarted);
+        AssertStaysOn(room.Code, GamePhase.QuestionActive, questionIndex: 1);
     }
 
     [Fact]
@@ -171,10 +160,10 @@ public class AutoAdvanceHubTests : IClassFixture<FakeClockWebAppFactory>
     {
         var quizId = await SeedTwoQuestionQuizAsync();
 
-        var host = await ConnectAsync();
-        await using var player = await ConnectAsync();
+        var host = await _factory.ConnectAsync();
+        await using var player = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -186,9 +175,9 @@ public class AutoAdvanceHubTests : IClassFixture<FakeClockWebAppFactory>
 
         await player.InvokeAsync("JoinRoom", room.Code, "Azubi1");
 
-        var q1 = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
-        var scheduled = WaitFor<AutoAdvanceScheduledMessage>(player, "AutoAdvanceScheduled");
-        var board1 = WaitFor<LeaderboardMessage>(player, "Leaderboard");
+        var q1 = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var scheduled = player.WaitFor<AutoAdvanceScheduledMessage>("AutoAdvanceScheduled");
+        var board1 = player.WaitFor<LeaderboardMessage>("Leaderboard");
 
         await host.InvokeAsync("StartGame");
         await q1;
@@ -196,25 +185,20 @@ public class AutoAdvanceHubTests : IClassFixture<FakeClockWebAppFactory>
         await board1;
         await scheduled;
 
-        var cancelled = WaitFor<AutoAdvanceCancelledMessage>(player, "AutoAdvanceCancelled");
+        var cancelled = player.WaitFor<AutoAdvanceCancelledMessage>("AutoAdvanceCancelled");
         await host.StopAsync();
         await host.DisposeAsync();
         await cancelled;
 
-        var extraQuestionStarted = false;
-        player.On<JsonElement>("QuestionStarted", _ => extraQuestionStarted = true);
-
-        _factory.Clock.Advance(TimeSpan.FromSeconds(4));
-        await Task.Delay(Settle);
-        Assert.False(extraQuestionStarted);
+        AssertStaysOn(room.Code, GamePhase.Leaderboard, questionIndex: 0);
     }
 
     [Fact]
     public async Task CreateRoom_InvalidAutoAdvanceDelay_EmitsJoinError()
     {
-        await using var host = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
 
-        var joinError = WaitFor<JoinErrorMessage>(host, "JoinError");
+        var joinError = host.WaitFor<JoinErrorMessage>("JoinError");
         await host.InvokeAsync(
             "CreateRoom",
             SeedData.AusbildungBasicsQuizId,
@@ -227,102 +211,51 @@ public class AutoAdvanceHubTests : IClassFixture<FakeClockWebAppFactory>
         Assert.Contains("3", err.Error);
     }
 
+    /// <summary>No auto-advance timer is left, so the clock alone can never move the room on.</summary>
+    private void AssertStaysOn(string code, GamePhase phase, int questionIndex)
+    {
+        Assert.False(_factory.Services.GetRequiredService<RoomScheduler>().CancelAutoAdvance(code));
+        Assert.True(_factory.Services.GetRequiredService<GameSessionStore>().TryGet(code, out var session));
+        Assert.Equal((phase, questionIndex), (session.Phase, session.QuestionIndex));
+    }
+
     private async Task<Guid> SeedSingleQuestionQuizAsync()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var id = Guid.NewGuid();
-        db.Quizzes.Add(new Quiz
-        {
-            Id = id,
-            Title = "Auto-advance single",
-            Questions =
-            [
-                new Question
-                {
-                    Id = Guid.NewGuid(),
-                    QuizId = id,
-                    Text = "Only?",
-                    Option0 = "A",
-                    Option1 = "B",
-                    Option2 = "C",
-                    Option3 = "D",
-                    CorrectIndex = 0,
-                    TimeLimitSeconds = 30,
-                    SortOrder = 0
-                }
-            ]
-        });
-        await db.SaveChangesAsync();
-        return id;
+        return await _factory.SeedQuizAsync(
+            new Question
+            {
+                Text = "Only?",
+                Option0 = "A",
+                Option1 = "B",
+                Option2 = "C",
+                Option3 = "D",
+                CorrectIndex = 0,
+                TimeLimitSeconds = 30,
+            });
     }
 
     private async Task<Guid> SeedTwoQuestionQuizAsync()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var id = Guid.NewGuid();
-        db.Quizzes.Add(new Quiz
-        {
-            Id = id,
-            Title = "Auto-advance round",
-            Questions =
-            [
-                new Question
-                {
-                    Id = Guid.NewGuid(),
-                    QuizId = id,
-                    Text = "First?",
-                    Option0 = "A",
-                    Option1 = "B",
-                    Option2 = "C",
-                    Option3 = "D",
-                    CorrectIndex = 0,
-                    TimeLimitSeconds = 30,
-                    SortOrder = 0
-                },
-                new Question
-                {
-                    Id = Guid.NewGuid(),
-                    QuizId = id,
-                    Text = "Second?",
-                    Option0 = "A",
-                    Option1 = "B",
-                    Option2 = "C",
-                    Option3 = "D",
-                    CorrectIndex = 1,
-                    TimeLimitSeconds = 30,
-                    SortOrder = 1
-                }
-            ]
-        });
-        await db.SaveChangesAsync();
-        return id;
-    }
-
-    private async Task<HubConnection> ConnectAsync()
-    {
-        var server = _factory.Server;
-        var connection = new HubConnectionBuilder()
-            .WithUrl(
-                new Uri(server.BaseAddress!, "/hubs/game"),
-                options => options.HttpMessageHandlerFactory = _ => server.CreateHandler())
-            .Build();
-        await connection.StartAsync();
-        return connection;
-    }
-
-    private static Task<T> WaitFor<T>(HubConnection connection, string methodName)
-    {
-        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        connection.On<JsonElement>(methodName, payload =>
-        {
-            var value = payload.Deserialize<T>(TestJson.Web);
-            if (value is not null)
+        return await _factory.SeedQuizAsync(
+            new Question
             {
-                tcs.TrySetResult(value);
-            }
-        });
-        return tcs.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                Text = "First?",
+                Option0 = "A",
+                Option1 = "B",
+                Option2 = "C",
+                Option3 = "D",
+                CorrectIndex = 0,
+                TimeLimitSeconds = 30,
+            },
+            new Question
+            {
+                Text = "Second?",
+                Option0 = "A",
+                Option1 = "B",
+                Option2 = "C",
+                Option3 = "D",
+                CorrectIndex = 1,
+                TimeLimitSeconds = 30,
+            });
     }
 }

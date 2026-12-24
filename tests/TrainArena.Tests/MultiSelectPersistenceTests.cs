@@ -191,41 +191,31 @@ public class MultiSelectHubTests : IClassFixture<TrainArenaWebAppFactory>
     [Fact]
     public async Task SubmitChoices_over_signalr_scores_exact_set_and_reveals_all()
     {
-        Guid quizId;
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            quizId = Guid.NewGuid();
-            db.Quizzes.Add(new Quiz
+        var quizId = await _factory.SeedQuizAsync(
+            new Question
             {
-                Id = quizId,
-                Title = "Multi Hub",
-                Questions =
-                [
-                    new Question
-                    {
-                        Id = Guid.NewGuid(), QuizId = quizId, Text = "Werttypen?",
-                        Option0 = "int", Option1 = "string", Option2 = "bool",
-                        DisplayKind = QuestionDisplayKind.MultiSelect, CorrectIndex = 0, CorrectIndexes = "0,2",
-                        TimeLimitSeconds = 30, SortOrder = 0,
-                    },
-                ],
+                Text = "Werttypen?",
+                Option0 = "int",
+                Option1 = "string",
+                Option2 = "bool",
+                DisplayKind = QuestionDisplayKind.MultiSelect,
+                CorrectIndex = 0,
+                CorrectIndexes = "0,2",
+                TimeLimitSeconds = 30,
             });
-            await db.SaveChangesAsync();
-        }
 
-        await using var host = await ConnectAsync();
-        await using var player = await ConnectAsync();
-        var created = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        await using var host = await _factory.ConnectAsync();
+        await using var player = await _factory.ConnectAsync();
+        var created = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync("CreateRoom", quizId, null, null, null, null);
         var room = await created;
-        var joined = WaitFor<PlayerJoinedMessage>(host, "PlayerJoined");
+        var joined = host.WaitFor<PlayerJoinedMessage>("PlayerJoined");
         await player.InvokeAsync("JoinRoom", room.Code, "Multi1");
         await joined;
 
-        var started = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
-        var accepted = WaitFor<AnswerAcceptedMessage>(player, "AnswerAccepted");
-        var ended = WaitFor<QuestionEndedMessage>(host, "QuestionEnded");
+        var started = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var accepted = player.WaitFor<AnswerAcceptedMessage>("AnswerAccepted");
+        var ended = host.WaitFor<QuestionEndedMessage>("QuestionEnded");
         await host.InvokeAsync("StartGame");
         Assert.Equal("multi", (await started).Kind);
 
@@ -235,25 +225,5 @@ public class MultiSelectHubTests : IClassFixture<TrainArenaWebAppFactory>
         Assert.True(ack.Points > 0);
         var end = await ended;
         Assert.Equal(new[] { 0, 2 }, end.CorrectIndexes);
-    }
-
-    private async Task<HubConnection> ConnectAsync()
-    {
-        var conn = new HubConnectionBuilder()
-            .WithUrl(new Uri(_factory.Server.BaseAddress, "/hubs/game"), o =>
-            {
-                o.HttpMessageHandlerFactory = _ => _factory.Server.CreateHandler();
-            })
-            .Build();
-        await conn.StartAsync();
-        return conn;
-    }
-
-    private static Task<T> WaitFor<T>(HubConnection conn, string method)
-    {
-        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        conn.On<JsonElement>(method, payload =>
-            tcs.TrySetResult(payload.Deserialize<T>(TestJson.Web)!));
-        return tcs.Task.WaitAsync(TimeSpan.FromSeconds(10));
     }
 }

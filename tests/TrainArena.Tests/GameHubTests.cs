@@ -17,21 +17,21 @@ public class GameHubTests : IClassFixture<TrainArenaWebAppFactory>
     [Fact]
     public async Task CreateRoom_ThenJoin_BroadcastsLobbyStateToBothConnections()
     {
-        await using var host = await ConnectAsync();
-        await using var player = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var player = await _factory.ConnectAsync();
 
-        var hostRoomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
-        var hostLobby = WaitFor<LobbyStateMessage>(host, "LobbyState");
+        var hostRoomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
+        var hostLobby = host.WaitFor<LobbyStateMessage>("LobbyState");
 
         await host.InvokeAsync("CreateRoom", SeedData.AusbildungBasicsQuizId, null, null, null, null);
         var room = await hostRoomCreated;
         Assert.Matches("^[A-Z0-9]{6}$", room.Code);
         await hostLobby; // initial empty lobby for host
 
-        var hostPlayerJoined = WaitFor<PlayerJoinedMessage>(host, "PlayerJoined");
-        var hostLobbyAfterJoin = WaitFor<LobbyStateMessage>(host, "LobbyState");
-        var playerJoined = WaitFor<PlayerJoinedMessage>(player, "PlayerJoined");
-        var playerLobby = WaitFor<LobbyStateMessage>(player, "LobbyState");
+        var hostPlayerJoined = host.WaitFor<PlayerJoinedMessage>("PlayerJoined");
+        var hostLobbyAfterJoin = host.WaitFor<LobbyStateMessage>("LobbyState");
+        var playerJoined = player.WaitFor<PlayerJoinedMessage>("PlayerJoined");
+        var playerLobby = player.WaitFor<LobbyStateMessage>("LobbyState");
 
         await player.InvokeAsync("JoinRoom", room.Code, "Azubi1");
 
@@ -49,32 +49,5 @@ public class GameHubTests : IClassFixture<TrainArenaWebAppFactory>
         var hostSeenLobby = await hostLobbyAfterJoin;
         Assert.Equal(1, hostSeenLobby.ConnectedCount);
         Assert.Contains(hostSeenLobby.Players, p => p.Nickname == "Azubi1");
-    }
-
-    private async Task<HubConnection> ConnectAsync()
-    {
-        var server = _factory.Server;
-        var connection = new HubConnectionBuilder()
-            .WithUrl(
-                new Uri(server.BaseAddress!, "/hubs/game"),
-                options => options.HttpMessageHandlerFactory = _ => server.CreateHandler())
-            .Build();
-
-        await connection.StartAsync();
-        return connection;
-    }
-
-    private static Task<T> WaitFor<T>(HubConnection connection, string methodName)
-    {
-        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        connection.On<JsonElement>(methodName, payload =>
-        {
-            var value = payload.Deserialize<T>(TestJson.Web);
-            if (value is not null)
-            {
-                tcs.TrySetResult(value);
-            }
-        });
-        return tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
     }
 }

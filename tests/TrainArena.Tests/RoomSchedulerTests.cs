@@ -38,14 +38,10 @@ public class RoomSchedulerTests
             return Task.CompletedTask;
         }));
 
-        // The timers start on the thread pool, so keep the clock moving until one fires.
-        while (!first.Task.IsCompleted)
-        {
-            _clock.Advance(TimeSpan.FromSeconds(5));
-            await Task.Yield();
-        }
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        await first.Task.WaitAsync(Timeout);
 
-        // Marker timer: whatever was still due has fired before it.
+        // Whatever else was due has been started before this marker.
         var marker = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         scheduler.ScheduleCleanup("ABC123", TimeSpan.Zero, _ =>
         {

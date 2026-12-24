@@ -97,10 +97,10 @@ public class ExamModeHubTests : IClassFixture<TrainArenaWebAppFactory>
     {
         var quizId = await SeedExamQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var player = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var player = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -110,14 +110,14 @@ public class ExamModeHubTests : IClassFixture<TrainArenaWebAppFactory>
             null);
         var room = await roomCreated;
 
-        var joined = WaitFor<PlayerJoinedMessage>(host, "PlayerJoined");
+        var joined = host.WaitFor<PlayerJoinedMessage>("PlayerJoined");
         await player.InvokeAsync("JoinRoom", room.Code, "Prüfling");
         await joined;
 
-        var q1 = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
-        var a1 = WaitFor<AnswerAcceptedMessage>(player, "AnswerAccepted");
-        var end1 = WaitFor<QuestionEndedMessage>(player, "QuestionEnded");
-        var board1 = WaitFor<LeaderboardMessage>(player, "Leaderboard");
+        var q1 = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var a1 = player.WaitFor<AnswerAcceptedMessage>("AnswerAccepted");
+        var end1 = player.WaitFor<QuestionEndedMessage>("QuestionEnded");
+        var board1 = player.WaitFor<LeaderboardMessage>("Leaderboard");
 
         await host.InvokeAsync("StartGame");
         var first = await q1;
@@ -130,7 +130,7 @@ public class ExamModeHubTests : IClassFixture<TrainArenaWebAppFactory>
         Assert.Null(ended.Explanation); // exam: no mid-round explanation
         await board1;
 
-        var finished = WaitFor<GameFinishedMessage>(player, "GameFinished");
+        var finished = player.WaitFor<GameFinishedMessage>("GameFinished");
         await host.InvokeAsync("NextQuestion");
         var done = await finished;
 
@@ -160,72 +160,28 @@ public class ExamModeHubTests : IClassFixture<TrainArenaWebAppFactory>
 
     private async Task<Guid> SeedExamQuizAsync()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var id = Guid.NewGuid();
-        db.Quizzes.Add(new Quiz
-        {
-            Id = id,
-            Title = "Exam Tags",
-            Questions =
-            [
-                new Question
-                {
-                    Id = Guid.NewGuid(),
-                    QuizId = id,
-                    Text = "SQL?",
-                    Option0 = "Ja",
-                    Option1 = "Nein",
-                    CorrectIndex = 0,
-                    TimeLimitSeconds = 30,
-                    SortOrder = 0,
-                    Tags = "sql",
-                    Explanation = "SQL erklärt",
-                    Points = 2,
-                },
-                new Question
-                {
-                    Id = Guid.NewGuid(),
-                    QuizId = id,
-                    Text = "Netz?",
-                    Option0 = "Ja",
-                    Option1 = "Nein",
-                    CorrectIndex = 0,
-                    TimeLimitSeconds = 30,
-                    SortOrder = 1,
-                    Tags = "netzwerk",
-                    Explanation = "Netz erklärt",
-                    Points = 2,
-                },
-            ],
-        });
-        await db.SaveChangesAsync();
-        return id;
-    }
-
-    private async Task<HubConnection> ConnectAsync()
-    {
-        var server = _factory.Server;
-        var connection = new HubConnectionBuilder()
-            .WithUrl(
-                new Uri(server.BaseAddress!, "/hubs/game"),
-                options => options.HttpMessageHandlerFactory = _ => server.CreateHandler())
-            .Build();
-        await connection.StartAsync();
-        return connection;
-    }
-
-    private static Task<T> WaitFor<T>(HubConnection connection, string methodName)
-    {
-        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        connection.On<JsonElement>(methodName, payload =>
-        {
-            var value = payload.Deserialize<T>(TestJson.Web);
-            if (value is not null)
+        return await _factory.SeedQuizAsync(
+            new Question
             {
-                tcs.TrySetResult(value);
-            }
-        });
-        return tcs.Task.WaitAsync(TimeSpan.FromSeconds(8));
+                Text = "SQL?",
+                Option0 = "Ja",
+                Option1 = "Nein",
+                CorrectIndex = 0,
+                TimeLimitSeconds = 30,
+                Tags = "sql",
+                Explanation = "SQL erklärt",
+                Points = 2,
+            },
+            new Question
+            {
+                Text = "Netz?",
+                Option0 = "Ja",
+                Option1 = "Nein",
+                CorrectIndex = 0,
+                TimeLimitSeconds = 30,
+                Tags = "netzwerk",
+                Explanation = "Netz erklärt",
+                Points = 2,
+            });
     }
 }

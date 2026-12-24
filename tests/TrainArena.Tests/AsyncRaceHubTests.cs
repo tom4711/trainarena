@@ -19,11 +19,11 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
     {
         var quizId = await SeedMultiQuestionQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var ada = await ConnectAsync();
-        await using var bob = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var ada = await _factory.ConnectAsync();
+        await using var bob = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -33,16 +33,16 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
             new AsyncRaceConfigDto(true));
         var room = await roomCreated;
 
-        var joinAda = WaitFor<PlayerJoinedMessage>(host, "PlayerJoined");
+        var joinAda = host.WaitFor<PlayerJoinedMessage>("PlayerJoined");
         await ada.InvokeAsync("JoinRoom", room.Code, "Ada");
         await joinAda;
-        var joinBob = WaitFor<PlayerJoinedMessage>(host, "PlayerJoined");
+        var joinBob = host.WaitFor<PlayerJoinedMessage>("PlayerJoined");
         await bob.InvokeAsync("JoinRoom", room.Code, "Bob");
         await joinBob;
 
-        var adaQ = WaitFor<QuestionStartedMessage>(ada, "QuestionStarted");
-        var bobQ = WaitFor<QuestionStartedMessage>(bob, "QuestionStarted");
-        var hostBoard = WaitFor<AsyncScoreboardMessage>(host, "AsyncScoreboard");
+        var adaQ = ada.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var bobQ = bob.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var hostBoard = host.WaitFor<AsyncScoreboardMessage>("AsyncScoreboard");
 
         await host.InvokeAsync("StartGame");
 
@@ -59,10 +59,10 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
         Assert.Equal(2, board0.Entries.Count);
         Assert.All(board0.Entries, e => Assert.Equal(0, e.AnsweredCount));
 
-        var adaAccepted = WaitFor<AnswerAcceptedMessage>(ada, "AnswerAccepted");
-        var adaEnded = WaitFor<QuestionEndedMessage>(ada, "QuestionEnded");
-        var adaNext = WaitFor<QuestionStartedMessage>(ada, "QuestionStarted");
-        var boardAfter = WaitFor<AsyncScoreboardMessage>(host, "AsyncScoreboard");
+        var adaAccepted = ada.WaitFor<AnswerAcceptedMessage>("AnswerAccepted");
+        var adaEnded = ada.WaitFor<QuestionEndedMessage>("QuestionEnded");
+        var adaNext = ada.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var boardAfter = host.WaitFor<AsyncScoreboardMessage>("AsyncScoreboard");
 
         await ada.InvokeAsync("SubmitAnswer", 0, 0);
         var accepted = await adaAccepted;
@@ -84,8 +84,8 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
     public async Task CreateRoom_ExamAndAsyncRace_RejectsWithJoinError()
     {
         var quizId = await SeedMultiQuestionQuizAsync();
-        await using var host = await ConnectAsync();
-        var err = WaitFor<JoinErrorMessage>(host, "JoinError");
+        await using var host = await _factory.ConnectAsync();
+        var err = host.WaitFor<JoinErrorMessage>("JoinError");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -101,8 +101,8 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
     public async Task CreateRoom_AutoAdvanceAndAsyncRace_RejectsWithJoinError()
     {
         var quizId = await SeedMultiQuestionQuizAsync();
-        await using var host = await ConnectAsync();
-        var err = WaitFor<JoinErrorMessage>(host, "JoinError");
+        await using var host = await _factory.ConnectAsync();
+        var err = host.WaitFor<JoinErrorMessage>("JoinError");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -119,10 +119,10 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
     {
         var quizId = await SeedTwoQuestionShortLimitQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var ada = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var ada = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -134,15 +134,15 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
 
         await ada.InvokeAsync("JoinRoom", room.Code, "Ada");
 
-        var adaFirst = WaitFor<QuestionStartedMessage>(ada, "QuestionStarted");
-        var hostBoard0 = WaitFor<AsyncScoreboardMessage>(host, "AsyncScoreboard");
+        var adaFirst = ada.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var hostBoard0 = host.WaitFor<AsyncScoreboardMessage>("AsyncScoreboard");
         await host.InvokeAsync("StartGame");
         await adaFirst;
         await hostBoard0;
 
-        var timedOut = WaitFor<QuestionEndedMessage>(ada, "QuestionEnded", timeoutSeconds: 15);
-        var nextQ = WaitFor<QuestionStartedMessage>(ada, "QuestionStarted", timeoutSeconds: 15);
-        var boardAfter = WaitFor<AsyncScoreboardMessage>(host, "AsyncScoreboard", timeoutSeconds: 15);
+        var timedOut = ada.WaitFor<QuestionEndedMessage>("QuestionEnded", timeoutSeconds: 15);
+        var nextQ = ada.WaitFor<QuestionStartedMessage>("QuestionStarted", timeoutSeconds: 15);
+        var boardAfter = host.WaitFor<AsyncScoreboardMessage>("AsyncScoreboard", timeoutSeconds: 15);
 
         var ended = await timedOut;
         Assert.Equal(0, ended.Index);
@@ -161,11 +161,11 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
     {
         var quizId = await SeedSingleQuestionQuizAsync(timeLimitSeconds: 1);
 
-        await using var host = await ConnectAsync();
-        await using var ada = await ConnectAsync();
-        await using var bob = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var ada = await _factory.ConnectAsync();
+        await using var bob = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -178,17 +178,17 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
         await ada.InvokeAsync("JoinRoom", room.Code, "Ada");
         await bob.InvokeAsync("JoinRoom", room.Code, "Bob");
 
-        _ = WaitFor<QuestionStartedMessage>(ada, "QuestionStarted");
-        _ = WaitFor<QuestionStartedMessage>(bob, "QuestionStarted");
+        _ = ada.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        _ = bob.WaitFor<QuestionStartedMessage>("QuestionStarted");
         await host.InvokeAsync("StartGame");
 
-        var adaEnded = WaitFor<QuestionEndedMessage>(ada, "QuestionEnded");
+        var adaEnded = ada.WaitFor<QuestionEndedMessage>("QuestionEnded");
         await ada.InvokeAsync("SubmitAnswer", 0, 0);
         await adaEnded;
 
         await bob.DisposeAsync();
 
-        var finished = WaitFor<GameFinishedMessage>(host, "GameFinished", timeoutSeconds: 15);
+        var finished = host.WaitFor<GameFinishedMessage>("GameFinished", timeoutSeconds: 15);
         var gameOver = await finished;
         Assert.Single(gameOver.Review);
         Assert.Equal("Only?", gameOver.Review[0].Text);
@@ -204,11 +204,11 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
     {
         var quizId = await SeedSingleQuestionQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var ada = await ConnectAsync();
-        await using var bob = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var ada = await _factory.ConnectAsync();
+        await using var bob = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -221,15 +221,20 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
         await ada.InvokeAsync("JoinRoom", room.Code, "Ada");
         await bob.InvokeAsync("JoinRoom", room.Code, "Bob");
 
-        _ = WaitFor<QuestionStartedMessage>(ada, "QuestionStarted");
-        _ = WaitFor<QuestionStartedMessage>(bob, "QuestionStarted");
+        _ = ada.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        _ = bob.WaitFor<QuestionStartedMessage>("QuestionStarted");
         await host.InvokeAsync("StartGame");
 
-        var finished = WaitForGameFinishedWithCountAsync(host);
+        var finishCount = 0;
+        host.On<JsonElement>("GameFinished", _ => finishCount++);
+        var finished = host.WaitFor<GameFinishedMessage>("GameFinished");
         await ada.InvokeAsync("SubmitAnswer", 0, 0);
         await bob.InvokeAsync("SubmitAnswer", 0, 0);
 
-        var (gameOver, finishCount) = await finished.WaitAsync(TimeSpan.FromSeconds(8));
+        var gameOver = await finished;
+        var rejected = host.WaitFor<JoinErrorMessage>("JoinError"); // later message, see WaitFor
+        await host.InvokeAsync("StartGame");
+        await rejected;
         Assert.Equal(1, finishCount);
         Assert.Single(gameOver.Review);
         Assert.Equal("Only?", gameOver.Review[0].Text);
@@ -246,10 +251,10 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
     {
         var quizId = await SeedMultiQuestionQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var ada = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var ada = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -264,9 +269,11 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
         var hostQuestionStarted = 0;
         host.On<JsonElement>("QuestionStarted", _ => Interlocked.Increment(ref hostQuestionStarted));
 
-        _ = WaitFor<QuestionStartedMessage>(ada, "QuestionStarted");
+        _ = ada.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        // Sent after the questions, so a question for the host would have arrived before it.
+        var scoreboard = host.WaitFor<AsyncScoreboardMessage>("AsyncScoreboard");
         await host.InvokeAsync("StartGame");
-        await Task.Delay(500);
+        await scoreboard;
 
         Assert.Equal(0, hostQuestionStarted);
     }
@@ -276,10 +283,10 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
     {
         var quizId = await SeedMultiQuestionQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var ada = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var ada = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -291,16 +298,16 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
 
         await ada.InvokeAsync("JoinRoom", room.Code, "Ada");
 
-        var adaQ = WaitFor<QuestionStartedMessage>(ada, "QuestionStarted");
-        var hostBoard = WaitFor<AsyncScoreboardMessage>(host, "AsyncScoreboard");
+        var adaQ = ada.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var hostBoard = host.WaitFor<AsyncScoreboardMessage>("AsyncScoreboard");
         await host.InvokeAsync("StartGame");
         await adaQ;
         await hostBoard;
 
         await host.DisposeAsync();
 
-        await using var host2 = await ConnectAsync();
-        var board = WaitFor<AsyncScoreboardMessage>(host2, "AsyncScoreboard");
+        await using var host2 = await _factory.ConnectAsync();
+        var board = host2.WaitFor<AsyncScoreboardMessage>("AsyncScoreboard");
         await host2.InvokeAsync("RejoinHost", room.Code, room.HostToken);
         var restored = await board;
         Assert.Single(restored.Entries);
@@ -311,11 +318,11 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
     {
         var quizId = await SeedSingleQuestionQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var ada = await ConnectAsync();
-        await using var bob = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var ada = await _factory.ConnectAsync();
+        await using var bob = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -325,24 +332,24 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
             new AsyncRaceConfigDto(true));
         var room = await roomCreated;
 
-        var adaJoined = WaitFor<JoinedMessage>(ada, "Joined");
+        var adaJoined = ada.WaitFor<JoinedMessage>("Joined");
         await ada.InvokeAsync("JoinRoom", room.Code, "Ada");
         var adaToken = (await adaJoined).RejoinToken;
         await bob.InvokeAsync("JoinRoom", room.Code, "Bob");
 
-        _ = WaitFor<QuestionStartedMessage>(ada, "QuestionStarted");
-        _ = WaitFor<QuestionStartedMessage>(bob, "QuestionStarted");
+        _ = ada.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        _ = bob.WaitFor<QuestionStartedMessage>("QuestionStarted");
         await host.InvokeAsync("StartGame");
 
-        var adaEnded = WaitFor<QuestionEndedMessage>(ada, "QuestionEnded");
+        var adaEnded = ada.WaitFor<QuestionEndedMessage>("QuestionEnded");
         await ada.InvokeAsync("SubmitAnswer", 0, 0);
         await adaEnded;
 
         await ada.DisposeAsync();
 
-        await using var ada2 = await ConnectAsync();
-        var board = WaitFor<AsyncScoreboardMessage>(ada2, "AsyncScoreboard");
-        var endedAgain = WaitFor<QuestionEndedMessage>(ada2, "QuestionEnded");
+        await using var ada2 = await _factory.ConnectAsync();
+        var board = ada2.WaitFor<AsyncScoreboardMessage>("AsyncScoreboard");
+        var endedAgain = ada2.WaitFor<QuestionEndedMessage>("QuestionEnded");
         await ada2.InvokeAsync("RejoinRoom", room.Code, "Ada", adaToken);
 
         var scoreboard = await board;
@@ -357,10 +364,10 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
     {
         var quizId = await SeedSingleQuestionQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var ada = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var ada = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -371,17 +378,17 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
         var room = await roomCreated;
 
         await ada.InvokeAsync("JoinRoom", room.Code, "Ada");
-        _ = WaitFor<QuestionStartedMessage>(ada, "QuestionStarted");
+        _ = ada.WaitFor<QuestionStartedMessage>("QuestionStarted");
         await host.InvokeAsync("StartGame");
 
-        var liveFinish = WaitFor<GameFinishedMessage>(host, "GameFinished");
+        var liveFinish = host.WaitFor<GameFinishedMessage>("GameFinished");
         await ada.InvokeAsync("SubmitAnswer", 0, 0);
         await liveFinish;
 
         await host.DisposeAsync();
 
-        await using var host2 = await ConnectAsync();
-        var finished = WaitFor<GameFinishedMessage>(host2, "GameFinished");
+        await using var host2 = await _factory.ConnectAsync();
+        var finished = host2.WaitFor<GameFinishedMessage>("GameFinished");
         await host2.InvokeAsync("RejoinHost", room.Code, room.HostToken);
         var payload = await finished;
         Assert.Single(payload.Review);
@@ -395,11 +402,11 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
     {
         var quizId = await SeedMultiQuestionQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var ada = await ConnectAsync();
-        await using var bob = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var ada = await _factory.ConnectAsync();
+        await using var bob = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -412,8 +419,8 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
         await ada.InvokeAsync("JoinRoom", room.Code, "Ada");
         await bob.InvokeAsync("JoinRoom", room.Code, "Bob");
 
-        var adaQ = WaitFor<QuestionStartedMessage>(ada, "QuestionStarted");
-        _ = WaitFor<QuestionStartedMessage>(bob, "QuestionStarted");
+        var adaQ = ada.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        _ = bob.WaitFor<QuestionStartedMessage>("QuestionStarted");
         await host.InvokeAsync("StartGame");
         await adaQ;
 
@@ -426,13 +433,16 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
             }
         });
 
-        var adaUsed = WaitFor<PowerUpUsedMessage>(ada, "PowerUpUsed");
+        var adaUsed = ada.WaitFor<PowerUpUsedMessage>("PowerUpUsed");
         await ada.InvokeAsync("UsePowerUp", "extra_time", null);
         var used = await adaUsed;
         Assert.True(used.Ok);
         Assert.NotNull(used.EndsAtUtc);
 
-        await Task.Delay(300);
+        // A later message to everyone: whatever Bob got because of the power-up came before it.
+        var scoreboard = bob.WaitFor<AsyncScoreboardMessage>("AsyncScoreboard");
+        await ada.InvokeAsync("SubmitAnswer", 0, 0);
+        await scoreboard;
         Assert.Equal(0, bobEndsAtReceived);
     }
 
@@ -441,10 +451,10 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
     {
         var quizId = await SeedMultiQuestionQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var ada = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var ada = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -454,19 +464,19 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
             new AsyncRaceConfigDto(true));
         var room = await roomCreated;
 
-        var adaJoined = WaitFor<JoinedMessage>(ada, "Joined");
+        var adaJoined = ada.WaitFor<JoinedMessage>("Joined");
         await ada.InvokeAsync("JoinRoom", room.Code, "Ada");
         var adaToken = (await adaJoined).RejoinToken;
 
-        var adaQ = WaitFor<QuestionStartedMessage>(ada, "QuestionStarted");
+        var adaQ = ada.WaitFor<QuestionStartedMessage>("QuestionStarted");
         await host.InvokeAsync("StartGame");
         var first = await adaQ;
 
         await ada.DisposeAsync();
 
-        await using var ada2 = await ConnectAsync();
-        var scoreboardFirst = WaitFor<AsyncScoreboardMessage>(ada2, "AsyncScoreboard");
-        var restored = WaitFor<QuestionStartedMessage>(ada2, "QuestionStarted");
+        await using var ada2 = await _factory.ConnectAsync();
+        var scoreboardFirst = ada2.WaitFor<AsyncScoreboardMessage>("AsyncScoreboard");
+        var restored = ada2.WaitFor<QuestionStartedMessage>("QuestionStarted");
         await ada2.InvokeAsync("RejoinRoom", room.Code, "Ada", adaToken);
         var board = await scoreboardFirst;
         var again = await restored;
@@ -481,10 +491,10 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
     {
         var quizId = await SeedMultiQuestionQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var ada = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var ada = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -496,12 +506,12 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
 
         await ada.InvokeAsync("JoinRoom", room.Code, "Ada");
 
-        var firstQ = WaitFor<QuestionStartedMessage>(ada, "QuestionStarted");
+        var firstQ = ada.WaitFor<QuestionStartedMessage>("QuestionStarted");
         await host.InvokeAsync("StartGame");
         await firstQ;
 
-        var endedTask = WaitFor<QuestionEndedMessage>(ada, "QuestionEnded");
-        var nextTask = WaitFor<QuestionStartedMessage>(ada, "QuestionStarted");
+        var endedTask = ada.WaitFor<QuestionEndedMessage>("QuestionEnded");
+        var nextTask = ada.WaitFor<QuestionStartedMessage>("QuestionStarted");
         await ada.InvokeAsync("SubmitAnswer", 0, 0);
         await endedTask;
         var endedAt = DateTimeOffset.UtcNow;
@@ -521,11 +531,11 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
     {
         var quizId = await SeedTwoQuestionShortLimitQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var ada = await ConnectAsync();
-        await using var bob = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var ada = await _factory.ConnectAsync();
+        await using var bob = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync(
             "CreateRoom",
             quizId,
@@ -540,8 +550,8 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
 
         // Match Index==1 up front so a late Q1 registration cannot steal the waiter
         // (multiple On handlers all receive QuestionStarted).
-        var adaQ2 = WaitForQuestionStartedAsync(ada, index: 1, timeoutSeconds: 15);
-        var bobQ2 = WaitForQuestionStartedAsync(bob, index: 1, timeoutSeconds: 15);
+        var adaQ2 = ada.WaitFor<QuestionStartedMessage>("QuestionStarted", q => q.Index == 1, timeoutSeconds: 15);
+        var bobQ2 = bob.WaitFor<QuestionStartedMessage>("QuestionStarted", q => q.Index == 1, timeoutSeconds: 15);
         await host.InvokeAsync("StartGame");
 
         var adaSecond = await adaQ2;
@@ -551,194 +561,66 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
         Assert.Equal(1, bobSecond.Index);
     }
 
-    private Task<Guid> SeedSingleQuestionQuizAsync(int timeLimitSeconds = 30) =>
-        SeedSingleQuestionQuizInternalAsync(timeLimitSeconds);
-
-    private async Task<Guid> SeedSingleQuestionQuizInternalAsync(int timeLimitSeconds)
+    private async Task<Guid> SeedSingleQuestionQuizAsync(int timeLimitSeconds = 30)
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var id = Guid.NewGuid();
-        db.Quizzes.Add(new Quiz
-        {
-            Id = id,
-            Title = "Async One",
-            Questions =
-            [
-                new Question
-                {
-                    Id = Guid.NewGuid(),
-                    QuizId = id,
-                    Text = "Only?",
-                    Option0 = "A",
-                    Option1 = "B",
-                    CorrectIndex = 0,
-                    TimeLimitSeconds = timeLimitSeconds,
-                    SortOrder = 0
-                }
-            ]
-        });
-        await db.SaveChangesAsync();
-        return id;
+        return await _factory.SeedQuizAsync(
+            new Question
+            {
+                Text = "Only?",
+                Option0 = "A",
+                Option1 = "B",
+                CorrectIndex = 0,
+                TimeLimitSeconds = timeLimitSeconds,
+            });
     }
 
     private async Task<Guid> SeedTwoQuestionShortLimitQuizAsync()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var id = Guid.NewGuid();
-        db.Quizzes.Add(new Quiz
-        {
-            Id = id,
-            Title = "Async Timeout",
-            Questions =
-            [
-                new Question
-                {
-                    Id = Guid.NewGuid(),
-                    QuizId = id,
-                    Text = "Fast?",
-                    Option0 = "A",
-                    Option1 = "B",
-                    CorrectIndex = 0,
-                    TimeLimitSeconds = 1,
-                    SortOrder = 0
-                },
-                new Question
-                {
-                    Id = Guid.NewGuid(),
-                    QuizId = id,
-                    Text = "Slow?",
-                    Option0 = "A",
-                    Option1 = "B",
-                    CorrectIndex = 0,
-                    TimeLimitSeconds = 1,
-                    SortOrder = 1
-                }
-            ]
-        });
-        await db.SaveChangesAsync();
-        return id;
+        return await _factory.SeedQuizAsync(
+            new Question
+            {
+                Text = "Fast?",
+                Option0 = "A",
+                Option1 = "B",
+                CorrectIndex = 0,
+                TimeLimitSeconds = 1,
+            },
+            new Question
+            {
+                Text = "Slow?",
+                Option0 = "A",
+                Option1 = "B",
+                CorrectIndex = 0,
+                TimeLimitSeconds = 1,
+            });
     }
 
     private async Task<Guid> SeedMultiQuestionQuizAsync()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var id = Guid.NewGuid();
-        db.Quizzes.Add(new Quiz
-        {
-            Id = id,
-            Title = "Async Race",
-            Questions =
-            [
-                new Question
-                {
-                    Id = Guid.NewGuid(),
-                    QuizId = id,
-                    Text = "Alpha?",
-                    Option0 = "A",
-                    Option1 = "B",
-                    CorrectIndex = 0,
-                    TimeLimitSeconds = 30,
-                    SortOrder = 0
-                },
-                new Question
-                {
-                    Id = Guid.NewGuid(),
-                    QuizId = id,
-                    Text = "Beta?",
-                    Option0 = "A",
-                    Option1 = "B",
-                    CorrectIndex = 0,
-                    TimeLimitSeconds = 30,
-                    SortOrder = 1
-                },
-                new Question
-                {
-                    Id = Guid.NewGuid(),
-                    QuizId = id,
-                    Text = "Gamma?",
-                    Option0 = "A",
-                    Option1 = "B",
-                    CorrectIndex = 0,
-                    TimeLimitSeconds = 30,
-                    SortOrder = 2
-                }
-            ]
-        });
-        await db.SaveChangesAsync();
-        return id;
-    }
-
-    private async Task<HubConnection> ConnectAsync()
-    {
-        var server = _factory.Server;
-        var connection = new HubConnectionBuilder()
-            .WithUrl(
-                new Uri(server.BaseAddress!, "/hubs/game"),
-                options => options.HttpMessageHandlerFactory = _ => server.CreateHandler())
-            .Build();
-        await connection.StartAsync();
-        return connection;
-    }
-
-    private static Task<T> WaitFor<T>(HubConnection connection, string methodName, double timeoutSeconds = 8)
-    {
-        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        connection.On<JsonElement>(methodName, payload =>
-        {
-            var value = payload.Deserialize<T>(TestJson.Web);
-            if (value is not null)
+        return await _factory.SeedQuizAsync(
+            new Question
             {
-                tcs.TrySetResult(value);
-            }
-        });
-        return tcs.Task.WaitAsync(TimeSpan.FromSeconds(timeoutSeconds));
-    }
-
-    private static Task<QuestionStartedMessage> WaitForQuestionStartedAsync(
-        HubConnection connection,
-        int index,
-        double timeoutSeconds = 8)
-    {
-        var tcs = new TaskCompletionSource<QuestionStartedMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
-        connection.On<JsonElement>("QuestionStarted", payload =>
-        {
-            var value = payload.Deserialize<QuestionStartedMessage>(TestJson.Web);
-            if (value is not null && value.Index == index)
+                Text = "Alpha?",
+                Option0 = "A",
+                Option1 = "B",
+                CorrectIndex = 0,
+                TimeLimitSeconds = 30,
+            },
+            new Question
             {
-                tcs.TrySetResult(value);
-            }
-        });
-        return tcs.Task.WaitAsync(TimeSpan.FromSeconds(timeoutSeconds));
-    }
-
-    private static Task<(GameFinishedMessage Message, int Count)> WaitForGameFinishedWithCountAsync(
-        HubConnection connection,
-        double timeoutSeconds = 8,
-        double settleSeconds = 0.5)
-    {
-        var tcs = new TaskCompletionSource<GameFinishedMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var count = 0;
-        connection.On<JsonElement>("GameFinished", payload =>
-        {
-            count++;
-            var value = payload.Deserialize<GameFinishedMessage>(TestJson.Web);
-            if (value is not null)
+                Text = "Beta?",
+                Option0 = "A",
+                Option1 = "B",
+                CorrectIndex = 0,
+                TimeLimitSeconds = 30,
+            },
+            new Question
             {
-                tcs.TrySetResult(value);
-            }
-        });
-        return tcs.Task
-            .WaitAsync(TimeSpan.FromSeconds(timeoutSeconds))
-            .ContinueWith(
-                async t =>
-                {
-                    await Task.Delay(TimeSpan.FromSeconds(settleSeconds));
-                    return (await t, count);
-                },
-                TaskScheduler.Default)
-            .Unwrap();
+                Text = "Gamma?",
+                Option0 = "A",
+                Option1 = "B",
+                CorrectIndex = 0,
+                TimeLimitSeconds = 30,
+            });
     }
 }

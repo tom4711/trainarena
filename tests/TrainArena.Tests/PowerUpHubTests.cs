@@ -19,24 +19,24 @@ public class PowerUpHubTests : IClassFixture<TrainArenaWebAppFactory>
     [Fact]
     public async Task UsePowerUp_FiftyFifty_EmitsPowerUpUsedAndDepletesInventory()
     {
-        await using var host = await ConnectAsync();
-        await using var player = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var player = await _factory.ConnectAsync();
 
-        var hostRoomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var hostRoomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync("CreateRoom", SeedData.AusbildungBasicsQuizId, null, null, null, null);
         var room = await hostRoomCreated;
 
-        var playerInventoryOnJoin = WaitFor<InventoryUpdateMessage>(player, "InventoryUpdate");
+        var playerInventoryOnJoin = player.WaitFor<InventoryUpdateMessage>("InventoryUpdate");
         await player.InvokeAsync("JoinRoom", room.Code, "Azubi1");
         var inventoryOnJoin = await playerInventoryOnJoin;
         Assert.Equal(1, inventoryOnJoin.Counts["fifty_fifty"]);
 
-        var playerQuestion = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
+        var playerQuestion = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
         await host.InvokeAsync("StartGame");
         await playerQuestion;
 
-        var powerUpUsed = WaitFor<PowerUpUsedMessage>(player, "PowerUpUsed");
-        var inventoryAfterUse = WaitFor<InventoryUpdateMessage>(player, "InventoryUpdate");
+        var powerUpUsed = player.WaitFor<PowerUpUsedMessage>("PowerUpUsed");
+        var inventoryAfterUse = player.WaitFor<InventoryUpdateMessage>("InventoryUpdate");
         await player.InvokeAsync("UsePowerUp", "fifty_fifty", null);
 
         var used = await powerUpUsed;
@@ -52,26 +52,26 @@ public class PowerUpHubTests : IClassFixture<TrainArenaWebAppFactory>
     [Fact]
     public async Task UsePowerUp_AfterAnswer_EmitsPowerUpError()
     {
-        await using var host = await ConnectAsync();
-        await using var player1 = await ConnectAsync();
-        await using var player2 = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var player1 = await _factory.ConnectAsync();
+        await using var player2 = await _factory.ConnectAsync();
 
-        var hostRoomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var hostRoomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync("CreateRoom", SeedData.AusbildungBasicsQuizId, null, null, null, null);
         var room = await hostRoomCreated;
 
         await player1.InvokeAsync("JoinRoom", room.Code, "Azubi1");
         await player2.InvokeAsync("JoinRoom", room.Code, "Azubi2");
 
-        var q1 = WaitFor<QuestionStartedMessage>(player1, "QuestionStarted");
+        var q1 = player1.WaitFor<QuestionStartedMessage>("QuestionStarted");
         await host.InvokeAsync("StartGame");
         await q1;
 
-        var answerAccepted = WaitFor<AnswerAcceptedMessage>(player1, "AnswerAccepted");
+        var answerAccepted = player1.WaitFor<AnswerAcceptedMessage>("AnswerAccepted");
         await player1.InvokeAsync("SubmitAnswer", 0, null);
         await answerAccepted;
 
-        var powerUpError = WaitFor<PowerUpErrorMessage>(player1, "PowerUpError");
+        var powerUpError = player1.WaitFor<PowerUpErrorMessage>("PowerUpError");
         await player1.InvokeAsync("UsePowerUp", "double", null);
         var err = await powerUpError;
 
@@ -81,28 +81,28 @@ public class PowerUpHubTests : IClassFixture<TrainArenaWebAppFactory>
     [Fact]
     public async Task UsePowerUp_Disrupt_EmitsHitFxAndBlocksWithShield()
     {
-        await using var host = await ConnectAsync();
-        await using var attacker = await ConnectAsync();
-        await using var defender = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var attacker = await _factory.ConnectAsync();
+        await using var defender = await _factory.ConnectAsync();
 
-        var hostRoomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var hostRoomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync("CreateRoom", SeedData.AusbildungBasicsQuizId, null, null, null, null);
         var room = await hostRoomCreated;
 
         await attacker.InvokeAsync("JoinRoom", room.Code, "Ada");
         await defender.InvokeAsync("JoinRoom", room.Code, "Bob");
 
-        var q = WaitFor<QuestionStartedMessage>(attacker, "QuestionStarted");
+        var q = attacker.WaitFor<QuestionStartedMessage>("QuestionStarted");
         await host.InvokeAsync("StartGame");
         await q;
 
-        var shieldFx = WaitFor<PowerUpFxMessage>(host, "PowerUpFx");
+        var shieldFx = host.WaitFor<PowerUpFxMessage>("PowerUpFx");
         await defender.InvokeAsync("UsePowerUp", "shield", null);
         var shieldUp = await shieldFx;
         Assert.Equal("shield_up", shieldUp.Kind);
 
-        var launchFx = WaitFor<PowerUpFxMessage>(host, "PowerUpFx");
-        var used = WaitFor<PowerUpUsedMessage>(attacker, "PowerUpUsed");
+        var launchFx = host.WaitFor<PowerUpFxMessage>("PowerUpFx");
+        var used = attacker.WaitFor<PowerUpUsedMessage>("PowerUpUsed");
         await attacker.InvokeAsync("UsePowerUp", "disrupt", "Bob");
         var launch = await launchFx;
         Assert.Equal("attack_launch", launch.Kind);
@@ -114,32 +114,5 @@ public class PowerUpHubTests : IClassFixture<TrainArenaWebAppFactory>
         Assert.Equal("disrupt", usedMsg.PowerUpId);
         Assert.True(usedMsg.BlockedByShield);
         Assert.Equal("Bob", usedMsg.TargetNickname);
-    }
-
-    private async Task<HubConnection> ConnectAsync()
-    {
-        var server = _factory.Server;
-        var connection = new HubConnectionBuilder()
-            .WithUrl(
-                new Uri(server.BaseAddress!, "/hubs/game"),
-                options => options.HttpMessageHandlerFactory = _ => server.CreateHandler())
-            .Build();
-
-        await connection.StartAsync();
-        return connection;
-    }
-
-    private static Task<T> WaitFor<T>(HubConnection connection, string methodName)
-    {
-        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        connection.On<JsonElement>(methodName, payload =>
-        {
-            var value = payload.Deserialize<T>(TestJson.Web);
-            if (value is not null)
-            {
-                tcs.TrySetResult(value);
-            }
-        });
-        return tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
     }
 }

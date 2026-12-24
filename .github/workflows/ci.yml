@@ -43,7 +43,14 @@ jobs:
         run: dotnet build TrainArena.sln -c Release --no-restore
 
       - name: Test
-        run: dotnet test TrainArena.sln -c Release --no-build --verbosity normal
+        run: dotnet test TrainArena.sln -c Release --no-build --verbosity normal --collect "XPlat Code Coverage" --settings tests/coverage.runsettings --results-directory coverage
+
+      # For information only: no threshold.
+      - name: Coverage summary
+        run: |
+          dotnet tool restore
+          dotnet reportgenerator "-reports:coverage/*/coverage.cobertura.xml" -targetdir:coverage/report -reporttypes:MarkdownSummaryGithub
+          cat coverage/report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
 
   docker:
     name: Docker build

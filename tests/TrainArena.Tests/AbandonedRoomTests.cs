@@ -72,11 +72,7 @@ public sealed class AbandonedRoomTests : IDisposable
     public async Task Server_RemovesOldRoom_WhenHostOpensANewOneOnTheSameConnection()
     {
         await using var factory = new FakeClockWebAppFactory();
-        var server = factory.Server;
-        await using var host = new HubConnectionBuilder()
-            .WithUrl(new Uri(server.BaseAddress, "/hubs/game"), o => o.HttpMessageHandlerFactory = _ => server.CreateHandler())
-            .Build();
-        await host.StartAsync();
+        await using var host = await factory.ConnectAsync();
         var codes = new System.Collections.Concurrent.ConcurrentQueue<string>();
         host.On<RoomCreatedMessage>("RoomCreated", m => codes.Enqueue(m.Code));
         await host.InvokeAsync("CreateRoom", SeedData.AusbildungBasicsQuizId, null, null, null, null);

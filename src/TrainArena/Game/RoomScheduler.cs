@@ -70,11 +70,12 @@ public sealed partial class RoomScheduler : IDisposable
             return cts;
         });
         replaced?.Cancel();
+        var due = Task.Delay(delay < TimeSpan.Zero ? TimeSpan.Zero : delay, _time, token);
         _ = Task.Run(async () =>
         {
             try
             {
-                await Task.Delay(delay < TimeSpan.Zero ? TimeSpan.Zero : delay, _time, token);
+                await due;
                 if (map.TryRemove(KeyValuePair.Create(code, cts)))
                 {
                     await action(token);

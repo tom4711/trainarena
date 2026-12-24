@@ -64,19 +64,19 @@ public class AccessControlTests
     public async Task RejoinHost_WithRoomCodeOnly_IsRejected()
     {
         await using var factory = new TrainArenaWebAppFactory();
-        await using var host = await ConnectAsync(factory);
-        var created = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        await using var host = await factory.ConnectAsync();
+        var created = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync("CreateRoom", SeedQuizId, null, null, null, null);
         var room = await created;
         Assert.False(string.IsNullOrEmpty(room.HostToken));
 
-        await using var intruder = await ConnectAsync(factory);
-        var error = WaitFor<JoinErrorMessage>(intruder, "JoinError");
+        await using var intruder = await factory.ConnectAsync();
+        var error = intruder.WaitFor<JoinErrorMessage>("JoinError");
         await intruder.InvokeAsync("RejoinHost", room.Code, null);
         Assert.Equal("Kein Host-Zugriff auf diesen Raum.", (await error).Error);
 
-        await using var host2 = await ConnectAsync(factory);
-        var again = WaitFor<RoomCreatedMessage>(host2, "RoomCreated");
+        await using var host2 = await factory.ConnectAsync();
+        var again = host2.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host2.InvokeAsync("RejoinHost", room.Code, room.HostToken);
         Assert.Equal(room.Code, (await again).Code);
     }
@@ -85,24 +85,24 @@ public class AccessControlTests
     public async Task RejoinRoom_ConnectedPlayerWithoutToken_IsRejected()
     {
         await using var factory = new TrainArenaWebAppFactory();
-        await using var host = await ConnectAsync(factory);
-        var created = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        await using var host = await factory.ConnectAsync();
+        var created = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync("CreateRoom", SeedQuizId, null, null, null, null);
         var room = await created;
 
-        await using var ada = await ConnectAsync(factory);
-        var joined = WaitFor<JoinedMessage>(ada, "Joined");
+        await using var ada = await factory.ConnectAsync();
+        var joined = ada.WaitFor<JoinedMessage>("Joined");
         await ada.InvokeAsync("JoinRoom", room.Code, "Ada");
         var token = (await joined).RejoinToken;
         Assert.False(string.IsNullOrEmpty(token));
 
-        await using var intruder = await ConnectAsync(factory);
-        var error = WaitFor<JoinErrorMessage>(intruder, "JoinError");
+        await using var intruder = await factory.ConnectAsync();
+        var error = intruder.WaitFor<JoinErrorMessage>("JoinError");
         await intruder.InvokeAsync("RejoinRoom", room.Code, "Ada", null);
         Assert.Equal("Nickname bereits vergeben", (await error).Error);
 
-        await using var ada2 = await ConnectAsync(factory);
-        var rejoined = WaitFor<JoinedMessage>(ada2, "Joined");
+        await using var ada2 = await factory.ConnectAsync();
+        var rejoined = ada2.WaitFor<JoinedMessage>("Joined");
         await ada2.InvokeAsync("RejoinRoom", room.Code, "Ada", token);
         Assert.Equal(token, (await rejoined).RejoinToken);
     }
@@ -111,8 +111,8 @@ public class AccessControlTests
     public async Task CreateRoom_FromOtherDevice_IsRejected()
     {
         await using var factory = new RemoteClientWebAppFactory();
-        await using var conn = await ConnectAsync(factory);
-        var error = WaitFor<JoinErrorMessage>(conn, "JoinError");
+        await using var conn = await factory.ConnectAsync();
+        var error = conn.WaitFor<JoinErrorMessage>("JoinError");
         await conn.InvokeAsync("CreateRoom", SeedQuizId, null, null, null, null);
         Assert.Contains("Host-Rechner", (await error).Error, StringComparison.Ordinal);
     }
@@ -253,30 +253,4 @@ public class AccessControlTests
 
     private static FormUrlEncodedContent Form(params string[] pairs) =>
         new(Enumerable.Range(0, pairs.Length / 2).Select(i => new KeyValuePair<string, string>(pairs[2 * i], pairs[2 * i + 1])));
-
-    private static async Task<HubConnection> ConnectAsync(TrainArenaWebAppFactory factory)
-    {
-        var server = factory.Server;
-        var connection = new HubConnectionBuilder()
-            .WithUrl(
-                new Uri(server.BaseAddress!, "/hubs/game"),
-                options => options.HttpMessageHandlerFactory = _ => server.CreateHandler())
-            .Build();
-        await connection.StartAsync();
-        return connection;
-    }
-
-    private static Task<T> WaitFor<T>(HubConnection connection, string methodName)
-    {
-        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        connection.On<JsonElement>(methodName, payload =>
-        {
-            var value = payload.Deserialize<T>(TestJson.Web);
-            if (value is not null)
-            {
-                tcs.TrySetResult(value);
-            }
-        });
-        return tcs.Task.WaitAsync(TimeSpan.FromSeconds(8));
-    }
 }
