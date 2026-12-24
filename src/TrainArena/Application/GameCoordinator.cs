@@ -166,7 +166,7 @@ public sealed class GameCoordinator
         }
 
         var isHost = session.IsHost(connectionId);
-        var wasPlayer = session.MarkDisconnected(connectionId);
+        var wasPlayer = session.MarkDisconnected(connectionId, _time.GetUtcNow() + RoomScheduler.DisconnectGrace);
         _sessions.UnbindConnection(connectionId);
 
         if (isHost)
@@ -193,7 +193,7 @@ public sealed class GameCoordinator
                 return;
             }
 
-            var closed = live.CloseQuestionIfDue(_time.GetUtcNow());
+            var closed = live.CloseQuestionIfDue(_time.GetUtcNow(), graceIsOver: true);
             if (closed is not null)
             {
                 await PublishQuestionClosedAsync(live, closed);

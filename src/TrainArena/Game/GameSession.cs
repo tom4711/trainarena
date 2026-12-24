@@ -393,8 +393,12 @@ public sealed class GameSession
         }
     }
 
-    /// <summary>The connection is gone (host or player); returns whether a player was attached to it.</summary>
-    public bool MarkDisconnected(string connectionId)
+    /// <summary>
+    /// The connection is gone (host or player); returns whether a player was attached to it.
+    /// Until <paramref name="holdsQuestionUntil"/> the player still keeps the question open, so a page
+    /// reload does not cost the question when the last other player answers meanwhile.
+    /// </summary>
+    public bool MarkDisconnected(string connectionId, DateTimeOffset? holdsQuestionUntil = null)
     {
         lock (_gate)
         {
@@ -410,6 +414,7 @@ public sealed class GameSession
             }
 
             player.IsConnected = false;
+            player.HoldsQuestionUntilUtc = holdsQuestionUntil;
             return true;
         }
     }
@@ -622,11 +627,13 @@ public sealed class GameSession
     /// <paramref name="nowUtc"/> (clock ran out or every connected player answered). Check and close
     /// happen under one lock, so a stale timer or a late caller cannot close a newer question early.
     /// </summary>
-    public QuestionClosed? CloseQuestionIfDue(DateTimeOffset nowUtc)
+    /// <param name="nowUtc">Current time.</param>
+    /// <param name="graceIsOver">Set by the timer that ends the grace period, so clock rounding cannot make it miss.</param>
+    public QuestionClosed? CloseQuestionIfDue(DateTimeOffset nowUtc, bool graceIsOver = false)
     {
         lock (_gate)
         {
-            if (!CanEndQuestionNow(nowUtc))
+            if (!CanEndQuestionNow(nowUtc, graceIsOver))
             {
                 return null;
             }
@@ -969,7 +976,7 @@ public sealed class GameSession
     private int IhkPointsAt(int index) =>
         index >= 0 && index < _ihkPointsPerQuestion.Length ? _ihkPointsPerQuestion[index] : 0;
 
-    private bool CanEndQuestionNow(DateTimeOffset nowUtc)
+    private bool CanEndQuestionNow(DateTimeOffset nowUtc, bool graceIsOver)
     {
         if (_phase != GamePhase.QuestionActive || _round.EndsAtUtc is null || _round.IsPaused)
         {
@@ -983,6 +990,12 @@ public sealed class GameSession
 
         // Only connected players hold the question open; answers of players who left do not stand in
         // for them. With nobody connected (e.g. a Wi-Fi outage) the clock keeps running.
+        if (!graceIsOver && _players.Any(p =>
+                !p.IsConnected && p.HoldsQuestionUntilUtc > nowUtc && !_round.HasAnswered(p.Nickname)))
+        {
+            return false;
+        }
+
         var connected = _players.Where(p => p.IsConnected).ToList();
         return connected.Count > 0 && connected.All(p => _round.HasAnswered(p.Nickname));
     }

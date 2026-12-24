@@ -34,6 +34,20 @@ public class PlayerLeavesQuestionTests
     }
 
     [Fact]
+    public void AnswerDuringGrace_WaitsForThePlayerWhoReloads()
+    {
+        var (s, t0) = Running("Ada", "Bob");
+        s.MarkDisconnected("Bob", holdsQuestionUntil: t0.AddSeconds(3));
+        Assert.True(s.SubmitAnswer("Ada", 0, t0.AddSeconds(1)).ok);
+        Assert.Null(s.CloseQuestionIfDue(t0.AddSeconds(1)));
+
+        Assert.True(s.TryRejoin("Bob", "Bob-2").ok);
+        Assert.Null(s.CloseQuestionIfDue(t0.AddSeconds(4)));
+        s.MarkDisconnected("Bob-2", holdsQuestionUntil: t0.AddSeconds(8));
+        Assert.NotNull(s.CloseQuestionIfDue(t0.AddSeconds(5), graceIsOver: true));
+    }
+
+    [Fact]
     public void AnswerOfPlayerWhoLeft_DoesNotStandInForSomeoneStillThinking()
     {
         var (s, t0) = Running("Ada", "Bob", "Cem");
