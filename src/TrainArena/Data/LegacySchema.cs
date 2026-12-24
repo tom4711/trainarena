@@ -76,7 +76,7 @@ internal static class LegacySchema
         p.ParameterName = "$name";
         p.Value = table;
         cmd.Parameters.Add(p);
-        return Convert.ToInt64(await cmd.ExecuteScalarAsync(ct)) > 0;
+        return Convert.ToInt64(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture) > 0;
     }
 
     private static async Task<HashSet<string>> ColumnsAsync(DbConnection conn, DbTransaction tx, CancellationToken ct)

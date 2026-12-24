@@ -91,7 +91,7 @@ internal sealed class RaceTrack
     }
 
     /// <summary>Move the player to their next question (or finish them) and start its clock.</summary>
-    public (QuizQuestion? Next, DateTimeOffset? StartedAtUtc, DateTimeOffset? EndsAtUtc) Advance(
+    public static (QuizQuestion? Next, DateTimeOffset? StartedAtUtc, DateTimeOffset? EndsAtUtc) Advance(
         PlayerRaceState race,
         DateTimeOffset nowUtc)
     {

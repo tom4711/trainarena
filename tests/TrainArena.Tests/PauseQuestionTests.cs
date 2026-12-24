@@ -141,7 +141,7 @@ public class PauseQuestionHubTests : IClassFixture<FakeClockWebAppFactory>
         var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         connection.On<JsonElement>(method, payload =>
         {
-            var value = payload.Deserialize<T>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            var value = payload.Deserialize<T>(TestJson.Web);
             if (value is not null)
             {
                 tcs.TrySetResult(value);

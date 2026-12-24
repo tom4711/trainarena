@@ -688,10 +688,7 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
         var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         connection.On<JsonElement>(methodName, payload =>
         {
-            var value = payload.Deserialize<T>(new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            });
+            var value = payload.Deserialize<T>(TestJson.Web);
             if (value is not null)
             {
                 tcs.TrySetResult(value);
@@ -708,10 +705,7 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
         var tcs = new TaskCompletionSource<QuestionStartedMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
         connection.On<JsonElement>("QuestionStarted", payload =>
         {
-            var value = payload.Deserialize<QuestionStartedMessage>(new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            });
+            var value = payload.Deserialize<QuestionStartedMessage>(TestJson.Web);
             if (value is not null && value.Index == index)
             {
                 tcs.TrySetResult(value);
@@ -730,10 +724,7 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
         connection.On<JsonElement>("GameFinished", payload =>
         {
             count++;
-            var value = payload.Deserialize<GameFinishedMessage>(new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            });
+            var value = payload.Deserialize<GameFinishedMessage>(TestJson.Web);
             if (value is not null)
             {
                 tcs.TrySetResult(value);

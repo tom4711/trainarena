@@ -134,10 +134,7 @@ public class PowerUpHubTests : IClassFixture<TrainArenaWebAppFactory>
         var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         connection.On<JsonElement>(methodName, payload =>
         {
-            var value = payload.Deserialize<T>(new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            });
+            var value = payload.Deserialize<T>(TestJson.Web);
             if (value is not null)
             {
                 tcs.TrySetResult(value);

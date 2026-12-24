@@ -253,7 +253,7 @@ public class MultiSelectHubTests : IClassFixture<TrainArenaWebAppFactory>
     {
         var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         conn.On<JsonElement>(method, payload =>
-            tcs.TrySetResult(payload.Deserialize<T>(new JsonSerializerOptions(JsonSerializerDefaults.Web))!));
+            tcs.TrySetResult(payload.Deserialize<T>(TestJson.Web)!));
         return tcs.Task.WaitAsync(TimeSpan.FromSeconds(10));
     }
 }
