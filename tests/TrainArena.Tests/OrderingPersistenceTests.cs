@@ -27,8 +27,12 @@ public class OrderingRulesTests
     {
         var q = QuizQuestionMapper.FromEntity(new Question
         {
-            Text = "Q", Option0 = "a", Option1 = "b", Option2 = "c",
-            DisplayKind = QuestionDisplayKind.Ordering, CorrectIndex = 2,
+            Text = "Q",
+            Option0 = "a",
+            Option1 = "b",
+            Option2 = "c",
+            DisplayKind = QuestionDisplayKind.Ordering,
+            CorrectIndex = 2,
         });
         Assert.Equal(QuestionKind.Ordering, q.Kind);
         Assert.Equal([0, 1, 2], q.CorrectIndexes);

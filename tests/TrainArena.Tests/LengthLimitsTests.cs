@@ -81,7 +81,12 @@ public class LengthLimitsTests
             db.Quizzes.Add(new Quiz { Id = quizId, Title = "Alt" });
             db.Questions.Add(new Question
             {
-                Id = Guid.NewGuid(), QuizId = quizId, Text = Chars(3000), Option0 = Chars(900), Option1 = "b", TimeLimitSeconds = 20,
+                Id = Guid.NewGuid(),
+                QuizId = quizId,
+                Text = Chars(3000),
+                Option0 = Chars(900),
+                Option1 = "b",
+                TimeLimitSeconds = 20,
             });
             await db.SaveChangesAsync();
         }

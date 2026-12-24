@@ -49,7 +49,7 @@ public class GameSessionTransitionTests
         Assert.Equal(GamePhase.QuestionActive, session.Phase);
     }
 
-        [Fact]
+    [Fact]
     public void FullFlow_Reveal_Board_HostNext_AdvancesThenFinishes()
     {
         var session = ReadyLobby("Azubi1");

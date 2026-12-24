@@ -1,4 +1,4 @@
-﻿namespace TrainArena.Tests;
+namespace TrainArena.Tests;
 
 public class SmokeTests
 {

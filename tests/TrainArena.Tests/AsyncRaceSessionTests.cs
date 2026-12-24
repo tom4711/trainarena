@@ -19,7 +19,10 @@ public class AsyncRaceSessionTests
         var s = new GameSession("ABC123", "host", Guid.NewGuid(), mode: GameMode.Race);
         s.SetQuestions(Enumerable.Range(0, 5).Select(i => new QuizQuestion
         {
-            Text = $"Q{i}", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20
+            Text = $"Q{i}",
+            Options = ["a", "b"],
+            CorrectIndex = 0,
+            TimeLimitSeconds = 20
         }).ToList());
         s.TryJoin("Ada", "c1");
         s.TryJoin("Bob", "c2");

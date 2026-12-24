@@ -1,12 +1,12 @@
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using TrainArena.Application;
+using TrainArena.Contracts;
 using TrainArena.Data;
 using TrainArena.Data.Entities;
 using TrainArena.Game;
 using TrainArena.Game.PowerUps;
-using Microsoft.AspNetCore.SignalR.Client;
-using Microsoft.Extensions.DependencyInjection;
-using TrainArena.Contracts;
 
 namespace TrainArena.Tests;
 

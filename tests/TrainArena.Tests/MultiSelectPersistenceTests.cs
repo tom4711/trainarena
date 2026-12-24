@@ -40,7 +40,11 @@ public class MultiSelectRulesTests
     {
         var q = QuizQuestionMapper.FromEntity(new Question
         {
-            Text = "Q", Option0 = "a", Option1 = "b", Option2 = "c", CorrectIndex = 2,
+            Text = "Q",
+            Option0 = "a",
+            Option1 = "b",
+            Option2 = "c",
+            CorrectIndex = 2,
         });
         Assert.Equal(QuestionKind.Single, q.Kind);
         Assert.Equal([2], q.CorrectIndexes);
@@ -51,8 +55,13 @@ public class MultiSelectRulesTests
     {
         var q = QuizQuestionMapper.FromEntity(new Question
         {
-            Text = "Q", Option0 = "a", Option1 = "b", Option2 = "c",
-            DisplayKind = QuestionDisplayKind.MultiSelect, CorrectIndex = 0, CorrectIndexes = "0,2",
+            Text = "Q",
+            Option0 = "a",
+            Option1 = "b",
+            Option2 = "c",
+            DisplayKind = QuestionDisplayKind.MultiSelect,
+            CorrectIndex = 0,
+            CorrectIndexes = "0,2",
         });
         Assert.Equal(QuestionKind.MultiSelect, q.Kind);
         Assert.Equal([0, 2], q.CorrectIndexes);
