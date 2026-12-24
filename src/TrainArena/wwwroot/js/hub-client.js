@@ -58,14 +58,14 @@
       joinRoom: (code, nickname) => connection.invoke("JoinRoom", code, nickname),
       rejoinRoom: (code, nickname, rejoinToken) =>
         connection.invoke("RejoinRoom", code, nickname, rejoinToken || null),
-      /** raceQuestionIndex: the question index in race mode, otherwise null. */
-      submitAnswer: (optionIndex, raceQuestionIndex) =>
-        connection.invoke("SubmitAnswer", optionIndex, raceQuestionIndex),
+      /** questionIndex: the question on screen, so a late answer never counts for the next one. */
+      submitAnswer: (optionIndex, questionIndex) =>
+        connection.invoke("SubmitAnswer", optionIndex, questionIndex),
       /** Multi-select: all chosen option indexes at once. */
-      submitChoices: (optionIndexes, raceQuestionIndex) =>
-        connection.invoke("SubmitChoices", optionIndexes, raceQuestionIndex),
+      submitChoices: (optionIndexes, questionIndex) =>
+        connection.invoke("SubmitChoices", optionIndexes, questionIndex),
       /** Code output / word cloud: the typed text. */
-      submitText: (text, raceQuestionIndex) => connection.invoke("SubmitText", text, raceQuestionIndex),
+      submitText: (text, questionIndex) => connection.invoke("SubmitText", text, questionIndex),
       usePowerUp: (powerUpId, targetNickname) =>
         connection.invoke("UsePowerUp", powerUpId, targetNickname),
       listRaceDisruptTargets: () => connection.invoke("ListAsyncDisruptTargets"),

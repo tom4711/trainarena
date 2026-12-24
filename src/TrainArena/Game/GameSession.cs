@@ -529,13 +529,19 @@ public sealed class GameSession
     public (bool ok, GameError? error, int points) SubmitAnswer(
         string connectionId,
         int optionIndex,
-        DateTimeOffset serverUtc) =>
-        SubmitAnswer(connectionId, PlayerAnswer.Choice(optionIndex), serverUtc);
+        DateTimeOffset serverUtc,
+        int? expectedQuestionIndex = null) =>
+        SubmitAnswer(connectionId, PlayerAnswer.Choice(optionIndex), serverUtc, expectedQuestionIndex);
 
+    /// <param name="expectedQuestionIndex">
+    /// The question the player saw. An answer that arrives after the host moved on is rejected instead
+    /// of counting for the next question (#115). Null skips the check.
+    /// </param>
     public (bool ok, GameError? error, int points) SubmitAnswer(
         string connectionId,
         PlayerAnswer answer,
-        DateTimeOffset serverUtc)
+        DateTimeOffset serverUtc,
+        int? expectedQuestionIndex = null)
     {
         lock (_gate)
         {
@@ -544,6 +550,11 @@ public sealed class GameSession
                 || _round.StartedAtUtc is null || _round.EndsAtUtc is null)
             {
                 return (false, GameError.NoActiveQuestion, 0);
+            }
+
+            if (expectedQuestionIndex is not null && expectedQuestionIndex.Value != _questionIndex)
+            {
+                return (false, GameError.QuestionAlreadyAdvanced, 0);
             }
 
             if (_round.IsPaused)

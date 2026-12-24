@@ -352,7 +352,7 @@ public sealed class GameCoordinator
             return;
         }
 
-        var (ok, error, points) = session.SubmitAnswer(connectionId, answer, now);
+        var (ok, error, points) = session.SubmitAnswer(connectionId, answer, now, questionIndex);
         await caller.AnswerAccepted(new AnswerAcceptedMessage(ok, error is null ? null : Text(error.Value), points));
         if (!ok)
         {

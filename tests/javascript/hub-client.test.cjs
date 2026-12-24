@@ -53,7 +53,7 @@ test("unknown event names are rejected", () => {
 test("typed methods invoke the GameHub method names", async () => {
   const { hub, calls } = loadHubClient();
   const client = hub.createHubClient();
-  await client.submitAnswer(2, null);
+  await client.submitAnswer(2, 1);
   await client.submitChoices([0, 2], 3);
   await client.usePowerUp("disrupt", "Bob");
   await client.listRaceDisruptTargets();
@@ -63,7 +63,7 @@ test("typed methods invoke the GameHub method names", async () => {
   await client.pauseQuestion();
   await client.resumeQuestion();
   assert.deepEqual(calls.map((c) => Array.from(c)), [
-    ["SubmitAnswer", 2, null],
+    ["SubmitAnswer", 2, 1],
     ["SubmitChoices", [0, 2], 3],
     ["UsePowerUp", "disrupt", "Bob"],
     ["ListAsyncDisruptTargets"],
