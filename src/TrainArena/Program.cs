@@ -48,12 +48,12 @@ try
         await SeedData.EnsureSeededAsync(db);
     }
 
-    app.UseAdminGuard();
     app.UseDefaultFiles();
     app.UseStaticFiles();
+    app.UseAuthorization();
     app.MapAdminLogin();
     app.MapRazorPages();
-    app.MapHub<GameHub>("/hubs/game");
+    app.MapHub<GameHub>("/hubs/game").AllowAnonymous(); // players; CreateRoom checks AdminAccess itself
     app.MapTrainArenaApi(browserUrl, dataRoot);
 
     // Open Safari/Chrome only for packaged .app (Finder has no console).

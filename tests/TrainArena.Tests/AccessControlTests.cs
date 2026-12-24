@@ -1,7 +1,11 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
 using TrainArena.Contracts;
 using TrainArena.Game;
 
@@ -117,7 +121,13 @@ public class AccessControlTests
 
     [Theory]
     [InlineData("/")]
+    [InlineData("/Index/")]
+    [InlineData("/index/")]
+    [InlineData("/%49ndex")]
     [InlineData("/Editor")]
+    [InlineData("/editor/")]
+    [InlineData("/%45ditor")]
+    [InlineData("/Editor/Edit/11111111-1111-1111-1111-111111111111")]
     public async Task AdminPages_FromOtherDevice_RedirectToLogin(string path)
     {
         await using var factory = new RemoteClientWebAppFactory();
@@ -125,6 +135,49 @@ public class AccessControlTests
         var res = await client.GetAsync(path);
         Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
         Assert.StartsWith("/admin/login?returnUrl=", res.Headers.Location!.OriginalString, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EndpointWithoutAccessRule_IsProtected()
+    {
+        // ASP.NET Core applies the fallback policy to every endpoint that says nothing about access.
+        await using var factory = new TrainArenaWebAppFactory();
+        var fallback = await factory.Services.GetRequiredService<IAuthorizationPolicyProvider>().GetFallbackPolicyAsync();
+        var authorization = factory.Services.GetRequiredService<IAuthorizationService>();
+        Assert.NotNull(fallback);
+
+        Assert.False(await IsAllowedFrom(RemoteClientWebAppFactory.RemoteAddress));
+        Assert.True(await IsAllowedFrom(IPAddress.Loopback));
+
+        async Task<bool> IsAllowedFrom(IPAddress address)
+        {
+            var http = new DefaultHttpContext();
+            http.Connection.RemoteIpAddress = address;
+            http.Request.Host = new HostString("localhost");
+            return (await authorization.AuthorizeAsync(http.User, http, fallback)).Succeeded;
+        }
+    }
+
+    [Fact]
+    public async Task OnlyPlayerEndpoints_AreOpen()
+    {
+        await using var factory = new TrainArenaWebAppFactory();
+        var open = factory.Services.GetServices<EndpointDataSource>()
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>()
+            .Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+            .Select(e => "/" + e.RoutePattern.RawText!.Trim('/'))
+            .Distinct()
+            .Order(StringComparer.Ordinal);
+        Assert.Equal(["/admin/login", "/health", "/hubs/game", "/hubs/game/negotiate"], open);
+    }
+
+    [Fact]
+    public async Task UnknownPath_FromOtherDevice_StaysNotFound()
+    {
+        await using var factory = new RemoteClientWebAppFactory();
+        var res = await factory.CreateClient().GetAsync("/uploads/missing.png");
+        Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
     }
 
     [Fact]
