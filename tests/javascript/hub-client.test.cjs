@@ -32,7 +32,7 @@ function loadHubClient() {
 
 test("hub events and IGameClient methods are the same list", () => {
   const { hub } = loadHubClient();
-  const source = readFileSync(path.join(repo, "src/TrainArena/Hubs/IGameClient.cs"), "utf8");
+  const source = readFileSync(path.join(repo, "src/TrainArena/Contracts/IGameClient.cs"), "utf8");
   const serverEvents = [...source.matchAll(/Task (\w+)\(/g)].map((m) => m[1]);
   assert.deepEqual([...Object.values(hub.HubEvents)].sort(), serverEvents.sort());
 });
