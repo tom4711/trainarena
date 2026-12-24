@@ -7,7 +7,8 @@ namespace TrainArena.Game;
 /// </summary>
 public static class AnswerGrading
 {
-    public static (GameError? Error, bool Correct) Grade(QuizQuestion question, PlayerAnswer answer)
+    /// <summary>Is the answer right? An answer that does not fit the question is an error.</summary>
+    public static Result<bool> Grade(QuizQuestion question, PlayerAnswer answer)
     {
         ArgumentNullException.ThrowIfNull(question);
         ArgumentNullException.ThrowIfNull(answer);
@@ -17,16 +18,16 @@ public static class AnswerGrading
             var typed = NormalizeTyped(answer.Text);
             if (typed.Length == 0 || typed.Length > PlayerAnswer.MaxTextLength || answer.Indexes.Count > 0)
             {
-                return (GameError.InvalidOption, false);
+                return GameError.InvalidOption;
             }
 
-            return (null, question.Kind == QuestionKind.Text && MatchingAnswer(question, typed) >= 0);
+            return question.Kind == QuestionKind.Text && MatchingAnswer(question, typed) >= 0;
         }
 
         var chosen = answer.Indexes;
         if (chosen.Count == 0 || chosen.Any(i => i < 0 || i >= question.Options.Length))
         {
-            return (GameError.InvalidOption, false);
+            return GameError.InvalidOption;
         }
 
         switch (question.Kind)
@@ -36,23 +37,23 @@ public static class AnswerGrading
                 // Every option exactly once, in the player's order.
                 if (chosen.Count != question.Options.Length || chosen.Distinct().Count() != chosen.Count)
                 {
-                    return (GameError.InvalidOption, false);
+                    return GameError.InvalidOption;
                 }
 
-                return (null, chosen.SequenceEqual(question.CorrectIndexes));
+                return chosen.SequenceEqual(question.CorrectIndexes);
             }
             case QuestionKind.MultiSelect:
             {
                 var set = chosen.ToHashSet();
-                return (null, set.SetEquals(question.CorrectIndexes));
+                return set.SetEquals(question.CorrectIndexes);
             }
             default:
                 if (chosen.Count != 1)
                 {
-                    return (GameError.InvalidOption, false);
+                    return GameError.InvalidOption;
                 }
 
-                return (null, question.IsScored && chosen[0] == question.CorrectIndex);
+                return question.IsScored && chosen[0] == question.CorrectIndex;
         }
     }
 

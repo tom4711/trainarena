@@ -31,15 +31,15 @@ public class MultiSelectGameTests
         var q = MultiQ();
         var s = Room(q);
         var now = DateTimeOffset.UtcNow;
-        Assert.True(s.StartQuestion(q, now).ok);
+        Assert.True(s.StartQuestion(q, now).IsOk);
 
         var ada = s.SubmitAnswer("p1", new PlayerAnswer([2, 0]), now);
         var bob = s.SubmitAnswer("p2", new PlayerAnswer([0]), now);
 
-        Assert.True(ada.ok);
-        Assert.True(ada.points > 0);
-        Assert.True(bob.ok);
-        Assert.Equal(0, bob.points);
+        Assert.True(ada.IsOk);
+        Assert.True(ada.Value > 0);
+        Assert.True(bob.IsOk);
+        Assert.Equal(0, bob.Value);
 
         var closed = s.CloseQuestion()!;
         Assert.Equal([0, 2], closed.CorrectIndexes);
@@ -55,9 +55,9 @@ public class MultiSelectGameTests
         s.StartQuestion(q, now);
 
         var empty = s.SubmitAnswer("p1", new PlayerAnswer([]), now);
-        Assert.False(empty.ok);
-        Assert.Equal(GameError.InvalidOption, empty.error);
-        Assert.True(s.SubmitAnswer("p1", new PlayerAnswer([0, 2]), now).ok);
+        Assert.False(empty.IsOk);
+        Assert.Equal(GameError.InvalidOption, empty.Error);
+        Assert.True(s.SubmitAnswer("p1", new PlayerAnswer([0, 2]), now).IsOk);
     }
 
     [Fact]
@@ -78,17 +78,15 @@ public class MultiSelectGameTests
         var q = MultiQ();
         var s = Room(q, GameMode.Race);
         var now = DateTimeOffset.UtcNow;
-        Assert.True(s.StartRace(now).ok);
+        Assert.True(s.StartRace(now).IsOk);
 
-        var result = s.SubmitRaceAnswer("Ada", new PlayerAnswer([0, 2]), now);
-        Assert.True(result.Ok);
+        var result = s.SubmitRaceAnswer("Ada", new PlayerAnswer([0, 2]), now).Value;
         Assert.True(result.Correct);
         Assert.True(result.PointsAwarded > 0);
-        Assert.Equal([0, 2], result.CorrectIndexes);
+        Assert.Equal([0, 2], result.Question.CorrectIndexes);
         Assert.True(result.PlayerFinished);
 
-        var wrong = s.SubmitRaceAnswer("Bob", new PlayerAnswer([0, 1, 2]), now);
-        Assert.True(wrong.Ok);
+        var wrong = s.SubmitRaceAnswer("Bob", new PlayerAnswer([0, 1, 2]), now).Value;
         Assert.False(wrong.Correct);
         Assert.True(wrong.RaceFinished);
 
@@ -164,8 +162,8 @@ public class MultiSelectGameTests
         var s = Room(q, GameMode.Exam);
         var now = DateTimeOffset.UtcNow;
         s.StartQuestion(q, now);
-        Assert.Equal(100, s.SubmitAnswer("p1", new PlayerAnswer([0, 2]), now).points);
-        Assert.Equal(0, s.SubmitAnswer("p2", new PlayerAnswer([0]), now).points);
+        Assert.Equal(100, s.SubmitAnswer("p1", new PlayerAnswer([0, 2]), now).Value);
+        Assert.Equal(0, s.SubmitAnswer("p2", new PlayerAnswer([0]), now).Value);
     }
 
     [Fact]

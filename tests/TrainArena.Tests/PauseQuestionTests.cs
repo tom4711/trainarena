@@ -18,7 +18,7 @@ public class PauseQuestionTests
         s.TryJoin("Ada", "p1");
         var q = new QuizQuestion { Text = "Q?", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 };
         s.SetQuestions([q]);
-        Assert.True(s.StartQuestion(q, t0).ok);
+        Assert.True(s.StartQuestion(q, t0).IsOk);
         return (s, t0);
     }
 
@@ -43,15 +43,15 @@ public class PauseQuestionTests
     public void Resume_ShiftsWindow_SoPauseDoesNotCostTimeOrPoints()
     {
         var (paused, t0) = Running();
-        Assert.True(paused.TryPauseQuestion("host", t0.AddSeconds(5)).ok);
+        Assert.True(paused.TryPauseQuestion("host", t0.AddSeconds(5)).IsOk);
         var (ok, _, active) = paused.TryResumeQuestion("host", t0.AddSeconds(65));
         Assert.True(ok);
         Assert.Equal(t0.AddSeconds(60), active!.StartedAtUtc);
         Assert.Equal(t0.AddSeconds(80), active.EndsAtUtc);
-        var pausedPoints = paused.SubmitAnswer("p1", 0, t0.AddSeconds(67)).points;
+        var pausedPoints = paused.SubmitAnswer("p1", 0, t0.AddSeconds(67)).Value;
 
         var (plain, t1) = Running();
-        var plainPoints = plain.SubmitAnswer("p1", 0, t1.AddSeconds(7)).points;
+        var plainPoints = plain.SubmitAnswer("p1", 0, t1.AddSeconds(7)).Value;
         Assert.Equal(plainPoints, pausedPoints);
     }
 
@@ -59,10 +59,10 @@ public class PauseQuestionTests
     public void Pause_OnlyHost_AndOnlyWhileRunning()
     {
         var (s, t0) = Running();
-        Assert.Equal(GameError.HostOnly, s.TryPauseQuestion("p1", t0).error);
-        Assert.Equal(GameError.PauseNotPossible, s.TryResumeQuestion("host", t0).error);
-        Assert.True(s.TryPauseQuestion("host", t0).ok);
-        Assert.Equal(GameError.PauseNotPossible, s.TryPauseQuestion("host", t0).error);
+        Assert.Equal(GameError.HostOnly, s.TryPauseQuestion("p1", t0).Error);
+        Assert.Equal(GameError.PauseNotPossible, s.TryResumeQuestion("host", t0).Error);
+        Assert.True(s.TryPauseQuestion("host", t0).IsOk);
+        Assert.Equal(GameError.PauseNotPossible, s.TryPauseQuestion("host", t0).Error);
     }
 }
 

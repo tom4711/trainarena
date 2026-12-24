@@ -42,7 +42,7 @@ public class ExamModeSessionTests
         };
         s.SetQuestions([q0, q1]);
 
-        Assert.True(s.StartQuestion(q0, DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartQuestion(q0, DateTimeOffset.UtcNow).IsOk);
         var (ok, _, points) = s.SubmitAnswer("p1", 0, DateTimeOffset.UtcNow);
         Assert.True(ok);
         Assert.Equal(25, points);
@@ -51,7 +51,7 @@ public class ExamModeSessionTests
         Assert.Equal(["sql"], s.Review[0].Tags);
         Assert.Equal(25, s.Review[0].IhkPoints);
 
-        Assert.True(s.StartQuestion(q1, DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartQuestion(q1, DateTimeOffset.UtcNow).IsOk);
         s.SubmitAnswer("p1", 0, DateTimeOffset.UtcNow); // wrong
         Assert.NotNull(s.CloseQuestion());
 
@@ -79,7 +79,7 @@ public class ExamModeSessionTests
         };
         s.SetQuestions([q]);
         var start = DateTimeOffset.UtcNow;
-        Assert.True(s.StartQuestion(q, start).ok);
+        Assert.True(s.StartQuestion(q, start).IsOk);
         var late = start.AddSeconds(18);
         var (_, _, points) = s.SubmitAnswer("p1", 0, late);
         Assert.Equal(100, points);

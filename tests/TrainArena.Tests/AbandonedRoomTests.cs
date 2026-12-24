@@ -43,7 +43,7 @@ public sealed class AbandonedRoomTests : IDisposable
     {
         var withHost = _store.Create("host-1", Guid.NewGuid());
         var withPlayer = _store.Create("host-2", Guid.NewGuid());
-        Assert.True(withPlayer.TryJoin("Ada", "ada").ok);
+        Assert.True(withPlayer.TryJoin("Ada", "ada").IsOk);
         withPlayer.MarkDisconnected("host-2");
 
         _sweeper.Sweep();

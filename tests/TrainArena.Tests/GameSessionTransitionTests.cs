@@ -20,7 +20,7 @@ public class GameSessionTransitionTests
         session.SetQuestions([Q("One"), Q("Two")]);
         foreach (var (name, i) in players.Select((n, i) => (n, i)))
         {
-            Assert.True(session.TryJoin(name, $"p{i}").ok);
+            Assert.True(session.TryJoin(name, $"p{i}").IsOk);
         }
 
         return session;
@@ -41,7 +41,7 @@ public class GameSessionTransitionTests
     {
         var session = ReadyLobby("Azubi1");
         var now = DateTimeOffset.UtcNow;
-        Assert.True(session.StartQuestion(Q(), now).ok);
+        Assert.True(session.StartQuestion(Q(), now).IsOk);
 
         var (ok, error) = session.StartQuestion(Q("Two"), now);
         Assert.False(ok);
@@ -56,9 +56,9 @@ public class GameSessionTransitionTests
         session.SetQuestions([Q("One", seconds: 30), Q("Two", seconds: 30)]);
         var t0 = DateTimeOffset.UtcNow;
 
-        Assert.True(session.StartQuestion(session.PeekNextQuestion()!, t0).ok);
+        Assert.True(session.StartQuestion(session.PeekNextQuestion()!, t0).IsOk);
         Assert.Equal(0, session.QuestionIndex);
-        Assert.True(session.SubmitAnswer("p0", 0, t0.AddSeconds(1)).ok);
+        Assert.True(session.SubmitAnswer("p0", 0, t0.AddSeconds(1)).IsOk);
         Assert.NotNull(session.CloseQuestionIfDue(t0.AddSeconds(1)));
         Assert.Equal(GamePhase.Leaderboard, session.Phase);
 
@@ -66,13 +66,13 @@ public class GameSessionTransitionTests
         Assert.True(session.HasMoreQuestions);
 
         var t1 = t0.AddSeconds(5);
-        Assert.True(session.StartQuestion(session.PeekNextQuestion()!, t1).ok);
+        Assert.True(session.StartQuestion(session.PeekNextQuestion()!, t1).IsOk);
         Assert.Equal(1, session.QuestionIndex);
-        Assert.True(session.SubmitAnswer("p0", 0, t1.AddSeconds(1)).ok);
+        Assert.True(session.SubmitAnswer("p0", 0, t1.AddSeconds(1)).IsOk);
         Assert.NotNull(session.CloseQuestionIfDue(t1.AddSeconds(1)));
         Assert.False(session.HasMoreQuestions);
 
-        Assert.True(session.TryFinish().ok);
+        Assert.True(session.TryFinish().IsOk);
         Assert.Equal(GamePhase.Finished, session.Phase);
     }
 

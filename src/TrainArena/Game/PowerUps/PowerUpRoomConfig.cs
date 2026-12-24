@@ -36,15 +36,15 @@ public sealed record PowerUpRoomConfig
         MaxHostEventPerQuestion = 1,
     };
 
-    public string? Validate()
+    public GameError? Validate()
     {
-        if (StreakRewardEvery < 0) return "StreakRewardEvery darf nicht negativ sein.";
-        if (MaxStackPerType < 1) return "MaxStackPerType muss ≥ 1 sein.";
-        if (MaxHostEventPerQuestion < 0) return "MaxHostEventPerQuestion darf nicht negativ sein.";
+        if (StreakRewardEvery < 0) return GameError.InvalidStreakReward;
+        if (MaxStackPerType < 1) return GameError.InvalidMaxStack;
+        if (MaxHostEventPerQuestion < 0) return GameError.InvalidHostEventLimit;
         foreach (var (id, n) in Starter)
         {
-            if (PowerUpCatalog.KindOf(id) != PowerUpKind.Player) return "Starter nur Spieler-PowerUps.";
-            if (n < 0) return "Starter-Anzahl darf nicht negativ sein.";
+            if (PowerUpCatalog.KindOf(id) != PowerUpKind.Player) return GameError.NotPlayerPowerUp;
+            if (n < 0) return GameError.InvalidStarterCount;
         }
         return null;
     }

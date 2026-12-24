@@ -20,7 +20,7 @@ public class QuestionReviewTests
     public void Reveal_AppendsReviewStat_WithCountsAndCorrect()
     {
         var (s, q0, _) = TwoQuestionRoom();
-        Assert.True(s.StartQuestion(q0, DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartQuestion(q0, DateTimeOffset.UtcNow).IsOk);
         s.SubmitAnswer("p1", 0, DateTimeOffset.UtcNow); // correct
         s.SubmitAnswer("p2", 2, DateTimeOffset.UtcNow); // wrong
         Assert.NotNull(s.CloseQuestion());
@@ -41,7 +41,7 @@ public class QuestionReviewTests
     public void Reveal_ZeroAnswers_StillListed()
     {
         var (s, q0, _) = TwoQuestionRoom();
-        Assert.True(s.StartQuestion(q0, DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartQuestion(q0, DateTimeOffset.UtcNow).IsOk);
         Assert.NotNull(s.CloseQuestion());
 
         Assert.Single(s.Review);
@@ -55,7 +55,7 @@ public class QuestionReviewTests
     public void Reveal_AnsweredThenDisconnected_PlayerCountNotBelowAnswered()
     {
         var (s, q0, _) = TwoQuestionRoom();
-        Assert.True(s.StartQuestion(q0, DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartQuestion(q0, DateTimeOffset.UtcNow).IsOk);
         s.SubmitAnswer("p1", 0, DateTimeOffset.UtcNow);
         s.SubmitAnswer("p2", 1, DateTimeOffset.UtcNow);
         s.MarkDisconnected("p2");
@@ -69,7 +69,7 @@ public class QuestionReviewTests
     public void SetQuestions_IsRejected_OnceTheGameRuns()
     {
         var (s, q0, _) = TwoQuestionRoom();
-        Assert.True(s.StartQuestion(q0, DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartQuestion(q0, DateTimeOffset.UtcNow).IsOk);
 
         Assert.Throws<InvalidOperationException>(() => s.SetQuestions([q0]));
 
@@ -88,8 +88,8 @@ public class QuestionReviewTests
         s.TryJoin("Bob", "p2");
         var q = new QuizQuestion { Text = "Q?", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 };
         s.SetQuestions([q]);
-        Assert.True(s.StartQuestion(q, DateTimeOffset.UtcNow).ok);
-        Assert.True(s.TryUsePowerUp("p1", PowerUpId.Disrupt, "Bob").ok);
+        Assert.True(s.StartQuestion(q, DateTimeOffset.UtcNow).IsOk);
+        Assert.True(s.TryUsePowerUp("p1", PowerUpId.Disrupt, "Bob").IsOk);
         s.SubmitAnswer("p2", 0, DateTimeOffset.UtcNow); // correct option, disrupted
         s.SubmitAnswer("p1", 1, DateTimeOffset.UtcNow);
         Assert.NotNull(s.CloseQuestion());
@@ -102,10 +102,10 @@ public class QuestionReviewTests
     public void TwoReveals_AppendTwoStats()
     {
         var (s, q0, q1) = TwoQuestionRoom();
-        Assert.True(s.StartQuestion(q0, DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartQuestion(q0, DateTimeOffset.UtcNow).IsOk);
         s.SubmitAnswer("p1", 0, DateTimeOffset.UtcNow);
         Assert.NotNull(s.CloseQuestion());
-        Assert.True(s.StartQuestion(q1, DateTimeOffset.UtcNow.AddMinutes(1)).ok);
+        Assert.True(s.StartQuestion(q1, DateTimeOffset.UtcNow.AddMinutes(1)).IsOk);
         s.SubmitAnswer("p1", 1, DateTimeOffset.UtcNow.AddMinutes(1));
         Assert.NotNull(s.CloseQuestion());
 

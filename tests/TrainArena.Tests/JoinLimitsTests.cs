@@ -14,8 +14,8 @@ public class JoinLimitsTests
     public void TryJoin_LimitsNicknameLength()
     {
         var s = NewSession();
-        Assert.Equal(GameError.NicknameTooLong, s.TryJoin(new string('x', GameSession.MaxNicknameLength + 1), "p1").error);
-        Assert.True(s.TryJoin($"  {new string('x', GameSession.MaxNicknameLength)}  ", "p1").ok);
+        Assert.Equal(GameError.NicknameTooLong, s.TryJoin(new string('x', GameSession.MaxNicknameLength + 1), "p1").Error);
+        Assert.True(s.TryJoin($"  {new string('x', GameSession.MaxNicknameLength)}  ", "p1").IsOk);
     }
 
     [Theory]
@@ -23,15 +23,15 @@ public class JoinLimitsTests
     [InlineData("Ada\u0000Bob")]
     [InlineData("A\u001b[31mda")]
     public void TryJoin_RejectsControlCharacters(string nickname) =>
-        Assert.Equal(GameError.NicknameInvalid, NewSession().TryJoin(nickname, "p1").error);
+        Assert.Equal(GameError.NicknameInvalid, NewSession().TryJoin(nickname, "p1").Error);
 
     [Fact]
     public void TryJoin_OneConnectionIsOnePlayer()
     {
         var s = NewSession();
-        Assert.True(s.TryJoin("Ada", "p1").ok);
-        Assert.Equal(GameError.ConnectionInUse, s.TryJoin("Bob", "p1").error);
-        Assert.Equal(GameError.ConnectionInUse, s.TryJoin("Bob", "host").error);
+        Assert.True(s.TryJoin("Ada", "p1").IsOk);
+        Assert.Equal(GameError.ConnectionInUse, s.TryJoin("Bob", "p1").Error);
+        Assert.Equal(GameError.ConnectionInUse, s.TryJoin("Bob", "host").Error);
         Assert.Single(s.Players);
     }
 
@@ -39,22 +39,22 @@ public class JoinLimitsTests
     public void TryRejoin_OneConnectionIsOnePlayer()
     {
         var s = NewSession();
-        Assert.True(s.TryJoin("Ada", "p1").ok);
-        Assert.True(s.TryJoin("Bob", "p2").ok);
+        Assert.True(s.TryJoin("Ada", "p1").IsOk);
+        Assert.True(s.TryJoin("Bob", "p2").IsOk);
         Assert.True(s.MarkDisconnected("p2"));
-        Assert.Equal(GameError.ConnectionInUse, s.TryRejoin("Bob", "p1", s.RejoinTokenFor("Bob")).error);
+        Assert.Equal(GameError.ConnectionInUse, s.TryRejoin("Bob", "p1", s.RejoinTokenFor("Bob")).Error);
 
-        Assert.True(s.TryRejoin("Bob", "p3", s.RejoinTokenFor("Bob")).ok);
-        Assert.True(s.TryRejoin("Bob", "p3", s.RejoinTokenFor("Bob")).ok); // same player again: fine
+        Assert.True(s.TryRejoin("Bob", "p3", s.RejoinTokenFor("Bob")).IsOk);
+        Assert.True(s.TryRejoin("Bob", "p3", s.RejoinTokenFor("Bob")).IsOk); // same player again: fine
     }
 
     [Fact]
     public void TryJoin_AfterLeaving_ConnectionMayUseAnotherName()
     {
         var s = NewSession();
-        Assert.True(s.TryJoin("Ada", "p1").ok);
+        Assert.True(s.TryJoin("Ada", "p1").IsOk);
         Assert.True(s.MarkDisconnected("p1"));
-        Assert.True(s.TryJoin("Bob", "p1").ok);
+        Assert.True(s.TryJoin("Bob", "p1").IsOk);
         Assert.Equal("Bob", s.FindPlayerByConnection("p1")?.Nickname);
     }
 
@@ -64,12 +64,12 @@ public class JoinLimitsTests
         var s = NewSession();
         for (var i = 0; i < GameSession.MaxPlayers; i++)
         {
-            Assert.True(s.TryJoin($"P{i}", $"c{i}").ok);
+            Assert.True(s.TryJoin($"P{i}", $"c{i}").IsOk);
         }
 
-        Assert.Equal(GameError.RoomFull, s.TryJoin("Zu viel", "extra").error);
+        Assert.Equal(GameError.RoomFull, s.TryJoin("Zu viel", "extra").Error);
         Assert.True(s.MarkDisconnected("c0"));
-        Assert.True(s.TryJoin("P0", "back").ok);
+        Assert.True(s.TryJoin("P0", "back").IsOk);
     }
 
     [Theory]

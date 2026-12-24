@@ -19,7 +19,7 @@ public class GameSessionQuestionTests
         s.TryJoin("Ada", "p1");
         var q = new QuizQuestion { Text = "Q?", Options = ["a", "b"], CorrectIndex = 1, TimeLimitSeconds = 20 };
         s.SetQuestions([q]);
-        Assert.True(s.StartQuestion(q, DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartQuestion(q, DateTimeOffset.UtcNow).IsOk);
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public class GameSessionQuestionTests
         s.TryJoin("Ada", "p1");
         var q = new QuizQuestion { Text = "Q?", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 };
         s.SetQuestions([q]);
-        Assert.True(s.StartQuestion(q, DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartQuestion(q, DateTimeOffset.UtcNow).IsOk);
         var (ok, err, _) = s.SubmitAnswer("p1", 2, DateTimeOffset.UtcNow);
         Assert.False(ok);
         Assert.Equal(GameError.InvalidOption, err);
@@ -51,7 +51,7 @@ public class GameSessionQuestionTests
         var session = store.Create("host", Guid.Parse("11111111-1111-1111-1111-111111111111"));
         session.TryJoin("Azubi1", "p1");
         var start = DateTimeOffset.UtcNow;
-        Assert.True(session.StartQuestion(Demo(), start).ok);
+        Assert.True(session.StartQuestion(Demo(), start).IsOk);
 
         var (ok, error, points) = session.SubmitAnswer("p1", optionIndex: 3, start.AddSeconds(1));
 

@@ -14,12 +14,12 @@ public class PlayerLeavesQuestionTests
         var s = new GameSession("ABC123", "host", Guid.NewGuid());
         foreach (var p in players)
         {
-            Assert.True(s.TryJoin(p, p).ok);
+            Assert.True(s.TryJoin(p, p).IsOk);
         }
 
         var q = new QuizQuestion { Text = "Q?", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 };
         s.SetQuestions([q]);
-        Assert.True(s.StartQuestion(q, t0).ok);
+        Assert.True(s.StartQuestion(q, t0).IsOk);
         return (s, t0);
     }
 
@@ -27,7 +27,7 @@ public class PlayerLeavesQuestionTests
     public void LastOpenPlayerLeaves_QuestionIsDue()
     {
         var (s, t0) = Running("Ada", "Bob");
-        Assert.True(s.SubmitAnswer("Ada", 0, t0).ok);
+        Assert.True(s.SubmitAnswer("Ada", 0, t0).IsOk);
         Assert.Null(s.CloseQuestionIfDue(t0));
         s.MarkDisconnected("Bob");
         Assert.NotNull(s.CloseQuestionIfDue(t0));
@@ -38,10 +38,10 @@ public class PlayerLeavesQuestionTests
     {
         var (s, t0) = Running("Ada", "Bob");
         s.MarkDisconnected("Bob", holdsQuestionUntil: t0.AddSeconds(3));
-        Assert.True(s.SubmitAnswer("Ada", 0, t0.AddSeconds(1)).ok);
+        Assert.True(s.SubmitAnswer("Ada", 0, t0.AddSeconds(1)).IsOk);
         Assert.Null(s.CloseQuestionIfDue(t0.AddSeconds(1)));
 
-        Assert.True(s.TryRejoin("Bob", "Bob-2").ok);
+        Assert.True(s.TryRejoin("Bob", "Bob-2").IsOk);
         Assert.Null(s.CloseQuestionIfDue(t0.AddSeconds(4)));
         s.MarkDisconnected("Bob-2", holdsQuestionUntil: t0.AddSeconds(8));
         Assert.NotNull(s.CloseQuestionIfDue(t0.AddSeconds(5), graceIsOver: true));
@@ -51,8 +51,8 @@ public class PlayerLeavesQuestionTests
     public void AnswerOfPlayerWhoLeft_DoesNotStandInForSomeoneStillThinking()
     {
         var (s, t0) = Running("Ada", "Bob", "Cem");
-        Assert.True(s.SubmitAnswer("Ada", 0, t0).ok);
-        Assert.True(s.SubmitAnswer("Bob", 0, t0).ok);
+        Assert.True(s.SubmitAnswer("Ada", 0, t0).IsOk);
+        Assert.True(s.SubmitAnswer("Bob", 0, t0).IsOk);
         s.MarkDisconnected("Ada");
         Assert.Null(s.CloseQuestionIfDue(t0)); // Cem is still answering
     }
@@ -61,7 +61,7 @@ public class PlayerLeavesQuestionTests
     public void NobodyConnected_ClockKeepsRunning()
     {
         var (s, t0) = Running("Ada", "Bob");
-        Assert.True(s.SubmitAnswer("Ada", 0, t0).ok);
+        Assert.True(s.SubmitAnswer("Ada", 0, t0).IsOk);
         s.MarkDisconnected("Ada");
         s.MarkDisconnected("Bob");
         Assert.Null(s.CloseQuestionIfDue(t0));
@@ -72,8 +72,8 @@ public class PlayerLeavesQuestionTests
     public void Paused_PlayerLeaving_DoesNotCloseQuestion()
     {
         var (s, t0) = Running("Ada", "Bob");
-        Assert.True(s.SubmitAnswer("Ada", 0, t0).ok);
-        Assert.True(s.TryPauseQuestion("host", t0).ok);
+        Assert.True(s.SubmitAnswer("Ada", 0, t0).IsOk);
+        Assert.True(s.TryPauseQuestion("host", t0).IsOk);
         s.MarkDisconnected("Bob");
         Assert.Null(s.CloseQuestionIfDue(t0));
     }

@@ -56,7 +56,7 @@ public class NewQuestionTypesTests
     [InlineData("true", true, true)]
     [InlineData("Tru e", false, false)]
     public void Code_output_matches_exactly_unless_case_is_ignored(string typed, bool ignoreCase, bool expected) =>
-        Assert.Equal((null, expected), AnswerGrading.Grade(CodeQ(ignoreCase), PlayerAnswer.Typed(typed)));
+        Assert.Equal(expected, AnswerGrading.Grade(CodeQ(ignoreCase), PlayerAnswer.Typed(typed)).Value);
 
     [Fact]
     public void Code_output_accepts_any_listed_answer()
@@ -69,7 +69,7 @@ public class NewQuestionTypesTests
             CorrectIndexes = [0, 1],
             Kind = QuestionKind.Text,
         };
-        Assert.True(AnswerGrading.Grade(q, PlayerAnswer.Typed("true")).Correct);
+        Assert.True(AnswerGrading.Grade(q, PlayerAnswer.Typed("true")).Value);
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public class NewQuestionTypesTests
     [Fact]
     public void Poll_answers_are_valid_but_never_correct()
     {
-        Assert.Equal((null, false), AnswerGrading.Grade(PollQ(), PlayerAnswer.Choice(1)));
+        Assert.False(AnswerGrading.Grade(PollQ(), PlayerAnswer.Choice(1)).Value);
         Assert.Equal(GameError.InvalidOption, AnswerGrading.Grade(PollQ(), PlayerAnswer.Choice(5)).Error);
     }
 
@@ -99,9 +99,9 @@ public class NewQuestionTypesTests
         var q = CodeQ();
         s.SetQuestions([q]);
         var now = DateTimeOffset.UtcNow;
-        Assert.True(s.StartQuestion(q, now).ok);
-        Assert.True(s.SubmitAnswer("p1", PlayerAnswer.Typed("True"), now).points > 0);
-        Assert.Equal(0, s.SubmitAnswer("p2", PlayerAnswer.Typed("true"), now).points);
+        Assert.True(s.StartQuestion(q, now).IsOk);
+        Assert.True(s.SubmitAnswer("p1", PlayerAnswer.Typed("True"), now).Value > 0);
+        Assert.Equal(0, s.SubmitAnswer("p2", PlayerAnswer.Typed("true"), now).Value);
 
         var closed = s.CloseQuestion()!;
         Assert.Equal(["True"], closed.AcceptedAnswers);
@@ -129,7 +129,7 @@ public class NewQuestionTypesTests
         Assert.Equal(1, s.GetPowerUpState("Ada")!.Streak);
 
         s.StartQuestion(poll, now);
-        Assert.Equal((true, (GameError?)null, 0), s.SubmitAnswer("p1", PlayerAnswer.Choice(2), now));
+        Assert.Equal(0, s.SubmitAnswer("p1", PlayerAnswer.Choice(2), now).Value);
         s.SubmitAnswer("p2", PlayerAnswer.Choice(2), now);
         var closed = s.CloseQuestion()!;
         Assert.Equal([0, 0, 2], closed.Counts);
@@ -150,7 +150,7 @@ public class NewQuestionTypesTests
         s.SetQuestions([q]);
         var now = DateTimeOffset.UtcNow;
         s.StartQuestion(q, now);
-        Assert.Equal(0, s.SubmitAnswer("p1", PlayerAnswer.Typed("Container"), now).points);
+        Assert.Equal(0, s.SubmitAnswer("p1", PlayerAnswer.Typed("Container"), now).Value);
         s.SubmitAnswer("p2", PlayerAnswer.Typed("container "), now);
         s.SubmitAnswer("p3", PlayerAnswer.Typed("Images"), now);
 
@@ -170,7 +170,7 @@ public class NewQuestionTypesTests
         s.SetQuestions([q1, poll, q2]);
         var now = DateTimeOffset.UtcNow;
         s.StartQuestion(q1, now);
-        Assert.Equal(50, s.SubmitAnswer("p1", 0, now).points);
+        Assert.Equal(50, s.SubmitAnswer("p1", 0, now).Value);
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public class NewQuestionTypesTests
             var s = new GameSession("FIFTY1", "host", Guid.NewGuid(), PowerUpRoomConfig.CreateDefault());
             s.TryJoin("Ada", "p1");
             s.StartQuestion(q, DateTimeOffset.UtcNow);
-            Assert.Equal(GameError.FiftyFiftyNotForKind, s.TryUsePowerUp("p1", PowerUpId.FiftyFifty).error);
+            Assert.Equal(GameError.FiftyFiftyNotForKind, s.TryUsePowerUp("p1", PowerUpId.FiftyFifty).Error);
         }
     }
 
@@ -191,10 +191,10 @@ public class NewQuestionTypesTests
         var s = new GameSession("RACE01", "host", Guid.NewGuid(), mode: GameMode.Race);
         s.TryJoin("Ada", "p1");
         s.SetQuestions([CodeQ()]);
-        Assert.True(s.StartRace(DateTimeOffset.UtcNow).ok);
-        var result = s.SubmitRaceAnswer("Ada", PlayerAnswer.Typed("True"), DateTimeOffset.UtcNow);
+        Assert.True(s.StartRace(DateTimeOffset.UtcNow).IsOk);
+        var result = s.SubmitRaceAnswer("Ada", PlayerAnswer.Typed("True"), DateTimeOffset.UtcNow).Value;
         Assert.True(result.Correct);
-        Assert.Equal(["True"], result.AcceptedAnswers);
+        Assert.Equal(["True"], GameMessageMapper.ToQuestionEnded(result).AcceptedAnswers);
     }
 
     // ── Persistence, import, export ───────────────────────────────────────

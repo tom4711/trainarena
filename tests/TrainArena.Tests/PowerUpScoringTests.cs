@@ -23,7 +23,7 @@ public class PowerUpScoringTests
             TimeLimitSeconds = timeLimitSeconds,
         };
         s.SetQuestions([q]);
-        Assert.True(s.StartQuestion(q, t0).ok);
+        Assert.True(s.StartQuestion(q, t0).IsOk);
         return (s, q, t0);
     }
 
@@ -31,8 +31,8 @@ public class PowerUpScoringTests
     public void Double_ThenBoostAll_MultipliesInOrder()
     {
         var (s, _, t0) = ActiveRoom();
-        Assert.True(s.TryUsePowerUp("p1", PowerUpId.Double).ok);
-        Assert.True(s.TryHostArenaEvent("host", PowerUpId.BoostAll).ok);
+        Assert.True(s.TryUsePowerUp("p1", PowerUpId.Double).IsOk);
+        Assert.True(s.TryHostArenaEvent("host", PowerUpId.BoostAll).IsOk);
 
         var (_, _, points) = s.SubmitAnswer("p1", 0, t0);
         Assert.Equal(3000, points);
@@ -44,7 +44,7 @@ public class PowerUpScoringTests
     public void CloseQuestion_ClearsDoubleWhenUnanswered()
     {
         var (s, _, _) = ActiveRoom();
-        Assert.True(s.TryUsePowerUp("p1", PowerUpId.Double).ok);
+        Assert.True(s.TryUsePowerUp("p1", PowerUpId.Double).IsOk);
         Assert.True(s.GetPowerUpState("Ada")!.DoubleActive);
 
         s.CloseQuestion();
@@ -56,7 +56,7 @@ public class PowerUpScoringTests
     public void WrongAnswer_ClearsDoubleWithoutPoints()
     {
         var (s, _, t0) = ActiveRoom();
-        Assert.True(s.TryUsePowerUp("p1", PowerUpId.Double).ok);
+        Assert.True(s.TryUsePowerUp("p1", PowerUpId.Double).IsOk);
 
         var (_, _, points) = s.SubmitAnswer("p1", 1, t0.AddSeconds(1));
         Assert.Equal(0, points);
@@ -89,7 +89,7 @@ public class PowerUpScoringTests
         s.TryJoin("Ada", "p1");
         s.SetQuestions([q1, q2]);
 
-        Assert.True(s.StartQuestion(q1, t0).ok);
+        Assert.True(s.StartQuestion(q1, t0).IsOk);
         s.SubmitAnswer("p1", 0, t0.AddSeconds(1));
         var closed1 = s.CloseQuestion();
         Assert.NotNull(closed1);
@@ -98,7 +98,7 @@ public class PowerUpScoringTests
         Assert.Equal(GamePhase.Leaderboard, s.Phase);
 
         var t1 = t0.AddMinutes(1);
-        Assert.True(s.StartQuestion(q2, t1).ok);
+        Assert.True(s.StartQuestion(q2, t1).IsOk);
         var before = TotalInventory(s.GetPowerUpState("Ada")!);
         s.SubmitAnswer("p1", 0, t1.AddSeconds(1));
         var grants2 = s.CloseQuestion()!.StreakGrants;

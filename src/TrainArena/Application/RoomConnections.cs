@@ -35,10 +35,9 @@ public sealed class RoomConnections
             return;
         }
 
-        var (ok, error) = session.TryJoin(nickname, connectionId);
-        if (!ok)
+        if (session.TryJoin(nickname, connectionId).Error is { } error)
         {
-            await _notifier.SendErrorAsync(connectionId, error ?? GameError.JoinFailed);
+            await _notifier.SendErrorAsync(connectionId, error);
             return;
         }
 
@@ -59,10 +58,9 @@ public sealed class RoomConnections
             return;
         }
 
-        var (ok, error) = session.TryRejoin(nickname, connectionId, rejoinToken);
-        if (!ok)
+        if (session.TryRejoin(nickname, connectionId, rejoinToken).Error is { } error)
         {
-            await _notifier.SendErrorAsync(connectionId, error ?? GameError.ReconnectFailed);
+            await _notifier.SendErrorAsync(connectionId, error);
             return;
         }
 

@@ -39,7 +39,7 @@ public class GameMessageMapperTests
     public void QuestionStarted_NeverContainsTheAcceptedAnswersOfATypedQuestion()
     {
         var session = Room(GameMode.Race, Typed);
-        Assert.True(session.StartRace(Start).ok);
+        Assert.True(session.StartRace(Start).IsOk);
 
         Assert.Empty(GameMessageMapper.ToQuestionStarted(session.GetRaceState("Ada")!).Options);
     }
@@ -50,13 +50,13 @@ public class GameMessageMapperTests
         var session = Room(GameMode.Race, Choice, Choice);
         session.StartRace(Start);
 
-        var first = session.SubmitRaceAnswer("Ada", 1, Start.AddSeconds(1));
+        var first = session.SubmitRaceAnswer("Ada", 1, Start.AddSeconds(1)).Value;
         var ended = GameMessageMapper.ToQuestionEnded(first);
         Assert.Equal((1, 0, 2, "weil"), (ended.CorrectIndex, ended.Index, ended.TotalQuestions, ended.Explanation));
-        Assert.Equal(1, GameMessageMapper.ToNextQuestionStarted(first)!.Index);
+        Assert.Equal(1, GameMessageMapper.ToQuestionStarted(first.Next!).Index);
 
-        var last = session.SubmitRaceAnswer("Ada", 1, Start.AddSeconds(2));
-        Assert.Null(GameMessageMapper.ToNextQuestionStarted(last));
+        var last = session.SubmitRaceAnswer("Ada", 1, Start.AddSeconds(2)).Value;
+        Assert.Null(last.Next);
         Assert.Equal(1, GameMessageMapper.ToLastQuestionEnded(session.GetRaceState("Ada")!)!.Index);
     }
 

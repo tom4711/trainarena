@@ -44,10 +44,9 @@ public sealed partial class RoundFlow
             return;
         }
 
-        var (ok, error) = session.StartQuestion(next, _time.GetUtcNow());
-        if (!ok)
+        if (session.StartQuestion(next, _time.GetUtcNow()).Error is { } error)
         {
-            await _notifier.SendErrorAsync(notifyConnectionId, error ?? GameError.CannotStart);
+            await _notifier.SendErrorAsync(notifyConnectionId, error);
             return;
         }
 
@@ -90,10 +89,9 @@ public sealed partial class RoundFlow
             return;
         }
 
-        var (ok, error) = session.TryFinish();
-        if (!ok)
+        if (session.TryFinish().Error is { } error)
         {
-            await _notifier.SendErrorAsync(notifyConnectionId, error ?? GameError.FinishFailed);
+            await _notifier.SendErrorAsync(notifyConnectionId, error);
             return;
         }
 

@@ -173,11 +173,11 @@ internal sealed class ReviewStatistics
     /// <summary>Multi/single: adds each chosen option (once) to <paramref name="counts"/>; returns whether the answer is right.</summary>
     private static bool Count(QuizQuestion question, PlayerAnswer answer, int[] counts)
     {
-        var (invalid, correct) = AnswerGrading.Grade(question, answer);
+        var graded = AnswerGrading.Grade(question, answer);
         if (question.IsTyped)
         {
             // Code output: count which accepted answer was typed.
-            if (invalid is null && question.Kind == QuestionKind.Text)
+            if (graded.IsOk && question.Kind == QuestionKind.Text)
             {
                 var match = AnswerGrading.MatchingAnswer(question, AnswerGrading.NormalizeTyped(answer.Text));
                 if (match >= 0 && match < counts.Length)
@@ -186,13 +186,13 @@ internal sealed class ReviewStatistics
                 }
             }
 
-            return invalid is null && correct;
+            return graded.IsOk && graded.Value;
         }
 
         if (question.Kind == QuestionKind.Ordering)
         {
             // Ordering: count how often each option sat at its correct place.
-            if (invalid is null)
+            if (graded.IsOk)
             {
                 for (var pos = 0; pos < answer.Indexes.Count; pos++)
                 {
@@ -203,7 +203,7 @@ internal sealed class ReviewStatistics
                 }
             }
 
-            return invalid is null && correct;
+            return graded.IsOk && graded.Value;
         }
 
         foreach (var optionIndex in answer.Indexes.Distinct())
@@ -214,7 +214,7 @@ internal sealed class ReviewStatistics
             }
         }
 
-        return invalid is null && correct;
+        return graded.IsOk && graded.Value;
     }
 
     /// <summary>Word clouds ignore case ("Docker" = "docker"); code output follows the question.</summary>

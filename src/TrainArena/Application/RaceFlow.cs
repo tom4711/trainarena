@@ -31,10 +31,9 @@ public sealed partial class RaceFlow
 
     public async Task StartAsync(GameSession session, string hostConnectionId)
     {
-        var (ok, error) = session.StartRace(_time.GetUtcNow());
-        if (!ok)
+        if (session.StartRace(_time.GetUtcNow()).Error is { } error)
         {
-            await _notifier.SendErrorAsync(hostConnectionId, error ?? GameError.CannotStart);
+            await _notifier.SendErrorAsync(hostConnectionId, error);
             return;
         }
 
@@ -67,12 +66,15 @@ public sealed partial class RaceFlow
             return;
         }
 
-        var result = session.SubmitRaceAnswer(player.Nickname, answer, now, questionIndex);
-        await caller.AnswerAccepted(new AnswerAcceptedMessage(result.Ok, result.Error is null ? null : GameErrorMessages.For(result.Error.Value), result.PointsAwarded));
-        if (!result.Ok)
+        var submitted = session.SubmitRaceAnswer(player.Nickname, answer, now, questionIndex);
+        if (submitted.Error is { } error)
         {
+            await caller.AnswerAccepted(new AnswerAcceptedMessage(false, GameErrorMessages.For(error), 0));
             return;
         }
+
+        var result = submitted.Value;
+        await caller.AnswerAccepted(new AnswerAcceptedMessage(true, null, result.PointsAwarded));
 
         await _notifier.SendInventoryAsync(session, player.Nickname);
         await DeliverResultAsync(session, player, result, announceRaceFinish: true);
@@ -99,9 +101,9 @@ public sealed partial class RaceFlow
 
         var client = _notifier.Client(player.ConnectionId);
         await client.QuestionEnded(GameMessageMapper.ToQuestionEnded(result));
-        if (GameMessageMapper.ToNextQuestionStarted(result) is { } next)
+        if (result.Next is { } next)
         {
-            await client.QuestionStarted(next);
+            await client.QuestionStarted(GameMessageMapper.ToQuestionStarted(next));
         }
 
         if (announceRaceFinish && result.RaceFinished)
@@ -118,8 +120,8 @@ public sealed partial class RaceFlow
         var raceFinished = false;
         foreach (var player in session.Players)
         {
-            var (timedOut, result) = session.TryTimeoutRacePlayer(player.Nickname, now);
-            if (!timedOut || result is null)
+            var result = session.TryTimeoutRacePlayer(player.Nickname, now);
+            if (result is null)
             {
                 continue;
             }

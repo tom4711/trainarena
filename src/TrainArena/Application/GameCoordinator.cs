@@ -54,19 +54,22 @@ public sealed partial class GameCoordinator
         AsyncRaceConfigDto? asyncRace)
     {
         var caller = _notifier.Client(connectionId);
-        var (options, setupError) = RoomSetup.FromRequest(powerUpConfig, autoAdvance, exam, asyncRace);
-        if (setupError is not null)
+        var setup = RoomSetup.FromRequest(powerUpConfig, autoAdvance, exam, asyncRace);
+        if (setup.Error is { } setupError)
         {
-            await caller.JoinError(new JoinErrorMessage(setupError));
+            await _notifier.SendErrorAsync(connectionId, setupError);
             return;
         }
 
-        var (questions, loadError) = await _questions.LoadForRoomAsync(quizId, options!.QuestionTags);
-        if (loadError is not null)
+        var options = setup.Value;
+        var loaded = await _questions.LoadForRoomAsync(quizId, options.QuestionTags);
+        if (loaded.Error is { } loadError)
         {
-            await _notifier.SendErrorAsync(connectionId, loadError.Value);
+            await _notifier.SendErrorAsync(connectionId, loadError);
             return;
         }
+
+        var questions = loaded.Value;
 
         await _connections.LeaveCurrentRoomAsync(connectionId);
         var session = _sessions.Create(connectionId, quizId, options.PowerUps, options.AutoAdvance, options.Mode);
@@ -134,15 +137,15 @@ public sealed partial class GameCoordinator
             return;
         }
 
-        var (ok, error, remaining) = session.TryPauseQuestion(connectionId, _time.GetUtcNow());
-        if (!ok)
+        var paused = session.TryPauseQuestion(connectionId, _time.GetUtcNow());
+        if (paused.Error is { } error)
         {
-            await _notifier.SendErrorAsync(connectionId, error ?? GameError.PauseNotPossible);
+            await _notifier.SendErrorAsync(connectionId, error);
             return;
         }
 
         _scheduler.CancelRoundTimer(session.Code);
-        await _notifier.Room(session).QuestionPaused(new QuestionPausedMessage(session.QuestionIndex, (int)remaining.TotalMilliseconds));
+        await _notifier.Room(session).QuestionPaused(new QuestionPausedMessage(session.QuestionIndex, (int)paused.Value.TotalMilliseconds));
     }
 
     public async Task ResumeQuestionAsync(string connectionId)
@@ -152,13 +155,14 @@ public sealed partial class GameCoordinator
             return;
         }
 
-        var (ok, error, active) = session.TryResumeQuestion(connectionId, _time.GetUtcNow());
-        if (!ok || active is null)
+        var resumed = session.TryResumeQuestion(connectionId, _time.GetUtcNow());
+        if (resumed.Error is { } error)
         {
-            await _notifier.SendErrorAsync(connectionId, error ?? GameError.PauseNotPossible);
+            await _notifier.SendErrorAsync(connectionId, error);
             return;
         }
 
+        var active = resumed.Value;
         _round.ScheduleQuestionEnd(session);
         await _notifier.Room(session).QuestionResumed(new QuestionResumedMessage(active.Index, active.StartedAtUtc, active.EndsAtUtc));
     }
@@ -183,13 +187,14 @@ public sealed partial class GameCoordinator
             return;
         }
 
-        var (ok, error, newEndsAt) = session.TryHostArenaEvent(connectionId, id);
-        if (!ok)
+        var applied = session.TryHostArenaEvent(connectionId, id);
+        if (applied.Error is { } error)
         {
-            await _notifier.SendPowerUpErrorAsync(connectionId, error ?? GameError.ArenaEventFailed);
+            await _notifier.SendPowerUpErrorAsync(connectionId, error);
             return;
         }
 
+        var newEndsAt = applied.Value;
         await _notifier.Room(session).ArenaEvent(new ArenaEventMessage(PowerUpIdParser.ToWire(id), newEndsAt));
         if (newEndsAt is not null)
         {
@@ -221,12 +226,14 @@ public sealed partial class GameCoordinator
             return;
         }
 
-        var (ok, error, points) = session.SubmitAnswer(connectionId, answer, now, questionIndex);
-        await caller.AnswerAccepted(new AnswerAcceptedMessage(ok, error is null ? null : GameErrorMessages.For(error.Value), points));
-        if (!ok)
+        var submitted = session.SubmitAnswer(connectionId, answer, now, questionIndex);
+        if (submitted.Error is { } error)
         {
+            await caller.AnswerAccepted(new AnswerAcceptedMessage(false, GameErrorMessages.For(error), 0));
             return;
         }
+
+        await caller.AnswerAccepted(new AnswerAcceptedMessage(true, null, submitted.Value));
 
         var closed = session.CloseQuestionIfDue(now);
         if (closed is not null)
@@ -256,13 +263,14 @@ public sealed partial class GameCoordinator
             return;
         }
 
-        var (ok, error, result) = session.TryUsePowerUp(connectionId, id, targetNickname);
-        if (!ok || result is null)
+        var usage = session.TryUsePowerUp(connectionId, id, targetNickname);
+        if (usage.Error is { } error)
         {
-            await _notifier.SendPowerUpErrorAsync(connectionId, error ?? GameError.PowerUpFailed);
+            await _notifier.SendPowerUpErrorAsync(connectionId, error);
             return;
         }
 
+        var result = usage.Value;
         var wire = PowerUpIdParser.ToWire(result.Id);
         var used = new PowerUpUsedMessage(
             wire,

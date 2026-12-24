@@ -11,7 +11,7 @@ public class ReconnectTests
     {
         var store = new GameSessionStore(new RoomCodeGenerator());
         var session = store.Create("host", QuizId);
-        Assert.True(session.TryJoin("Azubi1", "conn-1").ok);
+        Assert.True(session.TryJoin("Azubi1", "conn-1").IsOk);
         Assert.True(session.MarkDisconnected("conn-1"));
         Assert.Equal(0, session.ConnectedPlayerCount);
 

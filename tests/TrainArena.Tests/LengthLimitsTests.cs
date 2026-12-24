@@ -92,8 +92,7 @@ public class LengthLimitsTests
             await db.SaveChangesAsync();
         }
 
-        var (questions, error) = await factory.Services.GetRequiredService<IQuizQuestionSource>().LoadForRoomAsync(quizId, []);
-        Assert.Null(error);
-        Assert.Equal(3000, Assert.Single(questions).Text.Length);
+        var loaded = await factory.Services.GetRequiredService<IQuizQuestionSource>().LoadForRoomAsync(quizId, []);
+        Assert.Equal(3000, Assert.Single(loaded.Value).Text.Length);
     }
 }

@@ -15,16 +15,16 @@ public class PausedPowerUpTests
         s.TryJoin("Bob", "bob");
         var q = new QuizQuestion { Text = "Q?", Options = ["a", "b", "c", "d"], CorrectIndex = 0, TimeLimitSeconds = 20 };
         s.SetQuestions([q]);
-        Assert.True(s.StartQuestion(q, t0).ok);
-        Assert.True(s.TryPauseQuestion("host", t0.AddSeconds(1)).ok);
+        Assert.True(s.StartQuestion(q, t0).IsOk);
+        Assert.True(s.TryPauseQuestion("host", t0.AddSeconds(1)).IsOk);
 
-        Assert.Equal(GameError.QuestionPaused, s.TryUsePowerUp("ada", PowerUpId.Disrupt, "Bob").error);
-        Assert.Equal(GameError.QuestionPaused, s.TryUsePowerUp("ada", PowerUpId.Double).error);
-        Assert.Equal(GameError.QuestionPaused, s.TryHostArenaEvent("host", PowerUpId.TimePlus).error);
+        Assert.Equal(GameError.QuestionPaused, s.TryUsePowerUp("ada", PowerUpId.Disrupt, "Bob").Error);
+        Assert.Equal(GameError.QuestionPaused, s.TryUsePowerUp("ada", PowerUpId.Double).Error);
+        Assert.Equal(GameError.QuestionPaused, s.TryHostArenaEvent("host", PowerUpId.TimePlus).Error);
         Assert.Equal(1, s.GetPowerUpState("Ada")!.Inventory[PowerUpId.Disrupt]);
 
-        Assert.True(s.TryResumeQuestion("host", t0.AddSeconds(30)).ok);
-        Assert.True(s.TryUsePowerUp("ada", PowerUpId.Disrupt, "Bob").ok);
-        Assert.True(s.TryHostArenaEvent("host", PowerUpId.TimePlus).ok);
+        Assert.True(s.TryResumeQuestion("host", t0.AddSeconds(30)).IsOk);
+        Assert.True(s.TryUsePowerUp("ada", PowerUpId.Disrupt, "Bob").IsOk);
+        Assert.True(s.TryHostArenaEvent("host", PowerUpId.TimePlus).IsOk);
     }
 }

@@ -38,12 +38,6 @@ public static class GameMessageMapper
             question.ImageUrl,
             ToWire(question.Kind));
 
-    /// <summary>The player's next race question, or null when there is none.</summary>
-    public static QuestionStartedMessage? ToNextQuestionStarted(RaceSubmitResult result) =>
-        !result.PlayerFinished && result is { NextQuestion: { } next, NextStartedAtUtc: { } start, NextEndsAtUtc: { } end }
-            ? ToQuestionStarted(result.NextIndex, result.Total, next, start, end)
-            : null;
-
     public static QuestionEndedMessage ToQuestionEnded(QuestionClosed closed) =>
         new(
             closed.CorrectIndex,
@@ -58,33 +52,21 @@ public static class GameMessageMapper
 
     /// <summary>Race: the question the player just answered (or ran out of time on).</summary>
     public static QuestionEndedMessage ToQuestionEnded(RaceSubmitResult result) =>
-        new(
-            result.CorrectIndex,
-            result.NextIndex - 1,
-            result.Total,
-            result.Explanation,
-            result.CorrectIndexes?.ToArray(),
-            ToWire(result.Kind),
-            result.AcceptedAnswers);
+        ToRaceQuestionEnded(result.Question, result.QuestionIndex, result.QuestionCount);
 
     /// <summary>Race: the last question of a player who already finished, for a page that comes back.</summary>
-    public static QuestionEndedMessage? ToLastQuestionEnded(PlayerRaceSnapshot race)
-    {
-        if (race.Index <= 0)
-        {
-            return null;
-        }
+    public static QuestionEndedMessage? ToLastQuestionEnded(PlayerRaceSnapshot race) =>
+        race.Index > 0 ? ToRaceQuestionEnded(race.Order[race.Index - 1], race.Index - 1, race.Order.Count) : null;
 
-        var last = race.Order[race.Index - 1];
-        return new QuestionEndedMessage(
-            last.CorrectIndex,
-            race.Index - 1,
-            race.Order.Count,
-            last.Explanation,
-            last.CorrectIndexes.ToArray(),
-            ToWire(last.Kind),
-            last.Kind == QuestionKind.Text ? last.Options : null);
-    }
+    private static QuestionEndedMessage ToRaceQuestionEnded(QuizQuestion question, int index, int total) =>
+        new(
+            question.CorrectIndex,
+            index,
+            total,
+            question.Explanation,
+            question.CorrectIndexes.ToArray(),
+            ToWire(question.Kind),
+            question.Kind == QuestionKind.Text ? question.Options : null);
 
     public static LobbyStateMessage ToLobbyState(GameSession session)
     {

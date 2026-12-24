@@ -14,7 +14,7 @@ public sealed record RoomOptions(
 /// <summary>Maps and validates the create-room DTOs (pure, no I/O).</summary>
 public static class RoomSetup
 {
-    public static (RoomOptions? Options, string? Error) FromRequest(
+    public static Result<RoomOptions> FromRequest(
         PowerUpConfigDto? powerUpConfig,
         AutoAdvanceConfigDto? autoAdvance,
         ExamConfigDto? exam,
@@ -24,26 +24,24 @@ public static class RoomSetup
         var asyncRaceEnabled = asyncRace?.Enabled == true;
         if (asyncRaceEnabled && examMode)
         {
-            return (null, GameErrorMessages.For(GameError.RaceExamIncompatible));
+            return GameError.RaceExamIncompatible;
         }
 
         // Exam mode always runs without power-ups, so the power-up settings are ignored there.
         PowerUpRoomConfig? powerUps = null;
         if (!examMode && powerUpConfig is not null)
         {
-            var (mapped, mapError) = MapPowerUpConfig(powerUpConfig);
-            if (mapError is not null)
+            var mapped = MapPowerUpConfig(powerUpConfig);
+            if (mapped.Error is { } mapError)
             {
-                return (null, mapError);
+                return mapError;
             }
 
-            var validationError = mapped!.Validate();
-            if (validationError is not null)
+            powerUps = mapped.Value;
+            if (powerUps.Validate() is { } invalid)
             {
-                return (null, validationError);
+                return invalid;
             }
-
-            powerUps = mapped;
         }
 
         AutoAdvanceOptions? autoAdvanceOptions = null;
@@ -54,16 +52,15 @@ public static class RoomSetup
                 Enabled = autoAdvance.Enabled,
                 DelaySeconds = autoAdvance.DelaySeconds,
             };
-            var autoError = autoAdvanceOptions.Validate();
-            if (autoError is not null)
+            if (autoAdvanceOptions.Validate() is { } invalid)
             {
-                return (null, autoError);
+                return invalid;
             }
         }
 
         if (asyncRaceEnabled && autoAdvanceOptions is { Enabled: true })
         {
-            return (null, GameErrorMessages.For(GameError.RaceAutoAdvanceIncompatible));
+            return GameError.RaceAutoAdvanceIncompatible;
         }
 
         // The tag filter applies whenever tags are set (also outside exam mode).
@@ -72,10 +69,10 @@ public static class RoomSetup
             : [];
 
         var mode = examMode ? GameMode.Exam : asyncRaceEnabled ? GameMode.Race : GameMode.Classic;
-        return (new RoomOptions(mode, powerUps, autoAdvanceOptions, tags), null);
+        return new RoomOptions(mode, powerUps, autoAdvanceOptions, tags);
     }
 
-    private static (PowerUpRoomConfig? Config, string? Error) MapPowerUpConfig(PowerUpConfigDto dto)
+    private static Result<PowerUpRoomConfig> MapPowerUpConfig(PowerUpConfigDto dto)
     {
         var defaults = PowerUpRoomConfig.CreateDefault();
         Dictionary<PowerUpId, int> starter;
@@ -86,7 +83,7 @@ public static class RoomSetup
             {
                 if (!PowerUpIdParser.TryParse(wire, out var id))
                 {
-                    return (null, $"{GameErrorMessages.For(GameError.UnknownPowerUp)}: {wire}");
+                    return GameError.UnknownPowerUp;
                 }
 
                 starter[id] = count;
@@ -97,7 +94,7 @@ public static class RoomSetup
             starter = new Dictionary<PowerUpId, int>(defaults.Starter);
         }
 
-        return (new PowerUpRoomConfig
+        return new PowerUpRoomConfig
         {
             Enabled = dto.Enabled,
             Starter = starter,
@@ -106,6 +103,6 @@ public static class RoomSetup
             HostEventsEnabled = dto.HostEventsEnabled,
             MaxHostEventPerQuestion = dto.MaxHostEventPerQuestion,
             StreakRewardPool = defaults.StreakRewardPool,
-        }, null);
+        };
     }
 }
