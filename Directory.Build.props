@@ -1,0 +1,16 @@
+<Project>
+
+  <!-- Gemeinsame Einstellungen für alle Projekte. Paketversionen stehen in Directory.Packages.props. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Lokal bleiben Warnungen Warnungen, in CI brechen sie den Build. -->
+    <TreatWarningsAsErrors Condition="'$(CI)' == 'true'">true</TreatWarningsAsErrors>
+    <!-- Eine neu gemeldete Schwachstelle in einem Paket soll keinen fremden Build oder Release stoppen (Dependabot meldet sie). -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+  </PropertyGroup>
+
+</Project>

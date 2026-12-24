@@ -6,7 +6,7 @@ WORKDIR /src
 # No .git in the image — pass the MinVer version from CI / local build.
 ARG APP_VERSION=0.0.0
 
-COPY TrainArena.sln ./
+COPY TrainArena.sln global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/TrainArena/TrainArena.csproj src/TrainArena/
 RUN dotnet restore src/TrainArena/TrainArena.csproj
 

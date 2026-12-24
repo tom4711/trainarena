@@ -1,0 +1,32 @@
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{js,cjs,mjs,json,yml,yaml,css,html,csproj,props}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.cs]
+csharp_style_namespace_declarations = file_scoped:warning
+dotnet_sort_system_directives_first = true
+csharp_indent_case_contents_when_block = false
+
+# Bewusst aus: Domänennamen wie „Single“ oder „Double“, Schnittstellen statt konkreter Typen in Signaturen
+dotnet_diagnostic.CA1720.severity = none
+dotnet_diagnostic.CA1859.severity = none
+
+[tests/**/*.cs]
+# Testnamen nach dem Muster Methode_Fall_Ergebnis, Testdaten direkt im Test
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1861.severity = none
+
+# Von EF Core erzeugt
+[**/Migrations/*.cs]
+generated_code = true

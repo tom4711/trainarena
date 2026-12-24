@@ -35,6 +35,10 @@ jobs:
       - name: Restore
         run: dotnet restore TrainArena.sln
 
+      - name: Formatting
+        run: dotnet format TrainArena.sln --verify-no-changes --no-restore
+
+      # CI=true turns warnings into errors (Directory.Build.props).
       - name: Build
         run: dotnet build TrainArena.sln -c Release --no-restore
 

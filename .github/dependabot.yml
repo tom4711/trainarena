@@ -4,10 +4,8 @@ version: 2
 # are not delayed by this schedule. Major upgrades stay separate for review.
 updates:
   - package-ecosystem: "nuget"
-    # One entry covers both projects so shared Microsoft packages move together.
-    directories:
-      - "/src/TrainArena"
-      - "/tests/TrainArena.Tests"
+    # Versions of both projects live in /Directory.Packages.props.
+    directory: "/"
     schedule:
       interval: "weekly"
       day: "monday"
