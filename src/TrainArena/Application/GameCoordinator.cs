@@ -163,9 +163,29 @@ public sealed class GameCoordinator
 
         if (wasPlayer)
         {
+            ScheduleDisconnectCheck(session.Code);
             await Room(session).LobbyState(ToLobbyState(session));
         }
     }
+
+    /// <summary>
+    /// The player who left may have been the last one without an answer. Check after a short grace
+    /// period, so a page reload does not cost that player the question.
+    /// </summary>
+    private void ScheduleDisconnectCheck(string code) =>
+        _scheduler.ScheduleDisconnectCheck(code, RoomScheduler.DisconnectGrace, async _ =>
+        {
+            if (!_sessions.TryGet(code, out var live))
+            {
+                return;
+            }
+
+            var closed = live.CloseQuestionIfDue(_time.GetUtcNow());
+            if (closed is not null)
+            {
+                await PublishQuestionClosedAsync(live, closed);
+            }
+        });
 
     // ── Host flow ─────────────────────────────────────────────────────────
 

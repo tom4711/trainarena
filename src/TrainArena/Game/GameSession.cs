@@ -946,8 +946,15 @@ public sealed class GameSession
             return false;
         }
 
-        var expectedAnswers = Math.Max(1, _players.Count(p => p.IsConnected));
-        return nowUtc >= _round.EndsAtUtc.Value || _round.AnswerCount >= expectedAnswers;
+        if (nowUtc >= _round.EndsAtUtc.Value)
+        {
+            return true;
+        }
+
+        // Only connected players hold the question open; answers of players who left do not stand in
+        // for them. With nobody connected (e.g. a Wi-Fi outage) the clock keeps running.
+        var connected = _players.Where(p => p.IsConnected).ToList();
+        return connected.Count > 0 && connected.All(p => _round.HasAnswered(p.Nickname));
     }
 
     /// <summary>Reveal the active question: review stats, Double expires, streak rewards.</summary>
