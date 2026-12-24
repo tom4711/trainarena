@@ -115,6 +115,7 @@
 
     function setPaused(value) {
       paused = value;
+      setArenaButtonsEnabled(!value && !arenaUsed);
       if (!btnPause) return;
       btnPause.textContent = value ? "▶ Fortsetzen" : "⏸ Pause";
       btnPause.setAttribute("aria-pressed", value ? "true" : "false");
@@ -280,7 +281,7 @@
       });
       for (const [btn, powerUpId] of [[btnBoost, "boost_all"], [btnTimePlus, "time_plus"]]) {
         btn.addEventListener("click", () => {
-          if (!questionOpen || arenaUsed) return;
+          if (!questionOpen || arenaUsed || paused) return;
           shared.flashClass(btn, "is-activating", 400);
           hub.hostArenaEvent(powerUpId);
         });

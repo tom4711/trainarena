@@ -274,6 +274,8 @@
       if (msg?.index !== undefined && msg.index !== state.questionIndex) return;
       state.questionOpen = false;
       disableAnswers();
+      powerUps.refresh();
+      powerUps.hideTargetPicker();
       timer.pause(msg.remainingMs);
       status.set("status-warn", "Pausiert — gleich geht's weiter");
     }
@@ -286,6 +288,7 @@
         reopenAnswers();
         status.set("muted", "");
       }
+      powerUps.refresh();
     }
 
     /** Extra time from a power-up or the host. */

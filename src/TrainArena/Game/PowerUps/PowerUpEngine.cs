@@ -144,10 +144,20 @@ internal sealed class PowerUpEngine
             return (false, GameError.FiftyFiftyNeedsOptions, null);
         }
 
+        DateTimeOffset? newEndsAt = null;
+        if (powerUpId == PowerUpId.ExtraTime)
+        {
+            // Extend first: when the room already used its extra time, the player keeps the power-up.
+            newEndsAt = extendClock();
+            if (newEndsAt is null)
+            {
+                return (false, GameError.ExtraTimeAlreadyUsed, null);
+            }
+        }
+
         state.Inventory[powerUpId]--;
 
         int[]? masked = null;
-        DateTimeOffset? newEndsAt = null;
 
         switch (powerUpId)
         {
@@ -166,7 +176,6 @@ internal sealed class PowerUpEngine
                 break;
             case PowerUpId.ExtraTime:
                 state.UsedExtraTimeThisQuestion = true;
-                newEndsAt = extendClock();
                 break;
             case PowerUpId.Shield:
                 state.HasShield = true;

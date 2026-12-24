@@ -710,6 +710,11 @@ public sealed class GameSession
                 return (false, GameError.NoActiveQuestion, null);
             }
 
+            if (!asyncRace && _round.IsPaused)
+            {
+                return (false, GameError.QuestionPaused, null);
+            }
+
             var player = FindConnectedPlayer(connectionId);
             if (player is null)
             {
@@ -746,6 +751,11 @@ public sealed class GameSession
             if (!string.Equals(HostConnectionId, hostConnectionId, StringComparison.Ordinal))
             {
                 return (false, GameError.HostOnly, null);
+            }
+
+            if (_round.IsPaused)
+            {
+                return (false, GameError.QuestionPaused, null);
             }
 
             return _powerUps.UseHostEvent(powerUpId, () => _round.Extend(TimeSpan.FromSeconds(ExtraTimeSeconds)));

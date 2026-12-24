@@ -32,6 +32,7 @@ public static class GameErrorMessages
         GameError.PowerUpFailed => "Power-Up fehlgeschlagen",
         GameError.ArenaEventFailed => "Arena-Event fehlgeschlagen",
         GameError.SelfEffectAlreadyUsed => "Selbst-Effekt in dieser Frage bereits genutzt",
+        GameError.ExtraTimeAlreadyUsed => "Extra-Zeit wurde für diese Frage schon eingesetzt",
         GameError.TargetNotFound => "Ziel nicht gefunden",
         GameError.NoValidTarget => "Kein gültiges Ziel",
         GameError.InvalidTarget => "Ungültiges Ziel",
