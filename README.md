@@ -60,6 +60,7 @@ Azubis sind im selben Netz wie der Host-Rechner. Deshalb gilt:
 
 - **Spieler** (`/player/`) sind für alle offen.
 - **Host-Seite, Editor und `/api/*`** (inkl. „Server beenden“) funktionieren nur **am Host-Rechner selbst** — egal ob über `localhost` oder die LAN-IP. Andere Geräte landen auf einer Anmeldeseite.
+- Andere **Webseiten**, die im Browser des Host-Rechners offen sind, können weder den Server beenden noch sich mit dem Spiel verbinden. Der freie Zugang am Host-Rechner gilt deshalb nur über `localhost`, eine IP-Adresse oder den Rechnernamen (auch mit `.local`); über einen anderen Namen ist die Admin-PIN nötig.
 - Soll der Host auch von einem anderen Gerät (Tablet, zweiter Laptop) bedienbar sein, beim Start eine **Admin-PIN** setzen: `TRAINARENA_ADMIN_PIN=482913`. Nach fünf falschen Versuchen ist die Anmeldung für eine Minute gesperrt; lieber 6+ Stellen wählen.
 - Der Raumcode allein reicht nicht, um den Host zu übernehmen: Host und Spieler bekommen beim Beitritt ein geheimes Token, das beim Neuladen oder Reconnect mitgeschickt wird. Ein verbundener Spieler kann nicht unter seinem Nickname „gekapert“ werden; ein getrennter Spieler kann seinen Platz auch ohne Token zurückholen.
 - **Docker:** Im Container sieht jeder Zugriff „fremd“ aus. Ohne PIN bleibt der Host dort deshalb für alle offen (mit Warnung im Startlog) — für den Unterricht `TRAINARENA_ADMIN_PIN` in `docker-compose.yml` setzen.

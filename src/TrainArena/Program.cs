@@ -5,6 +5,7 @@ using TrainArena.Hubs;
 
 // Composition root. Packaging details live in Hosting/ (MacAppBundle, ListenUrls, DesktopShell, StartupLog),
 // DI in ServiceCollectionExtensions.AddTrainArena, minimal APIs in TrainArenaApi.MapTrainArenaApi.
+const string HubPath = "/hubs/game";
 var hasBundle = MacAppBundle.TryGetResources(out var bundleResources);
 var dataRoot = MacAppBundle.ResolveDataRoot(hasBundle ? bundleResources : null);
 StartupLog.Write(dataRoot, $"Starting TrainArena {AppVersion.Display}; dataRoot={dataRoot}");
@@ -48,12 +49,13 @@ try
         await SeedData.EnsureSeededAsync(db);
     }
 
+    app.UseCrossOriginGuard(HubPath);
     app.UseDefaultFiles();
     app.UseStaticFiles();
     app.UseAuthorization();
     app.MapAdminLogin();
     app.MapRazorPages();
-    app.MapHub<GameHub>("/hubs/game").AllowAnonymous(); // players; CreateRoom checks AdminAccess itself
+    app.MapHub<GameHub>(HubPath).AllowAnonymous(); // players; CreateRoom checks AdminAccess itself
     app.MapTrainArenaApi(browserUrl, dataRoot);
 
     // Open Safari/Chrome only for packaged .app (Finder has no console).
