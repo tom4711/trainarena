@@ -437,3 +437,6 @@ FodyWeavers.xsd
 
 # Local SDD scratch
 .superpowers/
+
+# Playwright
+tests/e2e/test-results/

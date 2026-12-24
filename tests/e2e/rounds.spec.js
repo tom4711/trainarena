@@ -1,0 +1,153 @@
+import { readFile } from "node:fs/promises";
+import { test as base, expect } from "@playwright/test";
+
+/** Right answers of the seeded quiz "Ausbildung Basics" (src/TrainArena/Data/SeedData.cs). */
+const RIGHT_ANSWERS = {
+  "Wie viele Bundesländer hat Deutschland?": "16",
+  "Was bedeutet die Abkürzung „Azubi“?": "Auszubildender",
+  "Wer schließt den Ausbildungsvertrag?":
+    "Ausbildungsbetrieb und Auszubildende/r (ggf. gesetzliche Vertretung)",
+  "Wofür steht „BBiG“?": "Berufsbildungsgesetz",
+};
+const QUESTION_COUNT = Object.keys(RIGHT_ANSWERS).length;
+
+/**
+ * `newPage()` opens a page as a separate person (own storage). Every person is cut off from the
+ * internet, and a console error or a request to another host fails the test: in a training room
+ * the app has to work without internet.
+ */
+const test = base.extend({
+  newPage: async ({ browser, baseURL }, use, testInfo) => {
+    const problems = [];
+    const contexts = [];
+    await use(async (who) => {
+      const context = await browser.newContext({ baseURL, acceptDownloads: true });
+      contexts.push(context);
+      await context.tracing.start({ screenshots: true, snapshots: true, title: who });
+      await context.route(
+        (url) => url.host !== new URL(baseURL).host,
+        (route) => {
+          problems.push(`${who}: external request ${route.request().url()}`);
+          return route.abort();
+        },
+      );
+      const page = await context.newPage();
+      page.on("console", (m) => m.type() === "error" && problems.push(`${who}: ${m.text()}`));
+      page.on("pageerror", (e) => problems.push(`${who}: ${e}`));
+      return page;
+    });
+
+    const failed = testInfo.status !== testInfo.expectedStatus || problems.length > 0;
+    for (const [i, context] of contexts.entries()) {
+      await context.tracing.stop(failed ? { path: testInfo.outputPath(`trace-${i}.zip`) } : {});
+      await context.close();
+    }
+    expect(problems).toEqual([]);
+  },
+});
+
+async function createRoom(host, choose = async () => {}) {
+  await host.goto("/");
+  await expect(host.locator("#btn-create")).toBeEnabled();
+  await choose(host);
+  await host.click("#btn-create");
+  await expect(host.locator("#room-code")).toHaveText(/^[A-Z0-9]{6}$/);
+  return host.locator("#room-code").textContent();
+}
+
+async function join(player, code, nickname) {
+  await player.goto(`/player/?code=${code}`);
+  await player.fill("#nickname", nickname);
+  await player.click("#btn-join");
+  await expect(player.locator("#me")).toHaveText(nickname);
+}
+
+async function onQuestion(player, number) {
+  await expect(player.locator("#q-progress")).toHaveText(`Frage ${number} von ${QUESTION_COUNT}`);
+}
+
+/** Clicks the right answer, or a wrong one. */
+async function answer(player, correctly) {
+  const right = RIGHT_ANSWERS[(await player.locator("#q-text").textContent()).trim()];
+  expect(right).toBeTruthy();
+  const texts = (await player.locator("#answers .ans-text").allTextContents()).map((t) => t.trim());
+  const index = texts.findIndex((t) => (t === right) === correctly);
+  await player.locator("#answers button").nth(index).click();
+}
+
+test("normale Runde: Neuladen, Rangliste und CSV-Export", async ({ newPage }) => {
+  const [host, ada, bob] = [await newPage("Host"), await newPage("Ada"), await newPage("Bob")];
+  const code = await createRoom(host);
+  await join(ada, code, "Ada");
+  await join(bob, code, "Bob");
+  await expect(host.locator("#player-list li")).toHaveCount(2);
+  await host.click("#btn-start");
+
+  for (let number = 1; number <= QUESTION_COUNT; number++) {
+    await onQuestion(ada, number);
+    await onQuestion(bob, number);
+    if (number === 2) {
+      await ada.reload();
+      await onQuestion(ada, number);
+      await host.reload();
+      await expect(host.locator("#question-text")).toBeVisible();
+    }
+
+    await answer(ada, true);
+    await answer(bob, false);
+    await expect(host.locator("#board-list li")).toHaveCount(2);
+    await host.click("#btn-next");
+  }
+
+  await expect(host.locator("#finished")).toBeVisible();
+  await expect(host.locator("#board-list li").first()).toContainText("Ada");
+  await expect(ada.locator("#done")).toBeVisible();
+  await expect(host.locator("#review-list > *")).toHaveCount(QUESTION_COUNT);
+
+  const downloading = host.waitForEvent("download");
+  await host.click("#btn-export-results");
+  const rows = (await readFile(await (await downloading).path(), "utf8")).split("\r\n");
+  expect(rows[0]).toContain("Rang;Nickname;Punkte;Richtig;Beantwortet;F1;F2;F3;F4");
+  expect(rows[1]).toMatch(/^1;Ada;\d+;4;4;/);
+  expect(rows[2]).toMatch(/^2;Bob;0;0;4;/);
+});
+
+test("Async-Rennen: jeder spielt im eigenen Tempo", async ({ newPage }) => {
+  const [host, ada, bob] = [await newPage("Host"), await newPage("Ada"), await newPage("Bob")];
+  const code = await createRoom(host, (page) => page.check("#async-race-enabled"));
+  await join(ada, code, "Ada");
+  await join(bob, code, "Bob");
+  await host.click("#btn-start");
+
+  for (const [player, correctly] of [[ada, true], [bob, false]]) {
+    for (let number = 1; number <= QUESTION_COUNT; number++) {
+      await onQuestion(player, number);
+      await answer(player, correctly);
+    }
+    if (player === ada) {
+      await expect(host.locator("#async-scoreboard-list")).toContainText("4/4");
+      await expect(host.locator("#finished")).toBeHidden();
+    }
+  }
+
+  await expect(host.locator("#finished")).toBeVisible();
+  await expect(host.locator("#board-list li").first()).toContainText("Ada");
+  await expect(bob.locator("#done")).toBeVisible();
+});
+
+test("Prüfungsmodus: IHK-Ergebnis am Ende", async ({ newPage }) => {
+  const [host, ada] = [await newPage("Host"), await newPage("Ada")];
+  const code = await createRoom(host, (page) => page.check("#exam-enabled"));
+  await join(ada, code, "Ada");
+  await host.click("#btn-start");
+
+  for (let number = 1; number <= QUESTION_COUNT; number++) {
+    await onQuestion(ada, number);
+    await answer(ada, true);
+    await expect(host.locator("#btn-next")).toBeVisible();
+    await host.click("#btn-next");
+  }
+
+  await expect(ada.locator("#ihk-results")).toContainText("100");
+  await expect(host.locator("#finished")).toBeVisible();
+});
