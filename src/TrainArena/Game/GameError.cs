@@ -31,6 +31,7 @@ public enum GameError
     PowerUpFailed,
     ArenaEventFailed,
     SelfEffectAlreadyUsed,
+    ExtraTimeAlreadyUsed,
     TargetNotFound,
     NoValidTarget,
     InvalidTarget,

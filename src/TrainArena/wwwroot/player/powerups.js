@@ -7,6 +7,9 @@
     { id: "disrupt", label: "Störimpuls" },
   ];
 
+  /** Question kinds the server accepts 50/50 for (PowerUpEngine). */
+  const FIFTY_FIFTY_KINDS = ["single", "multi"];
+
   /**
    * Player power-ups (#75): inventory buttons, the disrupt target picker, 50/50 masking and the
    * FX overlay for shield and disrupt events.
@@ -30,7 +33,7 @@
     const active = new Set();
 
     const countFor = (id) => inventory[id] ?? 0;
-    const fiftyFiftyAllowed = () => state.optionCount >= 3 && state.questionKind !== "order";
+    const fiftyFiftyAllowed = () => state.optionCount >= 3 && FIFTY_FIFTY_KINDS.includes(state.questionKind);
     const button = (id) => powerupsEl.querySelector(`button[data-powerup="${id}"]`);
 
     function refresh() {

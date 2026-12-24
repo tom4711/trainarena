@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using TrainArena.Application;
+using TrainArena.Data;
 using TrainArena.Data.Entities;
 
 namespace TrainArena.Pages.Editor;
@@ -121,9 +122,10 @@ public sealed class EditModel : PageModel
         }
 
         string content;
-        using (var reader = new StreamReader(file.OpenReadStream()))
+        using (var buffer = new MemoryStream())
         {
-            content = await reader.ReadToEndAsync();
+            await file.CopyToAsync(buffer);
+            content = QuizImport.Decode(buffer.ToArray());
         }
 
         var result = await _editor.ImportAsync(id, file.FileName, content);

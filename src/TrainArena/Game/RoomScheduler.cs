@@ -11,11 +11,16 @@ public sealed class RoomScheduler : IDisposable
     /// <summary>How long Finished rooms stay available for RejoinHost / review restore.</summary>
     public static readonly TimeSpan FinishedRetention = TimeSpan.FromMinutes(30);
 
+    /// <summary>Time a disconnected player has to come back (page reload) before the question may close without them.</summary>
+    public static readonly TimeSpan DisconnectGrace = TimeSpan.FromSeconds(3);
+
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _roundTimers =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _autoAdvanceTimers =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _cleanupTimers =
+        new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, CancellationTokenSource> _disconnectTimers =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly TimeProvider _time;
     private bool _disposed;
@@ -36,6 +41,10 @@ public sealed class RoomScheduler : IDisposable
     /// <summary>Schedule (or replace) deferred session removal after Finished.</summary>
     public void ScheduleCleanup(string code, TimeSpan delay, Func<CancellationToken, Task> action) =>
         Schedule(_cleanupTimers, code, delay, action);
+
+    /// <summary>Schedule (or replace) the check whether the question can close after a player left.</summary>
+    public void ScheduleDisconnectCheck(string code, TimeSpan delay, Func<CancellationToken, Task> action) =>
+        Schedule(_disconnectTimers, code, delay, action);
 
     private void Schedule(
         ConcurrentDictionary<string, CancellationTokenSource> map,
@@ -73,6 +82,8 @@ public sealed class RoomScheduler : IDisposable
 
     public bool CancelAutoAdvance(string code) => Cancel(_autoAdvanceTimers, code);
 
+    public bool CancelDisconnectCheck(string code) => Cancel(_disconnectTimers, code);
+
     public bool CancelCleanup(string code) => Cancel(_cleanupTimers, code);
 
     private static bool Cancel(ConcurrentDictionary<string, CancellationTokenSource> map, string code)
@@ -87,11 +98,12 @@ public sealed class RoomScheduler : IDisposable
         return true;
     }
 
-    /// <summary>Cancel gameplay timers for a room (question/async + auto-advance). Cleanup timer kept unless CancelAll.</summary>
+    /// <summary>Cancel gameplay timers for a room (question/async, auto-advance, disconnect check). Cleanup timer kept unless CancelAll.</summary>
     public void CancelGameplay(string code)
     {
         CancelRoundTimer(code);
         CancelAutoAdvance(code);
+        CancelDisconnectCheck(code);
     }
 
     /// <summary>Cancel all timers for a room (including deferred cleanup).</summary>
@@ -117,6 +129,11 @@ public sealed class RoomScheduler : IDisposable
         foreach (var key in _autoAdvanceTimers.Keys.ToList())
         {
             CancelAutoAdvance(key);
+        }
+
+        foreach (var key in _disconnectTimers.Keys.ToList())
+        {
+            CancelDisconnectCheck(key);
         }
 
         foreach (var key in _cleanupTimers.Keys.ToList())

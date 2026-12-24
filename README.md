@@ -86,7 +86,9 @@ Zwei Antworten?,Ja,Nein,,,,,A,15
 
 Mindestens **zwei** der Spalten `OptionA`…`OptionF` ausfüllen (ohne Lücken dazwischen); `OptionE` / `OptionF` optional für 5–6 Antworten.
 
-`Correct`: Buchstabe `A`–`F` oder Index `0`–`5` (auch `1`–`6`). `TimeLimitSeconds` optional (Default 20). CSV-Import erzeugt immer Multiple-Choice (`DisplayKind=Mc`).
+`Correct`: Buchstabe `A`–`F` oder Index `0`–`5` (auch `1`–`6`). `TimeLimitSeconds` optional (Default 20). Ohne die Spalte `Typ` (siehe unten) entstehen Multiple-Choice-Fragen.
+
+Trennzeichen darf Komma, Semikolon oder Tabulator sein, der Zeichensatz UTF-8 oder Windows-1252. CSV-Dateien aus deutschem Excel lassen sich also direkt importieren. Zellen in Anführungszeichen dürfen Zeilenumbrüche enthalten.
 
 **Kahoot-ähnlich:** Excel-Vorlage als CSV speichern mit Spalten `Question`, `Answer 1`…`Answer 6` (mindestens zwei ausgefüllt), `Time limit`, `Correct answer(s)` (1-basiert). Kein natives `.xlsx` — bei Bedarf vorher als CSV exportieren. Ungültige Zeilen werden übersprungen.
 
@@ -192,7 +194,7 @@ Stoppen: `docker compose down` (Volumes bleiben). Volumes mit löschen: `docker 
 - Editor mit den Fragetypen **Multiple Choice** (2–6 Optionen, 1 richtig), **Wahr/Falsch**, **Mehrfachauswahl** (mehrere richtig, Alles-oder-nichts wie bei der IHK), **Sortieren** (3–6 Begriffe in Reihenfolge bringen), **Code-Output** (Antwort eintippen, z. B. die Ausgabe eines Code-Schnipsels), **Umfrage** und **Wortwolke** (beide ohne Punkte, Ergebnis als Balken bzw. Wortwolke am Beamer); optionale Bilder, Erklärungen und Themen-Tags; bestehende Fragen inline bearbeiten (inkl. Typwechsel)
 - CSV- / Kahoot-ähnlicher Import sowie JSON-Quiz-Pack (inkl. Erklärung/Tags/Punkte)
 - Host-Raum + Code/QR-Join, Live-Runde, Server-Timer, Rangliste; nach dem Finale zeigt der Host ein **Fragen-Review** (Anteil richtig, Antwortverteilung, Erklärung/Tags); **Ergebnisse als CSV** (Rang, Punkte, im Prüfungsmodus IHK-Punkte/Note, richtig/falsch je Frage) für die Ausbildungsdokumentation — Excel-tauglich mit `;`
-- **Pause:** während einer laufenden Frage hält der Host mit **⏸ Pause** die Uhr an (z. B. um etwas zu erklären); Antworten sind dann gesperrt. **▶ Fortsetzen** läuft mit der Restzeit weiter, der Speed-Bonus zählt die Pause nicht mit. (Nicht im Async-Rennen.)
+- **Pause:** während einer laufenden Frage hält der Host mit **⏸ Pause** die Uhr an (z. B. um etwas zu erklären); Antworten und Power-Ups (auch die Arena-Events des Hosts) sind dann gesperrt. **▶ Fortsetzen** läuft mit der Restzeit weiter, der Speed-Bonus zählt die Pause nicht mit. (Nicht im Async-Rennen.)
 - **Auto-Advance:** optional beim Raumerstellen — nach der Rangliste automatisch weiter (3/5/10 s; Host kann weiterhin manuell **Weiter** drücken)
 - **Async-Rennen:** optional beim Raumerstellen — jeder Spieler bekommt die Fragen in **eigener Reihenfolge** (Shuffle) und mit **eigenem Timer**; der Host sieht Live-Punkte und Fortschritt **x/n** (ohne Fragetext). **Nicht kombinierbar** mit Prüfungsmodus oder Auto-Advance. Power-Ups inkl. Störimpuls gelten wie im Sync-Modus; das Rennen endet automatisch, wenn **alle** fertig sind → Abschluss-Rangliste und dasselbe **Fragen-Review** wie im Sync-Modus (Quiz-Reihenfolge, Timeouts zählen nicht als Antwort).
 - **Prüfungsmodus (IHK):** optional beim Raumerstellen — ohne Power-Ups, optionale Themen-Filter (ODER), Punkte/Note nach IHK-Schema (100-Punkte-Skala); Erklärungen erst im Review, nicht live während der Frage
@@ -211,7 +213,7 @@ Während einer offenen Frage (vor der eigenen Antwort), inkl. Inventar-Buttons u
 |----------|---------|
 | **50/50** | Falsche Optionen ausblenden (2 bei ≥4 Antworten, 1 bei 3; nicht bei Wahr/Falsch) |
 | **Double** | Nächste richtige Antwort ×2 |
-| **Extra-Zeit** | +5 s Fragezeit (einmalig pro Frage für den Raum) |
+| **Extra-Zeit** | +5 s Fragezeit (einmalig pro Frage für den Raum; wer zu spät kommt, behält sein Power-Up) |
 | **Shield** | Blockt den nächsten **Störimpuls** gegen dich und wird dabei verbraucht |
 | **Störimpuls** | Angriff auf einen Gegner (Zielwahl oder zufällig): nächste Antwort des Ziels zählt 0 Punkte / kein Streak — außer Schild blockt |
 

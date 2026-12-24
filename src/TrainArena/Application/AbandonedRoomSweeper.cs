@@ -1,0 +1,61 @@
+using TrainArena.Game;
+
+namespace TrainArena.Application;
+
+/// <summary>
+/// Removes rooms that nobody is connected to any more (host closed the page in the lobby or mid-game).
+/// Finished rooms with people still connected are handled by the cleanup timer of the game flow.
+/// Not thread-safe: only <see cref="AbandonedRoomCleanupService"/> calls <see cref="Sweep"/>, one run at a time.
+/// </summary>
+public sealed class AbandonedRoomSweeper
+{
+    /// <summary>How long an empty room stays available for a reconnect.</summary>
+    public static readonly TimeSpan Retention = TimeSpan.FromMinutes(30);
+
+    private readonly GameSessionStore _sessions;
+    private readonly RoomScheduler _scheduler;
+    private readonly TimeProvider _time;
+    private readonly Dictionary<GameSession, DateTimeOffset> _emptySince = [];
+
+    public AbandonedRoomSweeper(GameSessionStore sessions, RoomScheduler scheduler, TimeProvider time)
+    {
+        _sessions = sessions;
+        _scheduler = scheduler;
+        _time = time;
+    }
+
+    /// <summary>One pass over all rooms; returns how many were removed.</summary>
+    public int Sweep()
+    {
+        var now = _time.GetUtcNow();
+        var empty = _sessions.Sessions.Where(s => !s.HasConnections).ToHashSet();
+
+        // Forget rooms that are in use again or already gone.
+        foreach (var session in _emptySince.Keys.Where(s => !empty.Contains(s)).ToList())
+        {
+            _emptySince.Remove(session);
+        }
+
+        var removed = 0;
+        foreach (var session in empty)
+        {
+            if (!_emptySince.TryGetValue(session, out var since))
+            {
+                _emptySince[session] = now;
+                continue;
+            }
+
+            if (now - since < Retention)
+            {
+                continue;
+            }
+
+            _scheduler.CancelAll(session.Code);
+            _sessions.Remove(session.Code);
+            _emptySince.Remove(session);
+            removed++;
+        }
+
+        return removed;
+    }
+}

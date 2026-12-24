@@ -102,5 +102,8 @@ public sealed class GameSessionStore
         return true;
     }
 
+    /// <summary>All current rooms (moment-in-time copy).</summary>
+    public IReadOnlyList<GameSession> Sessions => _sessions.Values.ToList();
+
     public int ActiveSessionCount => _sessions.Count;
 }

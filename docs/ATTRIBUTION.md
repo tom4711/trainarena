@@ -21,3 +21,11 @@ TrainArena bundles its UI fonts under `src/TrainArena/wwwroot/fonts/` (no CDN, w
 |------|------|---------|--------|
 | `inter-latin-wght-normal.woff2` | Body text (variable weight) | [SIL OFL 1.1](src/TrainArena/wwwroot/fonts/OFL-Inter.txt) | [Inter](https://github.com/rsms/inter) via `@fontsource-variable/inter` 5.3.0 |
 | `space-grotesk-latin-wght-normal.woff2` | Headings, timer, room code | [SIL OFL 1.1](src/TrainArena/wwwroot/fonts/OFL-SpaceGrotesk.txt) | [Space Grotesk](https://github.com/floriankarsten/space-grotesk) via `@fontsource-variable/space-grotesk` 5.3.0 |
+
+# Attribution — SignalR client
+
+| File | Role | License | Source |
+|------|------|---------|--------|
+| `signalr.min.js` | Live connection between browser and server (host and player) | [MIT](../src/TrainArena/wwwroot/lib/signalr/LICENSE.txt) | npm `@microsoft/signalr` 11.0.0, `dist/browser/signalr.min.js` |
+
+It lives under `src/TrainArena/wwwroot/lib/signalr/` (no CDN, works offline in the LAN). Update it together with the .NET major version of the server.

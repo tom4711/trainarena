@@ -89,6 +89,7 @@ public sealed class GameSession
     // DateTimeOffset? values (Monitor is reentrant, so internal use under the lock is fine).
     private GamePhase _phase = GamePhase.Lobby;
     private int _questionIndex = -1;
+    private bool _hostConnected = true;
 
     public GamePhase Phase
     {
@@ -213,6 +214,18 @@ public sealed class GameSession
             lock (_gate)
             {
                 return _players.Select(p => p.ToSnapshot()).ToList();
+            }
+        }
+    }
+
+    /// <summary>True while the host or at least one player has a live connection.</summary>
+    public bool HasConnections
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _hostConnected || _players.Any(p => p.IsConnected);
             }
         }
     }
@@ -375,14 +388,25 @@ public sealed class GameSession
         lock (_gate)
         {
             HostConnectionId = connectionId;
+            _hostConnected = true;
             return true;
         }
     }
 
-    public bool MarkDisconnected(string connectionId)
+    /// <summary>
+    /// The connection is gone (host or player); returns whether a player was attached to it.
+    /// Until <paramref name="holdsQuestionUntil"/> the player still keeps the question open, so a page
+    /// reload does not cost the question when the last other player answers meanwhile.
+    /// </summary>
+    public bool MarkDisconnected(string connectionId, DateTimeOffset? holdsQuestionUntil = null)
     {
         lock (_gate)
         {
+            if (IsHost(connectionId))
+            {
+                _hostConnected = false;
+            }
+
             var player = _players.FirstOrDefault(p => p.ConnectionId == connectionId);
             if (player is null)
             {
@@ -390,6 +414,7 @@ public sealed class GameSession
             }
 
             player.IsConnected = false;
+            player.HoldsQuestionUntilUtc = holdsQuestionUntil;
             return true;
         }
     }
@@ -602,11 +627,13 @@ public sealed class GameSession
     /// <paramref name="nowUtc"/> (clock ran out or every connected player answered). Check and close
     /// happen under one lock, so a stale timer or a late caller cannot close a newer question early.
     /// </summary>
-    public QuestionClosed? CloseQuestionIfDue(DateTimeOffset nowUtc)
+    /// <param name="nowUtc">Current time.</param>
+    /// <param name="graceIsOver">Set by the timer that ends the grace period, so clock rounding cannot make it miss.</param>
+    public QuestionClosed? CloseQuestionIfDue(DateTimeOffset nowUtc, bool graceIsOver = false)
     {
         lock (_gate)
         {
-            if (!CanEndQuestionNow(nowUtc))
+            if (!CanEndQuestionNow(nowUtc, graceIsOver))
             {
                 return null;
             }
@@ -690,6 +717,11 @@ public sealed class GameSession
                 return (false, GameError.NoActiveQuestion, null);
             }
 
+            if (!asyncRace && _round.IsPaused)
+            {
+                return (false, GameError.QuestionPaused, null);
+            }
+
             var player = FindConnectedPlayer(connectionId);
             if (player is null)
             {
@@ -726,6 +758,11 @@ public sealed class GameSession
             if (!string.Equals(HostConnectionId, hostConnectionId, StringComparison.Ordinal))
             {
                 return (false, GameError.HostOnly, null);
+            }
+
+            if (_round.IsPaused)
+            {
+                return (false, GameError.QuestionPaused, null);
             }
 
             return _powerUps.UseHostEvent(powerUpId, () => _round.Extend(TimeSpan.FromSeconds(ExtraTimeSeconds)));
@@ -939,15 +976,28 @@ public sealed class GameSession
     private int IhkPointsAt(int index) =>
         index >= 0 && index < _ihkPointsPerQuestion.Length ? _ihkPointsPerQuestion[index] : 0;
 
-    private bool CanEndQuestionNow(DateTimeOffset nowUtc)
+    private bool CanEndQuestionNow(DateTimeOffset nowUtc, bool graceIsOver)
     {
         if (_phase != GamePhase.QuestionActive || _round.EndsAtUtc is null || _round.IsPaused)
         {
             return false;
         }
 
-        var expectedAnswers = Math.Max(1, _players.Count(p => p.IsConnected));
-        return nowUtc >= _round.EndsAtUtc.Value || _round.AnswerCount >= expectedAnswers;
+        if (nowUtc >= _round.EndsAtUtc.Value)
+        {
+            return true;
+        }
+
+        // Only connected players hold the question open; answers of players who left do not stand in
+        // for them. With nobody connected (e.g. a Wi-Fi outage) the clock keeps running.
+        if (!graceIsOver && _players.Any(p =>
+                !p.IsConnected && p.HoldsQuestionUntilUtc > nowUtc && !_round.HasAnswered(p.Nickname)))
+        {
+            return false;
+        }
+
+        var connected = _players.Where(p => p.IsConnected).ToList();
+        return connected.Count > 0 && connected.All(p => _round.HasAnswered(p.Nickname));
     }
 
     /// <summary>Reveal the active question: review stats, Double expires, streak rewards.</summary>

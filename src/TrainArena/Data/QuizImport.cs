@@ -31,6 +31,27 @@ public sealed record ImportedQuestion(
 /// </summary>
 public static class QuizImport
 {
+    private static readonly char[] CsvDelimiters = [',', ';', '\t'];
+
+    /// <summary>
+    /// Text of an uploaded file: byte order mark if present, else UTF-8, else Windows-1252
+    /// (what German Excel writes for plain "CSV").
+    /// </summary>
+    public static string Decode(byte[] bytes)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        try
+        {
+            var strictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+            using var reader = new StreamReader(new MemoryStream(bytes), strictUtf8, detectEncodingFromByteOrderMarks: true);
+            return reader.ReadToEnd();
+        }
+        catch (DecoderFallbackException)
+        {
+            return CodePagesEncodingProvider.Instance.GetEncoding(1252)!.GetString(bytes);
+        }
+    }
+
     public static QuizImportResult ParseFile(string fileName, string content)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -49,28 +70,42 @@ public static class QuizImport
         ArgumentNullException.ThrowIfNull(csv);
         csv = csv.TrimStart('\uFEFF');
 
-        var lines = SplitLines(csv);
         var questions = new List<ImportedQuestion>();
         var errors = new List<string>();
 
-        if (lines.Count == 0)
+        if (string.IsNullOrWhiteSpace(csv))
         {
             errors.Add("Datei ist leer.");
             return new QuizImportResult(questions, errors);
         }
 
-        var header = ParseCsvLine(lines[0]);
-        var map = BuildColumnMap(header);
+        // German Excel separates with ";", others with "," or tab: take the one that yields known columns.
+        IReadOnlyList<CsvRow> rows = [];
+        ColumnMap? map = null;
+        foreach (var delimiter in CsvDelimiters)
+        {
+            rows = CsvReader.Read(csv, delimiter);
+            map = rows.Count > 0 ? BuildColumnMap(rows[0].Cells) : null;
+            if (map is not null)
+            {
+                break;
+            }
+        }
+
         if (map is null)
         {
             errors.Add("Unbekannte CSV-Spalten. Erwartet TrainArena- oder Kahoot-ähnliche Header.");
             return new QuizImportResult(questions, errors);
         }
 
-        for (var i = 1; i < lines.Count; i++)
+        foreach (var (rowNumber, cells, unclosedQuote) in rows.Skip(1))
         {
-            var rowNumber = i + 1;
-            var cells = ParseCsvLine(lines[i]);
+            if (unclosedQuote)
+            {
+                errors.Add($"Zeile {rowNumber}: Anführungszeichen nicht geschlossen — übersprungen.");
+                continue;
+            }
+
             if (cells.All(string.IsNullOrWhiteSpace))
             {
                 continue;
@@ -357,64 +392,5 @@ public static class QuizImport
         }
 
         return false;
-    }
-
-    private static List<string> SplitLines(string csv)
-    {
-        var lines = new List<string>();
-        using var reader = new StringReader(csv);
-        while (reader.ReadLine() is { } line)
-        {
-            lines.Add(line);
-        }
-
-        return lines;
-    }
-
-    /// <summary>Minimal CSV line parser (quotes + commas).</summary>
-    internal static List<string> ParseCsvLine(string line)
-    {
-        var cells = new List<string>();
-        var sb = new StringBuilder();
-        var inQuotes = false;
-        for (var i = 0; i < line.Length; i++)
-        {
-            var ch = line[i];
-            if (inQuotes)
-            {
-                if (ch == '"')
-                {
-                    if (i + 1 < line.Length && line[i + 1] == '"')
-                    {
-                        sb.Append('"');
-                        i++;
-                    }
-                    else
-                    {
-                        inQuotes = false;
-                    }
-                }
-                else
-                {
-                    sb.Append(ch);
-                }
-            }
-            else if (ch == '"')
-            {
-                inQuotes = true;
-            }
-            else if (ch == ',')
-            {
-                cells.Add(sb.ToString());
-                sb.Clear();
-            }
-            else
-            {
-                sb.Append(ch);
-            }
-        }
-
-        cells.Add(sb.ToString());
-        return cells;
     }
 }

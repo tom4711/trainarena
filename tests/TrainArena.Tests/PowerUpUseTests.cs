@@ -72,10 +72,14 @@ public class PowerUpUseTests
         Assert.True(s.TryUsePowerUp("p1", PowerUpId.ExtraTime).ok);
         Assert.Equal(before.AddSeconds(5), s.QuestionEndsAtUtc);
         var afterFirst = s.QuestionEndsAtUtc!.Value;
-        Assert.True(s.TryUsePowerUp("p2", PowerUpId.ExtraTime).ok);
+        // The room clock moves once per question; the second player keeps the power-up (#108).
+        var second = s.TryUsePowerUp("p2", PowerUpId.ExtraTime);
+        Assert.False(second.ok);
+        Assert.Equal(GameError.ExtraTimeAlreadyUsed, second.error);
         Assert.Equal(afterFirst, s.QuestionEndsAtUtc);
         Assert.Equal(0, s.GetPowerUpState("Ada")!.Inventory[PowerUpId.ExtraTime]);
-        Assert.Equal(0, s.GetPowerUpState("Bob")!.Inventory[PowerUpId.ExtraTime]);
+        Assert.Equal(1, s.GetPowerUpState("Bob")!.Inventory[PowerUpId.ExtraTime]);
+        Assert.True(s.TryUsePowerUp("p2", PowerUpId.Double).ok); // no self-effect was spent
     }
 
     [Fact]

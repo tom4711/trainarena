@@ -59,6 +59,7 @@ public sealed class GameCoordinator
             return;
         }
 
+        await LeaveCurrentRoomAsync(connectionId);
         var session = _sessions.Create(connectionId, quizId, options.PowerUps, options.AutoAdvance, options.Mode);
         session.SetQuestions(questions);
 
@@ -145,6 +146,18 @@ public sealed class GameCoordinator
         }
     }
 
+    /// <summary>A connection that opens a new room gives up its old one, so that room can be cleaned up.</summary>
+    private async Task LeaveCurrentRoomAsync(string connectionId)
+    {
+        if (!_sessions.TryGetByConnection(connectionId, out var previous))
+        {
+            return;
+        }
+
+        await _hub.Groups.RemoveFromGroupAsync(connectionId, GameHub.RoomGroup(previous.Code));
+        await HandleDisconnectAsync(connectionId);
+    }
+
     public async Task HandleDisconnectAsync(string connectionId)
     {
         if (!_sessions.TryGetByConnection(connectionId, out var session))
@@ -153,7 +166,7 @@ public sealed class GameCoordinator
         }
 
         var isHost = session.IsHost(connectionId);
-        var wasPlayer = session.MarkDisconnected(connectionId);
+        var wasPlayer = session.MarkDisconnected(connectionId, _time.GetUtcNow() + RoomScheduler.DisconnectGrace);
         _sessions.UnbindConnection(connectionId);
 
         if (isHost)
@@ -163,9 +176,29 @@ public sealed class GameCoordinator
 
         if (wasPlayer)
         {
+            ScheduleDisconnectCheck(session.Code);
             await Room(session).LobbyState(ToLobbyState(session));
         }
     }
+
+    /// <summary>
+    /// The player who left may have been the last one without an answer. Check after a short grace
+    /// period, so a page reload does not cost that player the question.
+    /// </summary>
+    private void ScheduleDisconnectCheck(string code) =>
+        _scheduler.ScheduleDisconnectCheck(code, RoomScheduler.DisconnectGrace, async _ =>
+        {
+            if (!_sessions.TryGet(code, out var live))
+            {
+                return;
+            }
+
+            var closed = live.CloseQuestionIfDue(_time.GetUtcNow(), graceIsOver: true);
+            if (closed is not null)
+            {
+                await PublishQuestionClosedAsync(live, closed);
+            }
+        });
 
     // ── Host flow ─────────────────────────────────────────────────────────
 
