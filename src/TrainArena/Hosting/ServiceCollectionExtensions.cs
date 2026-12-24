@@ -28,6 +28,8 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<AdminAccess>();
         services.AddSingleton<IQuizQuestionSource, EfQuizQuestionSource>();
         services.AddSingleton<GameCoordinator>();
+        services.AddSingleton<AbandonedRoomSweeper>();
+        services.AddHostedService<AbandonedRoomCleanupService>();
         services.AddSingleton(sp =>
             new QuestionImageStore(sp.GetRequiredService<IWebHostEnvironment>().ContentRootPath));
         services.AddScoped<QuizEditorService>();

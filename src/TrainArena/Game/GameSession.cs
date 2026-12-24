@@ -89,6 +89,7 @@ public sealed class GameSession
     // DateTimeOffset? values (Monitor is reentrant, so internal use under the lock is fine).
     private GamePhase _phase = GamePhase.Lobby;
     private int _questionIndex = -1;
+    private bool _hostConnected = true;
 
     public GamePhase Phase
     {
@@ -213,6 +214,18 @@ public sealed class GameSession
             lock (_gate)
             {
                 return _players.Select(p => p.ToSnapshot()).ToList();
+            }
+        }
+    }
+
+    /// <summary>True while the host or at least one player has a live connection.</summary>
+    public bool HasConnections
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _hostConnected || _players.Any(p => p.IsConnected);
             }
         }
     }
@@ -375,14 +388,21 @@ public sealed class GameSession
         lock (_gate)
         {
             HostConnectionId = connectionId;
+            _hostConnected = true;
             return true;
         }
     }
 
+    /// <summary>The connection is gone (host or player); returns whether a player was attached to it.</summary>
     public bool MarkDisconnected(string connectionId)
     {
         lock (_gate)
         {
+            if (IsHost(connectionId))
+            {
+                _hostConnected = false;
+            }
+
             var player = _players.FirstOrDefault(p => p.ConnectionId == connectionId);
             if (player is null)
             {

@@ -59,6 +59,7 @@ public sealed class GameCoordinator
             return;
         }
 
+        await LeaveCurrentRoomAsync(connectionId);
         var session = _sessions.Create(connectionId, quizId, options.PowerUps, options.AutoAdvance, options.Mode);
         session.SetQuestions(questions);
 
@@ -143,6 +144,18 @@ public sealed class GameCoordinator
         {
             await caller.Joined(new JoinedMessage(nickname.Trim(), token));
         }
+    }
+
+    /// <summary>A connection that opens a new room gives up its old one, so that room can be cleaned up.</summary>
+    private async Task LeaveCurrentRoomAsync(string connectionId)
+    {
+        if (!_sessions.TryGetByConnection(connectionId, out var previous))
+        {
+            return;
+        }
+
+        await _hub.Groups.RemoveFromGroupAsync(connectionId, GameHub.RoomGroup(previous.Code));
+        await HandleDisconnectAsync(connectionId);
     }
 
     public async Task HandleDisconnectAsync(string connectionId)
