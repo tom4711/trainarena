@@ -53,7 +53,6 @@ try
     app.UseDefaultFiles();
     app.UseStaticFiles(StaticFileHeaders.Options);
     app.UseAuthorization();
-    app.MapAdminLogin();
     app.MapRazorPages();
     app.MapHub<GameHub>(HubPath).AllowAnonymous(); // players; CreateRoom checks AdminAccess itself
     app.MapTrainArenaApi(browserUrl, dataRoot);

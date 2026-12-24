@@ -22,6 +22,22 @@ public sealed class EditModel : PageModel
     public string? InfoMessage { get; private set; }
     public Guid? EditingQuestionId { get; private set; }
 
+    /// <summary>Fields of the "add question" form: empty, or what was typed when saving failed.</summary>
+    public QuestionFormModel NewQuestion { get; private set; } = new();
+
+    private QuestionFormModel? _submittedEdit;
+
+    /// <summary>Fields of the edit form: the stored question, or what was typed when saving failed.</summary>
+    public QuestionFormModel FormFor(Question question)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        var form = _submittedEdit ?? QuestionFormModel.From(question);
+        form.QuestionId = question.Id;
+        form.Number = question.SortOrder + 1;
+        form.ImagePath = question.ImagePath;
+        return form;
+    }
+
     public async Task<IActionResult> OnGetAsync(Guid id, Guid? edit = null)
     {
         Quiz = await _editor.LoadQuizAsync(id);
@@ -44,61 +60,22 @@ public sealed class EditModel : PageModel
         return await ToResponseAsync(id, result, editingQuestionId: null);
     }
 
-    public async Task<IActionResult> OnPostAddQuestionAsync(
-        Guid id,
-        string text,
-        string? displayKind,
-        string? option0,
-        string? option1,
-        string? option2,
-        string? option3,
-        string? option4,
-        string? option5,
-        int correctIndex,
-        int timeLimitSeconds = 20,
-        string? explanation = null,
-        string? tags = null,
-        int points = 0,
-        IFormFile? image = null,
-        int[]? correctIndexes = null,
-        bool ignoreCase = false)
+    public async Task<IActionResult> OnPostAddQuestionAsync(Guid id, [FromForm(Name = "")] QuestionFormModel form)
     {
-        var input = new QuestionInput(
-            text, displayKind, [option0, option1, option2, option3, option4, option5],
-            correctIndex, timeLimitSeconds, explanation, tags, points, correctIndexes, ignoreCase);
-
-        await using var upload = OpenUpload(image);
-        var result = await _editor.AddQuestionAsync(id, input, upload?.Image);
+        NewQuestion = form;
+        await using var upload = OpenUpload(form.Image);
+        var result = await _editor.AddQuestionAsync(id, form.ToInput(), upload?.Image);
         return await ToResponseAsync(id, result, editingQuestionId: null);
     }
 
     public async Task<IActionResult> OnPostUpdateQuestionAsync(
         Guid id,
         Guid questionId,
-        string text,
-        string? displayKind,
-        string? option0,
-        string? option1,
-        string? option2,
-        string? option3,
-        string? option4,
-        string? option5,
-        int correctIndex,
-        int timeLimitSeconds = 20,
-        string? explanation = null,
-        string? tags = null,
-        int points = 0,
-        IFormFile? image = null,
-        bool removeImage = false,
-        int[]? correctIndexes = null,
-        bool ignoreCase = false)
+        [FromForm(Name = "")] QuestionFormModel form)
     {
-        var input = new QuestionInput(
-            text, displayKind, [option0, option1, option2, option3, option4, option5],
-            correctIndex, timeLimitSeconds, explanation, tags, points, correctIndexes, ignoreCase);
-
-        await using var upload = OpenUpload(image);
-        var result = await _editor.UpdateQuestionAsync(id, questionId, input, upload?.Image, removeImage);
+        _submittedEdit = form;
+        await using var upload = OpenUpload(form.Image);
+        var result = await _editor.UpdateQuestionAsync(id, questionId, form.ToInput(), upload?.Image, form.RemoveImage);
         return await ToResponseAsync(id, result, questionId);
     }
 

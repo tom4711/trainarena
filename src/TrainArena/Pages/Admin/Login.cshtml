@@ -1,0 +1,31 @@
+@page "/admin/login"
+@model TrainArena.Pages.Admin.LoginModel
+@{
+    ViewData["Title"] = "TrainArena — Anmeldung";
+    ViewData["Heading"] = "TrainArena";
+    ViewData["MainClass"] = "admin-login";
+    ViewData["HideThemeToggle"] = true;
+}
+<section class="panel">
+    <h2>Host-Zugang</h2>
+    @if (Model.PinConfigured)
+    {
+        <p>Host und Editor sind nur am Host-Rechner frei. Auf anderen Geräten bitte die Admin-PIN eingeben.</p>
+        <form method="post" class="login-form" asp-antiforgery="false">
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+            <label for="pin">Admin-PIN</label>
+            <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" autofocus required />
+            <button type="submit">Anmelden</button>
+        </form>
+        @if (Model.ErrorMessage is not null)
+        {
+            <p class="status is-error" role="alert">@Model.ErrorMessage</p>
+        }
+    }
+    else
+    {
+        <p>Host und Editor sind nur am Host-Rechner erreichbar.</p>
+        <p>Für den Zugriff von anderen Geräten beim Start eine PIN setzen, z.&nbsp;B. <code>TRAINARENA_ADMIN_PIN=482913</code>.</p>
+    }
+    <p class="hint">Mitspielen? <a href="/player/">Zum Spieler-Beitritt</a></p>
+</section>

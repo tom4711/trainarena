@@ -1,505 +1,128 @@
 @page "{id:guid}"
-@using TrainArena.Data
-@using TrainArena.Data.Entities
 @model TrainArena.Pages.Editor.EditModel
-@functions {
-    private static readonly (string Name, string Path)[] AnswerShapes =
-    {
-        ("Dreieck", "<path d=\"M12 3 L22 20 H2 Z\"></path>"),
-        ("Raute", "<path d=\"M12 2 L22 12 L12 22 L2 12 Z\"></path>"),
-        ("Kreis", "<circle cx=\"12\" cy=\"12\" r=\"10\"></circle>"),
-        ("Quadrat", "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"></rect>"),
-        ("Sechseck", "<path d=\"M12 2 L21 7 V17 L12 22 L3 17 V7 Z\"></path>"),
-        ("Stern", "<path d=\"M12 2 L14.9 8.6 L22 9.3 L16.6 14 L18.2 21 L12 17.3 L5.8 21 L7.4 14 L2 9.3 L9.1 8.6 Z\"></path>"),
-    };
-
-    // Same shapes as wwwroot/js/shared.js (answerShape) so editor and live game match.
-    private static string ShapeSvg(int index) =>
-        $"<svg viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\" focusable=\"false\">{AnswerShapes[index].Path}</svg>";
-}
 @{
-    Layout = null;
     var quiz = Model.Quiz!;
+    ViewData["Title"] = $"Quiz bearbeiten — {quiz.Title}";
+    ViewData["Heading"] = "Quiz bearbeiten";
+    ViewData["MainClass"] = "editor";
 }
-<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="/assets/brand/favicon.png?v=20261008" type="image/png" />
-    <link rel="apple-touch-icon" href="/assets/brand/logo-icon.png?v=20261008" />
-    <title>Quiz bearbeiten — @quiz.Title</title>
-    <meta name="theme-color" content="#070b1a" />
-    <script src="/js/theme.js"></script>
-    <link rel="stylesheet" href="/css/theme.css" />
-    <link rel="stylesheet" href="/css/host.css" />
-    <link rel="stylesheet" href="/lib/prism/prism-tomorrow.min.css" />
-</head>
-<body>
-<main class="host editor">
-    <div class="brand-row">
-        <img class="brand-mark" src="/assets/brand/logo-icon.png?v=20261008" width="64" height="64" alt="TrainArena" />
-        <h1>Quiz bearbeiten</h1>
-        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Design wechseln" aria-pressed="false">
-            <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
-            <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"></path></svg>
-        </button>
-    </div>
-    <p class="tagline"><a href="/Editor">← Alle Quizzes</a> · <a href="/">Host</a></p>
+<p class="tagline"><a href="/Editor">← Alle Quizzes</a> · <a href="/">Host</a></p>
 
-    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+@if (!string.IsNullOrEmpty(Model.ErrorMessage))
+{
+    <p class="flash flash-error" role="alert">@Model.ErrorMessage</p>
+}
+@if (!string.IsNullOrEmpty(Model.InfoMessage))
+{
+    <p class="flash flash-ok" role="status">@Model.InfoMessage</p>
+}
+
+<section class="panel">
+    <form method="post" asp-page-handler="SaveTitle" class="title-form">
+        <input type="hidden" name="id" value="@quiz.Id" />
+        <label>Titel
+            <input name="title" value="@quiz.Title" required maxlength="@QuizRules.MaxTitleLength" />
+        </label>
+        <button type="submit">Titel speichern</button>
+    </form>
+</section>
+
+<section class="panel">
+    <h2>Import CSV / JSON</h2>
+    <p class="muted">TrainArena-CSV, Kahoot-CSV oder JSON-Quiz-Pack. Ungültige Einträge werden übersprungen. JSON kann Fragetypen, Code-Fences und eingebettete Bilder (Base64) enthalten — siehe <code>docs/quizzes/</code>.</p>
+    <form method="post" asp-page-handler="Import" enctype="multipart/form-data" class="import-zone">
+        <input type="hidden" name="id" value="@quiz.Id" />
+        <label>Datei wählen
+            <input type="file" name="file" accept=".csv,.json,text/csv,application/json" required />
+        </label>
+        <button type="submit">Importieren</button>
+    </form>
+</section>
+
+<section class="panel">
+    <h2>Fragen (@quiz.Questions.Count)</h2>
+    @if (quiz.Questions.Count == 0)
     {
-        <p class="flash flash-error" role="alert">@Model.ErrorMessage</p>
+        <p class="muted editor-empty">Noch keine Fragen — Import nutzen oder unten anlegen.</p>
     }
-    @if (!string.IsNullOrEmpty(Model.InfoMessage))
+    <div class="questions-grid">
+    @foreach (var q in quiz.Questions.OrderBy(x => x.SortOrder))
     {
-        <p class="flash flash-ok" role="status">@Model.InfoMessage</p>
-    }
-
-    <section class="panel">
-        <form method="post" asp-page-handler="SaveTitle" class="title-form">
-            <input type="hidden" name="id" value="@quiz.Id" />
-            <label>Titel
-                <input name="title" value="@quiz.Title" required maxlength="@QuizRules.MaxTitleLength" />
-            </label>
-            <button type="submit">Titel speichern</button>
-        </form>
-    </section>
-
-    <section class="panel">
-        <h2>Import CSV / JSON</h2>
-        <p class="muted">TrainArena-CSV, Kahoot-CSV oder JSON-Quiz-Pack. Ungültige Einträge werden übersprungen. JSON kann Fragetypen, Code-Fences und eingebettete Bilder (Base64) enthalten — siehe <code>docs/quizzes/</code>.</p>
-        <form method="post" asp-page-handler="Import" enctype="multipart/form-data" class="import-zone">
-            <input type="hidden" name="id" value="@quiz.Id" />
-            <label>Datei wählen
-                <input type="file" name="file" accept=".csv,.json,text/csv,application/json" required />
-            </label>
-            <button type="submit">Importieren</button>
-        </form>
-    </section>
-
-    <section class="panel">
-        <h2>Fragen (@quiz.Questions.Count)</h2>
-        @if (quiz.Questions.Count == 0)
-        {
-            <p class="muted editor-empty">Noch keine Fragen — Import nutzen oder unten anlegen.</p>
-        }
-        <div class="questions-grid">
-        @foreach (var q in quiz.Questions.OrderBy(x => x.SortOrder))
-        {
-            var filled = QuizRules.GetFilledOptions(q);
-            var isEditing = Model.EditingQuestionId == q.Id;
-            var qTags = QuestionTags.Parse(q.Tags);
-            var tagsDisplay = qTags.Count > 0 ? string.Join(", ", qTags) : "";
-            <div class="q-card@(isEditing ? " is-editing" : "")">
-                @if (isEditing)
+        var filled = QuizRules.GetFilledOptions(q);
+        var isEditing = Model.EditingQuestionId == q.Id;
+        var qTags = QuestionTags.Parse(q.Tags);
+        <div class="q-card@(isEditing ? " is-editing" : "")">
+            @if (isEditing)
+            {
+                <partial name="_QuestionForm" model="Model.FormFor(q)" />
+            }
+            else
+            {
+                <div class="q-card-head">
+                    <span class="q-card-num">@(q.SortOrder + 1).</span>
+                    <textarea id="q-preview-src-@q.Id" class="js-q-source" hidden readonly>@q.Text</textarea>
+                    <div class="q-text q-card-preview" data-q-preview-for="q-preview-src-@q.Id"></div>
+                </div>
+                var type = QuestionTypes.For(q.DisplayKind);
+                @if (type.CardLabel is not null)
                 {
-                    <form method="post" asp-page-handler="UpdateQuestion" enctype="multipart/form-data" class="edit-question-form q-form" data-edit-form>
+                    <span class="badge-tf">@type.CardLabel@(type.HasIgnoreCase ? (q.IgnoreCase ? " · Groß/Klein egal" : " · exakt") : "")</span>
+                }
+                // Ordering: every line belongs to the solution, so none is highlighted.
+                var cardCorrect = q.DisplayKind == QuestionDisplayKind.Ordering ? [] : QuizRules.CorrectOptions(q);
+                @if (!string.IsNullOrEmpty(q.ImagePath))
+                {
+                    <img class="q-thumb" src="@q.ImagePath" alt="" />
+                }
+                <ol>
+                    @for (var i = 0; i < filled.Count; i++)
+                    {
+                        <li class="@(cardCorrect.Contains(i) ? "reveal" : null)">@filled[i]</li>
+                    }
+                </ol>
+                @if (qTags.Count > 0)
+                {
+                    <div class="tag-row">
+                        @foreach (var tag in qTags)
+                        {
+                            <span class="tag-chip">@tag</span>
+                        }
+                    </div>
+                }
+                @if (!string.IsNullOrWhiteSpace(q.Explanation))
+                {
+                    <p class="explanation"><strong>Erklärung:</strong> @q.Explanation</p>
+                }
+                <p class="muted">Zeit: @q.TimeLimitSeconds s@(q.Points > 0 ? $" · IHK-Gewicht: {q.Points}" : "")</p>
+                <div class="q-card-actions">
+                    <a class="secondary" asp-page="/Editor/Edit" asp-route-id="@quiz.Id" asp-route-edit="@q.Id">Bearbeiten</a>
+                    <form method="post" asp-page-handler="DeleteQuestion">
                         <input type="hidden" name="id" value="@quiz.Id" />
                         <input type="hidden" name="questionId" value="@q.Id" />
-                        <p class="q-form-title">Frage @(q.SortOrder + 1) bearbeiten</p>
-                        <label class="question-text-field">Fragetext
-                            <div class="question-compose">
-                                <textarea name="text" class="js-question-text-input" required maxlength="@QuizRules.MaxQuestionTextLength" rows="8">@q.Text</textarea>
-                                <div class="question-preview-panel">
-                                    <p class="question-preview-label muted">Vorschau (wie Teilnehmer)</p>
-                                    <div class="q-text js-question-preview" aria-live="polite"></div>
-                                </div>
-                            </div>
-                        </label>
-                        <div class="q-form-meta">
-                            <label>Fragetyp
-                                <select name="displayKind" id="edit-displayKind-@q.Id">
-                                    @foreach (var type in QuestionTypes.All)
-                                    {
-                                        <option value="@type.Kind" selected="@(q.DisplayKind == type.Kind)">@type.DisplayName</option>
-                                    }
-                                </select>
-                            </label>
-                            <label>Zeitlimit (Sekunden)
-                                <input name="timeLimitSeconds" type="number" min="5" max="120" value="@q.TimeLimitSeconds" />
-                            </label>
-                            <label>IHK-Gewicht (optional, 0 = gleichmäßig)
-                                <input name="points" type="number" min="0" max="100" value="@q.Points" />
-                            </label>
-                        </div>
-                        <fieldset class="q-answers">
-                            <legend>Antworten</legend>
-                            <div id="edit-mc-options-@q.Id" class="js-mc-options">
-                                <p class="muted js-order-hint" hidden>Begriffe in der richtigen Reihenfolge eintragen (A = zuerst, mindestens drei). Im Spiel werden sie gemischt.</p>
-                                    <p class="muted js-text-hint" hidden>Richtige Antworten eintragen, eine pro Feld (mindestens eine). Die Spieler tippen ihre Antwort ein; sie sehen die Antworten erst bei der Auflösung.</p>
-                                    <p class="muted js-poll-hint" hidden>Antwortmöglichkeiten der Umfrage. Es gibt keine richtige Antwort, keine Punkte und keinen Einfluss auf Streaks.</p>
-                                <div class="q-options">
-                                    @{ var editOptions = new[] { q.Option0, q.Option1, q.Option2, q.Option3, q.Option4, q.Option5 }; }
-                                    @for (var oi = 0; oi < 6; oi++)
-                                    {
-                                        <label class="q-option" data-slot="@oi">
-                                            <span class="visually-hidden">Option @((char)('A' + oi))</span>
-                                            <span class="ans-badge" title="Option @((char)('A' + oi)) (@AnswerShapes[oi].Name)">@Html.Raw(ShapeSvg(oi))</span><span class="q-option-letter" aria-hidden="true">@((char)('A' + oi))</span>
-                                            @if (oi < 2)
-                                            {
-                                                <input class="mc-option" name="option@(oi)" maxlength="@QuizRules.MaxOptionLength" data-required-mc="true" required value="@editOptions[oi]" placeholder="Pflichtfeld" />
-                                            }
-                                            else
-                                            {
-                                                <input class="mc-option" name="option@(oi)" maxlength="@QuizRules.MaxOptionLength" value="@editOptions[oi]" placeholder="optional" />
-                                            }
-                                        </label>
-                                    }
-                                </div>
-                                <label class="q-correct">Richtige Antwort
-                                    <select name="correctIndex" class="js-correct-select">
-                                        @for (var ci = 0; ci < 6; ci++)
-                                        {
-                                            if (q.CorrectIndex == ci)
-                                            {
-                                                <option value="@ci" selected>@((char)('A' + ci))</option>
-                                            }
-                                            else
-                                            {
-                                                <option value="@ci">@((char)('A' + ci))</option>
-                                            }
-                                        }
-                                    </select>
-                                </label>
-                                @{ var editCorrectSet = QuizRules.ParseIndexes(q.CorrectIndexes); }
-                                <fieldset class="q-multi-correct js-multi-correct" hidden>
-                                    <legend>Richtige Antworten (mindestens eine)</legend>
-                                    <div class="tf-row">
-                                        @for (var ci = 0; ci < 6; ci++)
-                                        {
-                                            <label data-slot="@ci"><input type="checkbox" name="correctIndexes" value="@ci" checked="@editCorrectSet.Contains(ci)" /> @((char)('A' + ci))</label>
-                                        }
-                                    </div>
-                                </fieldset>
-                            </div>
-                            <label class="q-inline-check js-ignore-case" hidden>
-                                <input type="checkbox" name="ignoreCase" value="true" checked="@q.IgnoreCase" />
-                                Groß-/Kleinschreibung egal (sonst muss die Antwort exakt passen)
-                            </label>
-                            <p class="muted js-wordcloud-hint" hidden>Die Spieler tippen ein Wort oder einen kurzen Begriff. Bei der Auflösung zeigt der Host eine Wortwolke. Keine Punkte.</p>
-                            <div id="edit-tf-options-@q.Id" class="js-tf-options" hidden>
-                                <p class="muted">Antworten: Wahr und Falsch (fest)</p>
-                                <div class="tf-row">
-                                    @if (q.CorrectIndex == 0)
-                                    {
-                                        <label><input type="radio" name="correctIndex" value="0" checked /> Wahr</label>
-                                        <label><input type="radio" name="correctIndex" value="1" /> Falsch</label>
-                                    }
-                                    else
-                                    {
-                                        <label><input type="radio" name="correctIndex" value="0" /> Wahr</label>
-                                        <label><input type="radio" name="correctIndex" value="1" checked /> Falsch</label>
-                                    }
-                                </div>
-                            </div>
-                        </fieldset>
-                        <div class="q-form-extra">
-                            <label>Erklärung (optional)
-                                <textarea name="explanation" rows="3" maxlength="@QuizRules.MaxExplanationLength" placeholder="Wird nach der Auflösung gezeigt (im Prüfungsmodus erst in der Abschluss-Review)">@q.Explanation</textarea>
-                            </label>
-                            <div>
-                                <label>Tags (optional, kommagetrennt)
-                                    <input name="tags" maxlength="@QuizRules.MaxTagsLength" placeholder="z. B. sql, join, netzwerk" value="@tagsDisplay" />
-                                </label>
-                                @if (!string.IsNullOrEmpty(q.ImagePath))
-                                {
-                                    <img class="q-thumb" src="@q.ImagePath" alt="" />
-                                    <label class="q-inline-check">
-                                        <input type="checkbox" name="removeImage" value="true" />
-                                        Bild entfernen
-                                    </label>
-                                }
-                                <label>Bild (optional, max. 2&nbsp;MB — JPEG/PNG/WebP/GIF)
-                                    <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" />
-                                </label>
-                            </div>
-                        </div>
-                        <div class="q-form-actions">
-                            <button type="submit">Änderungen speichern</button>
-                            <a class="secondary" href="/Editor/Edit/@quiz.Id">Abbrechen</a>
-                        </div>
+                        <button type="submit" class="danger">Frage löschen</button>
                     </form>
-                }
-                else
-                {
-                    <div class="q-card-head">
-                        <span class="q-card-num">@(q.SortOrder + 1).</span>
-                        <textarea id="q-preview-src-@q.Id" class="js-q-source" hidden readonly>@q.Text</textarea>
-                        <div class="q-text q-card-preview" data-q-preview-for="q-preview-src-@q.Id"></div>
-                    </div>
-                    var type = QuestionTypes.For(q.DisplayKind);
-                    @if (type.CardLabel is not null)
-                    {
-                        <span class="badge-tf">@type.CardLabel@(type.HasIgnoreCase ? (q.IgnoreCase ? " · Groß/Klein egal" : " · exakt") : "")</span>
-                    }
-                    // Ordering: every line belongs to the solution, so none is highlighted.
-                    var cardCorrect = q.DisplayKind == QuestionDisplayKind.Ordering ? [] : QuizRules.CorrectOptions(q);
-                    @if (!string.IsNullOrEmpty(q.ImagePath))
-                    {
-                        <img class="q-thumb" src="@q.ImagePath" alt="" />
-                    }
-                    <ol>
-                        @for (var i = 0; i < filled.Count; i++)
-                        {
-                            <li class="@(cardCorrect.Contains(i) ? "reveal" : null)">@filled[i]</li>
-                        }
-                    </ol>
-                    @if (qTags.Count > 0)
-                    {
-                        <div class="tag-row">
-                            @foreach (var tag in qTags)
-                            {
-                                <span class="tag-chip">@tag</span>
-                            }
-                        </div>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(q.Explanation))
-                    {
-                        <p class="explanation"><strong>Erklärung:</strong> @q.Explanation</p>
-                    }
-                    <p class="muted">Zeit: @q.TimeLimitSeconds s@(q.Points > 0 ? $" · IHK-Gewicht: {q.Points}" : "")</p>
-                    <div class="q-card-actions">
-                        <a class="secondary" asp-page="/Editor/Edit" asp-route-id="@quiz.Id" asp-route-edit="@q.Id">Bearbeiten</a>
-                        <form method="post" asp-page-handler="DeleteQuestion">
-                            <input type="hidden" name="id" value="@quiz.Id" />
-                            <input type="hidden" name="questionId" value="@q.Id" />
-                            <button type="submit" class="danger">Frage löschen</button>
-                        </form>
-                    </div>
-                }
-            </div>
-        }
+                </div>
+            }
         </div>
-    </section>
-
-    <section class="panel">
-        <h2>Frage hinzufügen</h2>
-        <form method="post" asp-page-handler="AddQuestion" enctype="multipart/form-data" id="add-question-form" class="q-form">
-            <input type="hidden" name="id" value="@quiz.Id" />
-            <label class="question-text-field">Fragetext
-                <div class="question-compose">
-                    <textarea name="text" class="js-question-text-input" required maxlength="@QuizRules.MaxQuestionTextLength" rows="8" placeholder="Frage eingeben … Code mit ```csharp … ``` einrahmen"></textarea>
-                    <div class="question-preview-panel">
-                        <p class="question-preview-label muted">Vorschau (wie Teilnehmer)</p>
-                        <div class="q-text js-question-preview" aria-live="polite"></div>
-                    </div>
-                </div>
-            </label>
-            <div class="q-form-meta">
-                <label>Fragetyp
-                    <select name="displayKind" id="displayKind">
-                        @foreach (var type in QuestionTypes.All)
-                        {
-                            <option value="@type.Kind">@type.DisplayName</option>
-                        }
-                    </select>
-                </label>
-                <label>Zeitlimit (Sekunden)
-                    <input name="timeLimitSeconds" type="number" min="5" max="120" value="20" />
-                </label>
-                <label>IHK-Gewicht (optional, 0 = gleichmäßig)
-                    <input name="points" type="number" min="0" max="100" value="0" />
-                </label>
-            </div>
-            <fieldset class="q-answers">
-                <legend>Antworten</legend>
-                <div id="mc-options" class="js-mc-options">
-                    <p class="muted js-order-hint" hidden>Begriffe in der richtigen Reihenfolge eintragen (A = zuerst, mindestens drei). Im Spiel werden sie gemischt.</p>
-                    <p class="muted js-text-hint" hidden>Richtige Antworten eintragen, eine pro Feld (mindestens eine). Die Spieler tippen ihre Antwort ein; sie sehen die Antworten erst bei der Auflösung.</p>
-                    <p class="muted js-poll-hint" hidden>Antwortmöglichkeiten der Umfrage. Es gibt keine richtige Antwort, keine Punkte und keinen Einfluss auf Streaks.</p>
-                    <div class="q-options">
-                        @for (var oi = 0; oi < 6; oi++)
-                        {
-                            <label class="q-option" data-slot="@oi">
-                                <span class="visually-hidden">Option @((char)('A' + oi))</span>
-                                <span class="ans-badge" title="Option @((char)('A' + oi)) (@AnswerShapes[oi].Name)">@Html.Raw(ShapeSvg(oi))</span><span class="q-option-letter" aria-hidden="true">@((char)('A' + oi))</span>
-                                @if (oi < 2)
-                                {
-                                    <input class="mc-option" name="option@(oi)" maxlength="@QuizRules.MaxOptionLength" data-required-mc="true" required placeholder="Pflichtfeld" />
-                                }
-                                else
-                                {
-                                    <input class="mc-option" name="option@(oi)" maxlength="@QuizRules.MaxOptionLength" placeholder="optional" />
-                                }
-                            </label>
-                        }
-                    </div>
-                    <label class="q-correct">Richtige Antwort
-                        <select name="correctIndex" id="correctIndexSelect" class="js-correct-select">
-                            <option value="0">A</option>
-                            <option value="1">B</option>
-                            <option value="2">C</option>
-                            <option value="3">D</option>
-                        </select>
-                    </label>
-                    <fieldset class="q-multi-correct js-multi-correct" hidden>
-                        <legend>Richtige Antworten (mindestens eine)</legend>
-                        <div class="tf-row">
-                            @for (var ci = 0; ci < 6; ci++)
-                            {
-                                <label data-slot="@ci"><input type="checkbox" name="correctIndexes" value="@ci" /> @((char)('A' + ci))</label>
-                            }
-                        </div>
-                    </fieldset>
-                </div>
-                <label class="q-inline-check js-ignore-case" hidden>
-                    <input type="checkbox" name="ignoreCase" value="true" />
-                    Groß-/Kleinschreibung egal (sonst muss die Antwort exakt passen)
-                </label>
-                <p class="muted js-wordcloud-hint" hidden>Die Spieler tippen ein Wort oder einen kurzen Begriff. Bei der Auflösung zeigt der Host eine Wortwolke. Keine Punkte.</p>
-                <div id="tf-options" class="js-tf-options" hidden>
-                    <p class="muted">Antworten: Wahr und Falsch (fest)</p>
-                    <div class="tf-row">
-                        <label><input type="radio" name="correctIndex" value="0" checked /> Wahr</label>
-                        <label><input type="radio" name="correctIndex" value="1" /> Falsch</label>
-                    </div>
-                </div>
-            </fieldset>
-            <div class="q-form-extra">
-                <label>Erklärung (optional)
-                    <textarea name="explanation" rows="3" maxlength="@QuizRules.MaxExplanationLength" placeholder="Wird nach der Auflösung gezeigt (im Prüfungsmodus erst in der Abschluss-Review)"></textarea>
-                </label>
-                <div>
-                    <label>Tags (optional, kommagetrennt)
-                        <input name="tags" maxlength="@QuizRules.MaxTagsLength" placeholder="z. B. sql, join, netzwerk" />
-                    </label>
-                    <label>Bild (optional, max. 2&nbsp;MB — JPEG/PNG/WebP/GIF)
-                        <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" />
-                    </label>
-                </div>
-            </div>
-            <div class="q-form-actions">
-                <button type="submit">Frage speichern</button>
-            </div>
-        </form>
-    </section>
-
-    <p class="app-version" aria-label="App-Version">v@(AppVersion.Display)</p>
-</main>
-<script>
-(function () {
-  const labels = ['A', 'B', 'C', 'D', 'E', 'F'];
-
-  function wireQuestionForm(root) {
-    const kindSelect = root.querySelector('select[name="displayKind"]');
-    const mcBlock = root.querySelector('.js-mc-options');
-    const tfBlock = root.querySelector('.js-tf-options');
-    const correctSelect = root.querySelector('.js-correct-select');
-    const correctLabel = correctSelect ? correctSelect.closest('.q-correct') : null;
-    const multiBlock = root.querySelector('.js-multi-correct');
-    const orderHint = root.querySelector('.js-order-hint');
-    const textHint = root.querySelector('.js-text-hint');
-    const pollHint = root.querySelector('.js-poll-hint');
-    const ignoreCase = root.querySelector('.js-ignore-case');
-    const wordCloudHint = root.querySelector('.js-wordcloud-hint');
-    if (!kindSelect || !mcBlock || !tfBlock) {
-      return;
     }
+    </div>
+</section>
 
-    function mcInputs() {
-      return Array.from(mcBlock.querySelectorAll('.mc-option'));
-    }
+<section class="panel">
+    <h2>Frage hinzufügen</h2>
+    <partial name="_QuestionForm" model="Model.NewQuestion" />
+</section>
 
-    function filledMcCount() {
-      const inputs = mcInputs();
-      let count = 0;
-      for (const inp of inputs) {
-        if (!inp.value.trim()) break;
-        count++;
-      }
-      return count;
-    }
+<p class="app-version" aria-label="App-Version">v@(AppVersion.Display)</p>
 
-    function refreshCorrectSelect() {
-      const count = Math.max(2, filledMcCount());
-      if (multiBlock) {
-        multiBlock.querySelectorAll('label[data-slot]').forEach(function (label) {
-          const visible = Number(label.dataset.slot) < count;
-          label.hidden = !visible;
-          const box = label.querySelector('input');
-          if (!visible && box) box.checked = false;
-        });
-      }
-      if (!correctSelect) {
-        return;
-      }
-      const prev = correctSelect.value;
-      correctSelect.innerHTML = '';
-      for (let i = 0; i < count && i < labels.length; i++) {
-        const opt = document.createElement('option');
-        opt.value = String(i);
-        opt.textContent = labels[i];
-        correctSelect.appendChild(opt);
-      }
-      if (prev && correctSelect.querySelector('option[value="' + prev + '"]')) {
-        correctSelect.value = prev;
-      }
-    }
+@section Styles {
+    <link rel="stylesheet" href="/lib/prism/prism-tomorrow.min.css" />
+}
 
-    function setMode() {
-      const tf = kindSelect.value === 'TrueFalse';
-      const multi = kindSelect.value === 'MultiSelect';
-      const order = kindSelect.value === 'Ordering';
-      const text = kindSelect.value === 'Text';
-      const poll = kindSelect.value === 'Poll';
-      const cloud = kindSelect.value === 'WordCloud';
-      const noOptions = tf || cloud;
-      mcBlock.hidden = noOptions;
-      tfBlock.hidden = !tf;
-      mcInputs().forEach(function (inp, i) {
-        inp.disabled = noOptions;
-        inp.required = !noOptions && (text
-          ? i === 0
-          : inp.dataset.requiredMc === 'true' || (order && i < 3));
-      });
-      if (correctSelect) {
-        correctSelect.disabled = tf || multi || order || text || poll || cloud;
-      }
-      if (correctLabel) {
-        correctLabel.hidden = multi || order || text || poll;
-      }
-      if (orderHint) {
-        orderHint.hidden = !order;
-      }
-      if (textHint) textHint.hidden = !text;
-      if (pollHint) pollHint.hidden = !poll;
-      if (wordCloudHint) wordCloudHint.hidden = !cloud;
-      if (ignoreCase) {
-        ignoreCase.hidden = !text;
-        ignoreCase.querySelector('input').disabled = !text;
-      }
-      if (multiBlock) {
-        multiBlock.hidden = !multi;
-        multiBlock.querySelectorAll('input').forEach(function (box) {
-          box.disabled = !multi;
-        });
-      }
-      tfBlock.querySelectorAll('input[type="radio"]').forEach(function (r) {
-        r.disabled = !tf;
-      });
-    }
-
-    kindSelect.addEventListener('change', setMode);
-    mcInputs().forEach(function (inp) {
-      inp.addEventListener('input', refreshCorrectSelect);
-    });
-    setMode();
-    refreshCorrectSelect();
-  }
-
-  const addForm = document.getElementById('add-question-form');
-  if (addForm) {
-    wireQuestionForm(addForm);
-  }
-  document.querySelectorAll('[data-edit-form]').forEach(function (form) {
-    wireQuestionForm(form);
-  });
-})();
-</script>
+@section Scripts {
     <script src="/lib/prism/prism.min.js"></script>
     <script src="/lib/prism/prism-csharp.min.js"></script>
     <script src="/js/question-format.js"></script>
     <script src="/js/editor-preview.js"></script>
-</body>
-</html>
+    <script src="/js/editor.js"></script>
+}
