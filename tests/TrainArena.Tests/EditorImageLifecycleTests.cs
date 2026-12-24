@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using TrainArena.Application;
 using TrainArena.Data;
 using TrainArena.Data.Entities;
+using TrainArena.Images;
 using TrainArena.Pages.Editor;
 
 namespace TrainArena.Tests;

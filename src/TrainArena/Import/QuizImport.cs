@@ -1,8 +1,9 @@
 using System.Globalization;
 using System.Text;
+using TrainArena.Data;
 using TrainArena.Data.Entities;
 
-namespace TrainArena.Data;
+namespace TrainArena.Import;
 
 public sealed record QuizImportResult(
     IReadOnlyList<ImportedQuestion> Questions,

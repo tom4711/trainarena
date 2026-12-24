@@ -1,11 +1,12 @@
 using TrainArena.Data;
 using TrainArena.Data.Entities;
+using TrainArena.Game;
 
-namespace TrainArena.Game;
+namespace TrainArena.Application;
 
 /// <summary>
-/// Maps persisted questions into runtime <see cref="QuizQuestion"/> values.
-/// Lives in Game (not Data) so the persistence layer does not own live-game types.
+/// Maps persisted questions into runtime <see cref="QuizQuestion"/> values, so neither the game rules
+/// nor the database code know each other.
 /// </summary>
 public static class QuizQuestionMapper
 {

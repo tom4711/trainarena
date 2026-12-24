@@ -146,7 +146,7 @@ public static class PowerUpFxKinds
     public const string AttackBlocked = "attack_blocked";
 }
 
-/// <summary>Wire names of <see cref="TrainArena.Game.QuestionKind"/> (player/question.js, host/question.js).</summary>
+/// <summary>Wire names of the question kinds (player/question.js, host/question.js).</summary>
 public static class QuestionKinds
 {
     public const string Single = "single";
@@ -155,14 +155,4 @@ public static class QuestionKinds
     public const string Text = "text";
     public const string Poll = "poll";
     public const string WordCloud = "wordcloud";
-
-    public static string ToWire(TrainArena.Game.QuestionKind kind) => kind switch
-    {
-        TrainArena.Game.QuestionKind.MultiSelect => MultiSelect,
-        TrainArena.Game.QuestionKind.Ordering => Ordering,
-        TrainArena.Game.QuestionKind.Text => Text,
-        TrainArena.Game.QuestionKind.Poll => Poll,
-        TrainArena.Game.QuestionKind.WordCloud => WordCloud,
-        _ => Single,
-    };
 }

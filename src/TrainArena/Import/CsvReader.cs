@@ -1,6 +1,7 @@
 using System.Text;
+using TrainArena.Data;
 
-namespace TrainArena.Data;
+namespace TrainArena.Import;
 
 /// <summary>One CSV record; <paramref name="Line"/> is the 1-based line in the file where it starts.</summary>
 internal sealed record CsvRow(int Line, IReadOnlyList<string> Cells, bool UnclosedQuote);

@@ -1,9 +1,11 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using TrainArena.Data;
 using TrainArena.Data.Entities;
+using TrainArena.Images;
 
-namespace TrainArena.Data;
+namespace TrainArena.Import;
 
 /// <summary>
 /// Writes a quiz as a JSON quiz pack in exactly the format <see cref="QuizJsonImport"/> reads,

@@ -1,4 +1,5 @@
 using TrainArena.Data;
+using TrainArena.Images;
 
 namespace TrainArena.Tests;
 

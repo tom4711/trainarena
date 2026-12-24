@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using TrainArena.Application;
 using TrainArena.Data;
 using TrainArena.Game;
+using TrainArena.Hubs;
+using TrainArena.Images;
 
 namespace TrainArena.Hosting;
 
@@ -29,6 +31,7 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<AdminAccess>();
         services.AddAdminPolicy();
         services.AddSingleton<IQuizQuestionSource, EfQuizQuestionSource>();
+        services.AddSingleton<IGameConnections, SignalRGameConnections>();
         services.AddSingleton<RoomNotifier>();
         services.AddSingleton<GameFinisher>();
         services.AddSingleton<RoundFlow>();

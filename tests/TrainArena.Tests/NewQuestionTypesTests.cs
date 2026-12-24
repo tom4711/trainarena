@@ -8,6 +8,8 @@ using TrainArena.Data;
 using TrainArena.Data.Entities;
 using TrainArena.Game;
 using TrainArena.Game.PowerUps;
+using TrainArena.Images;
+using TrainArena.Import;
 
 namespace TrainArena.Tests;
 

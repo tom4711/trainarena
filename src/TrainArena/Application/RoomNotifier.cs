@@ -1,34 +1,31 @@
-using Microsoft.AspNetCore.SignalR;
 using TrainArena.Contracts;
 using TrainArena.Game;
-using TrainArena.Hubs;
 
 namespace TrainArena.Application;
 
 /// <summary>Sends to one connection, to a room, or to everyone else in it.</summary>
 public sealed class RoomNotifier
 {
-    private readonly IHubContext<GameHub, IGameClient> _hub;
+    private readonly IGameConnections _connections;
 
-    public RoomNotifier(
-        IHubContext<GameHub, IGameClient> hub)
+    public RoomNotifier(IGameConnections connections)
     {
-        _hub = hub;
+        _connections = connections;
     }
 
-    public IGameClient Client(string connectionId) => _hub.Clients.Client(connectionId);
+    public IGameClient Client(string connectionId) => _connections.Client(connectionId);
 
-    public IGameClient Room(GameSession session) => _hub.Clients.Group(GameHub.RoomGroup(session.Code));
+    public IGameClient Room(GameSession session) => _connections.Room(session.Code);
 
     public IGameClient Others(GameSession session, string connectionId) =>
-        _hub.Clients.GroupExcept(GameHub.RoomGroup(session.Code), connectionId);
+        _connections.RoomExcept(session.Code, connectionId);
 
     /// <summary>From now on <see cref="Room"/> also reaches this connection.</summary>
     public Task AddAsync(string connectionId, GameSession session) =>
-        _hub.Groups.AddToGroupAsync(connectionId, GameHub.RoomGroup(session.Code));
+        _connections.AddToRoomAsync(connectionId, session.Code);
 
     public Task RemoveAsync(string connectionId, GameSession session) =>
-        _hub.Groups.RemoveFromGroupAsync(connectionId, GameHub.RoomGroup(session.Code));
+        _connections.RemoveFromRoomAsync(connectionId, session.Code);
 
     public Task SendPowerUpErrorAsync(string connectionId, GameError error) =>
         Client(connectionId).PowerUpError(new PowerUpErrorMessage(GameErrorMessages.For(error)));

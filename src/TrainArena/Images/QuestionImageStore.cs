@@ -1,4 +1,4 @@
-namespace TrainArena.Data;
+namespace TrainArena.Images;
 
 /// <summary>
 /// Stores optional question images under wwwroot/uploads.

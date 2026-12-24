@@ -1,7 +1,9 @@
 using System.Text.Json;
+using TrainArena.Data;
 using TrainArena.Data.Entities;
+using TrainArena.Images;
 
-namespace TrainArena.Data;
+namespace TrainArena.Import;
 
 /// <summary>
 /// JSON quiz-pack parser used by <see cref="QuizImport.ParseFile"/>.

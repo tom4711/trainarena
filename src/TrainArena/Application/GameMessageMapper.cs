@@ -36,7 +36,7 @@ public static class GameMessageMapper
             startedAtUtc,
             endsAtUtc,
             question.ImageUrl,
-            QuestionKinds.ToWire(question.Kind));
+            ToWire(question.Kind));
 
     /// <summary>The player's next race question, or null when there is none.</summary>
     public static QuestionStartedMessage? ToNextQuestionStarted(RaceSubmitResult result) =>
@@ -51,7 +51,7 @@ public static class GameMessageMapper
             closed.QuestionCount,
             closed.Explanation,
             closed.CorrectIndexes?.ToArray(),
-            QuestionKinds.ToWire(closed.Kind),
+            ToWire(closed.Kind),
             closed.AcceptedAnswers,
             closed.Counts?.ToArray(),
             ToTextAnswers(closed.TextAnswers));
@@ -64,7 +64,7 @@ public static class GameMessageMapper
             result.Total,
             result.Explanation,
             result.CorrectIndexes?.ToArray(),
-            QuestionKinds.ToWire(result.Kind),
+            ToWire(result.Kind),
             result.AcceptedAnswers);
 
     /// <summary>Race: the last question of a player who already finished, for a page that comes back.</summary>
@@ -82,7 +82,7 @@ public static class GameMessageMapper
             race.Order.Count,
             last.Explanation,
             last.CorrectIndexes.ToArray(),
-            QuestionKinds.ToWire(last.Kind),
+            ToWire(last.Kind),
             last.Kind == QuestionKind.Text ? last.Options : null);
     }
 
@@ -127,7 +127,7 @@ public static class GameMessageMapper
             r.Explanation,
             r.Tags.ToList(),
             r.IhkPoints,
-            QuestionKinds.ToWire(r.Kind),
+            ToWire(r.Kind),
             r.CorrectIndexes.ToArray(),
             ToTextAnswers(r.TextAnswers))).ToList();
 
@@ -174,4 +174,14 @@ public static class GameMessageMapper
                 kv => PowerUpIdParser.ToWire(kv.Key),
                 kv => kv.Value),
             state.Streak);
+
+    private static string ToWire(QuestionKind kind) => kind switch
+    {
+        QuestionKind.MultiSelect => QuestionKinds.MultiSelect,
+        QuestionKind.Ordering => QuestionKinds.Ordering,
+        QuestionKind.Text => QuestionKinds.Text,
+        QuestionKind.Poll => QuestionKinds.Poll,
+        QuestionKind.WordCloud => QuestionKinds.WordCloud,
+        _ => QuestionKinds.Single,
+    };
 }
