@@ -1,11 +1,13 @@
 # Projekt-Kontext — TrainArena
 
+> **Archiv:** historisches Dokument aus der Planung (September 2026), wird nicht mehr gepflegt. Aktueller Stand: [README](../../README.md) und [Architektur](../architecture.md).
+
 **Stand:** 2026-09-15  
 **Lean:** positiv mit Cuts (`go-with-cuts`)  
 **Arbeitstitel / Produktname:** **TrainArena** — **gelockt** (Entscheidung Thomas 2026-09-15)  
 **Slug:** `trainarena`  
-**Namenshistorie:** [quizduel-namen.md](./quizduel-namen.md)  
-**Umzug:** [trainarena-umzug.md](./trainarena-umzug.md) · Handoff: [trainarena-handoff.md](./trainarena-handoff.md)  
+**Namenshistorie:** `quizduel-namen.md` (nicht im Repository)  
+**Umzug:** `trainarena-umzug.md` (nicht im Repository) · Handoff: [trainarena-handoff.md](./trainarena-handoff.md)  
 **Motivation:** **kein Business** — persönlich nützlich + Spaß am Basteln (Ausbilder/Azubi Live-Quiz)
 
 ### Status (verbindlich)
@@ -14,7 +16,7 @@
 - **Scaffold pausiert.** Kein Code-Skeleton in diesem Cursor-Project („Idee“).
 - **Cursor Project transfer pending:** von „Idee“ → neues Project **TrainArena**.
 - **Danach:** MVP-Skeleton erst im neuen Project.
-- Checkliste: [trainarena-umzug.md](./trainarena-umzug.md).
+- Checkliste: `trainarena-umzug.md` (nicht im Repository).
 
 ---
 
@@ -25,9 +27,9 @@
 | **Produktname** | **TrainArena** (gelockt) · Slug `trainarena` |
 | **Richtung** | Self-hosted Live-Quiz für **Ausbilder ↔ Azubis** (Kahoot-Alternative, LAN-first) |
 | **Verdict** | Bauen — dünnes MVP; **Bau erst nach Project-Transfer** |
-| **Stack** | **ASP.NET Core + SignalR** (C#) — **gelockt**; Player = leichtes HTML/JS. Vergleich: [quizduel-stack.md](./quizduel-stack.md) |
+| **Stack** | **ASP.NET Core + SignalR** (C#) — **gelockt**; Player = leichtes HTML/JS. Vergleich: `quizduel-stack.md` (nicht im Repository) |
 | **Deploy** | Docker und/oder self-contained Binary; MVP darf mit lokalem Dev-Server / Compose starten |
-| **Verteilung** | **nur Self-host** (LAN / Download) — **gelockt**. Keine öffentliche Demo-Instanz vorerst. Kein App-Store. PWA später optional. Detail: [quizduel-verteilung.md](./quizduel-verteilung.md) |
+| **Verteilung** | **nur Self-host** (LAN / Download) — **gelockt**. Keine öffentliche Demo-Instanz vorerst. Kein App-Store. PWA später optional. Detail: `quizduel-verteilung.md` (nicht im Repository) |
 | **Lizenz / Sichtbarkeit** | Public GitHub, **MIT** ok |
 | **Umgebung** | Privatlaptop ok; **kein** Work-M365 / Firmen-VPN nötig |
 | **Differenzierung (gewollt)** | Looks/UX vs ClassQuiz; **PowerUps** als Live-Quiz-Energie — **gewünscht, aber post-MVP (v1.1)** |
@@ -64,8 +66,8 @@ Alles andere: Backlog.
 ## Offene Fragen an Thomas
 
 1. ~~Produktname~~ → **TrainArena** (geschlossen).
-2. **Neues Cursor Project** anlegen (Name: **TrainArena**) — nächster Schritt. Siehe [trainarena-umzug.md](./trainarena-umzug.md).
+2. **Neues Cursor Project** anlegen (Name: **TrainArena**) — nächster Schritt. Siehe `trainarena-umzug.md` (nicht im Repository).
 
 Stack und Self-host bleiben gelockt. **Nicht** als Nächstes: MVP-Skeleton hier.
 
-Einschätzung: [quizduel-einschaetzung.md](./quizduel-einschaetzung.md) · Native später: [quizduel-native.md](./quizduel-native.md)
+Einschätzung: `quizduel-einschaetzung.md` (nicht im Repository) · Native später: `quizduel-native.md` (nicht im Repository)
