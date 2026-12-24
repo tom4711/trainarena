@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using TrainArena.Data;
 
 namespace TrainArena.Hosting;
@@ -8,13 +10,17 @@ internal static class TrainArenaApi
     /// <summary>Minimal APIs: <c>/health</c>, <c>/api/quizzes</c>, quiz tags and <c>/api/shutdown</c>.</summary>
     public static WebApplication MapTrainArenaApi(this WebApplication app, string browserUrl, string dataRoot)
     {
-        app.MapGet("/health", () => Results.Ok(new
+        // 503 when the database is unreachable; the body also tells the pages which version is running.
+        app.MapHealthChecks("/health", new HealthCheckOptions
         {
-            status = "ok",
-            app = "TrainArena",
-            version = AppVersion.Display,
-            url = browserUrl,
-        })).AllowAnonymous();
+            ResponseWriter = (http, report) => http.Response.WriteAsJsonAsync(new
+            {
+                status = report.Status == HealthStatus.Healthy ? "ok" : "unhealthy",
+                app = "TrainArena",
+                version = AppVersion.Display,
+                url = browserUrl,
+            }),
+        }).AllowAnonymous();
 
         var api = app.MapGroup("/api").RequireAuthorization(AdminPolicy.Name);
         api.MapGet("/quizzes", async (AppDbContext db) =>

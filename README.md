@@ -73,6 +73,13 @@ Quizzes liegen in SQLite (`trainarena.db` neben der App, EF Core). Beim ersten S
 dotnet test TrainArena.sln
 ```
 
+Browser-Test (Playwright, Chromium): spielt eine normale Runde, ein Async-Rennen und eine Prüfung durch und startet die App dafür selbst.
+
+```bash
+cd tests/e2e && npm ci && npx playwright install chromium
+npm test
+```
+
 ### Import CSV / JSON, Export und Duplizieren
 
 Im Editor unter einem Quiz: **Import CSV / JSON**. In der Quiz-Liste lädt **Exportieren** ein Quiz als JSON-Quiz-Pack herunter (inkl. Bilder, Erklärungen, Tags und Punkte — genau das Import-Format, also zum Teilen mit anderen Ausbildern oder als Backup). **Duplizieren** legt eine vollständige Kopie „… (Kopie)“ an. Beispiele: [`docs/quizzes/`](docs/quizzes/).
@@ -185,8 +192,10 @@ Persistenz:
 
 | Volume | Inhalt |
 |--------|--------|
-| `trainarena-data` | SQLite (`TRAINARENA_DB=/data/trainarena.db`) |
+| `trainarena-data` | SQLite (`TRAINARENA_DB=/data/trainarena.db`) und Schlüssel für Editor-Formulare (`TRAINARENA_KEYS=/data/keys`) |
 | `trainarena-uploads` | Fragebilder unter `/app/wwwroot/uploads` |
+
+`docker compose ps` zeigt „healthy“, sobald App und Datenbank erreichbar sind (`/health`).
 
 Stoppen: `docker compose down` (Volumes bleiben). Volumes mit löschen: `docker compose down -v`.
 
@@ -255,7 +264,7 @@ dotnet ef migrations add <Name> --project src/TrainArena --output-dir Data/Migra
 | Workflow | Trigger | Inhalt |
 |----------|---------|--------|
 | **CI** (`.github/workflows/ci.yml`) | PR + Push `main` | `dotnet restore` / `build` / `test` |
-| **CI** Docker-Job | nur Push `main` | `docker build` mit MinVer-Version (Smoke, kein Registry-Push) |
+| **CI** Docker-Job | PR + Push `main` | Image mit MinVer-Version bauen, per Compose starten, `/health` prüfen und den Browser-Test (`tests/e2e`) dagegen laufen lassen (kein Registry-Push) |
 | **Release** (`.github/workflows/release.yml`) | Tag `v*` (oder manuell) | self-contained Publish; macOS auf `macos-15` mit Developer-ID-Signatur + Notary (siehe `docs/MACOS_SIGNING.md`) |
 
 ### Versionierung

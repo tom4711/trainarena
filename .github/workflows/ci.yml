@@ -53,10 +53,8 @@ jobs:
           cat coverage/report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
 
   docker:
-    name: Docker build
-    if: github.event_name == 'push'
+    name: Docker and browser test
     runs-on: ubuntu-latest
-    needs: test
     steps:
       - uses: actions/checkout@v7
         with:
@@ -77,4 +75,34 @@ jobs:
           echo "MinVer Version=$ver"
 
       - name: Build image
-        run: docker build --build-arg APP_VERSION="${{ steps.ver.outputs.version }}" -t trainarena:ci .
+        run: docker build --build-arg APP_VERSION="${{ steps.ver.outputs.version }}" -t trainarena:local .
+
+      # --wait fails unless the health check (app and database) turns healthy.
+      - name: Start container
+        run: docker compose up --detach --no-build --wait --wait-timeout 90
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Browser test
+        working-directory: tests/e2e
+        env:
+          TRAINARENA_URL: http://localhost:5175
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+          npm test
+
+      - name: Upload traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces
+          path: tests/e2e/test-results
+          if-no-files-found: ignore
+
+      - name: Container log
+        if: failure()
+        run: docker compose logs --no-color
