@@ -471,13 +471,7 @@ public sealed class GameSession
     {
         ArgumentNullException.ThrowIfNull(question);
         var n = question.Options.Length;
-        var (min, max) = question.Kind switch
-        {
-            QuestionKind.WordCloud => (0, 0),
-            QuestionKind.Text => (1, 6), // accepted answers
-            _ => (2, 6),
-        };
-        if (n < min || n > max)
+        if (n < question.Traits.MinOptions || n > question.Traits.MaxOptions)
         {
             return GameError.OptionsRange;
         }

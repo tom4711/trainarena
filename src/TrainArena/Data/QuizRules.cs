@@ -18,6 +18,7 @@ public static class QuizRules
     public const int MaxTitleLength = 200;
     public const int MaxQuestionTextLength = 1000;
     public const int MaxOptionLength = 400;
+    public const int MaxTypedAnswerLength = Game.PlayerAnswer.MaxTextLength;
     public const int MaxTagsLength = 400;
     public const int MaxExplanationLength = 2000;
 
@@ -99,86 +100,66 @@ public static class QuizRules
 
         ArgumentNullException.ThrowIfNull(options);
 
-        if (kind == QuestionDisplayKind.WordCloud)
+        var type = QuestionTypes.For(kind);
+        if (!type.HasOptions)
         {
             return null; // free words, nothing to configure
         }
 
-        for (var i = 0; i < options.Count; i++)
+        if (options.Any(string.IsNullOrWhiteSpace))
         {
-            if (string.IsNullOrWhiteSpace(options[i]))
-            {
-                return "Antwortoptionen dürfen keine Lücken haben.";
-            }
+            return "Antwortoptionen dürfen keine Lücken haben.";
         }
 
-        if (kind == QuestionDisplayKind.Text)
+        if (options.Count < type.MinOptions)
         {
-            if (options.Count == 0)
-            {
-                return "Mindestens eine richtige Antwort eintragen.";
-            }
-
-            if (options.Count > MaxOptions)
-            {
-                return "Maximal sechs richtige Antworten erlaubt.";
-            }
-
-            return options.Any(o => o.Length > Game.PlayerAnswer.MaxTextLength)
-                ? $"Eine Antwort darf höchstens {Game.PlayerAnswer.MaxTextLength} Zeichen haben."
-                : null;
+            return type.TooFewOptions;
         }
 
-        if (options.Count < MinOptions)
+        if (options.Count > type.MaxOptions)
         {
-            return "Mindestens zwei Antwortoptionen sind Pflicht.";
+            return type.TooManyOptions;
         }
 
-        if (options.Count > MaxOptions)
+        if (options.Any(o => LengthOf(o) > type.MaxOptionLength))
         {
-            return "Maximal sechs Antwortoptionen erlaubt.";
+            return type.OptionTooLong;
         }
 
-        if (options.Any(o => LengthOf(o) > MaxOptionLength))
+        if (type.FixedOptions is { } labels && !options.SequenceEqual(labels))
         {
-            return $"Eine Antwortoption darf höchstens {MaxOptionLength} Zeichen haben.";
+            return FixedOptionsMessage(type);
         }
 
-        if (kind == QuestionDisplayKind.TrueFalse && options.Count != 2)
+        return type.Solution switch
         {
-            return "Wahr/Falsch erlaubt genau zwei Optionen.";
-        }
+            SolutionKind.OneOption when !IsOption(correctIndex) =>
+                "Genau eine richtige Antwort innerhalb der Optionen wählen.",
+            SolutionKind.SeveralOptions when correctIndexes is not { Count: > 0 } || !correctIndexes.All(IsOption) =>
+                "Mindestens eine richtige Antwort innerhalb der Optionen wählen.",
+            _ => null,
+        };
 
-        if (kind == QuestionDisplayKind.TrueFalse
-            && (options[0] != TrueLabel || options[1] != FalseLabel))
+        bool IsOption(int index) => index >= 0 && index < options.Count;
+    }
+
+    public static string FixedOptionsMessage(QuestionTypeDefinition type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        return $"{type.DisplayName} erfordert die Optionen {string.Join(" und ", type.FixedOptions ?? [])}.";
+    }
+
+    /// <summary>Indexes of the right options: one, several, all (their order or every accepted answer) or none.</summary>
+    public static IReadOnlyList<int> CorrectOptions(Question q)
+    {
+        ArgumentNullException.ThrowIfNull(q);
+        return QuestionTypes.For(q.DisplayKind).Solution switch
         {
-            return "Wahr/Falsch erfordert die Optionen Wahr und Falsch.";
-        }
-
-        if (kind == QuestionDisplayKind.Poll)
-        {
-            return null; // no right answer
-        }
-
-        if (kind == QuestionDisplayKind.Ordering)
-        {
-            return options.Count < 3 ? "Sortieren braucht 3 bis 6 Begriffe." : null;
-        }
-
-        if (kind == QuestionDisplayKind.MultiSelect)
-        {
-            var set = correctIndexes ?? [];
-            return set.Count == 0 || set.Any(i => i < 0 || i >= options.Count)
-                ? "Mindestens eine richtige Antwort innerhalb der Optionen wählen."
-                : null;
-        }
-
-        if (correctIndex < 0 || correctIndex >= options.Count)
-        {
-            return "Genau eine richtige Antwort innerhalb der Optionen wählen.";
-        }
-
-        return null;
+            SolutionKind.OneOption => [q.CorrectIndex],
+            SolutionKind.SeveralOptions => ParseIndexes(q.CorrectIndexes),
+            SolutionKind.AllOptions => [.. Enumerable.Range(0, GetFilledOptions(q).Count)],
+            _ => [],
+        };
     }
 
     /// <summary>Storage form of a set of option indexes: sorted, distinct, comma-separated.</summary>
@@ -238,5 +219,4 @@ public static class QuizRules
         q.Option4 = slots[4];
         q.Option5 = slots[5];
     }
-
 }

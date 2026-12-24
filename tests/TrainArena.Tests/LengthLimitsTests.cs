@@ -33,7 +33,7 @@ public class LengthLimitsTests
     {
         var csv = $"Question,OptionA,OptionB,OptionC,OptionD,Correct\n{Chars(1001)},1,2,,,A\nKurz?,1,2,,,A\nLang?,{Chars(401)},2,,,A";
         var result = QuizImport.Parse(csv);
-        Assert.Equal("Kurz?", Assert.Single(result.Questions).Text);
+        Assert.Equal("Kurz?", Assert.Single(result.Questions).Draft.Text);
         Assert.Collection(result.Errors,
             e => Assert.StartsWith("Zeile 2: Fragetext darf höchstens 1000", e, StringComparison.Ordinal),
             e => Assert.StartsWith("Zeile 4: Eine Antwortoption darf höchstens 400", e, StringComparison.Ordinal));

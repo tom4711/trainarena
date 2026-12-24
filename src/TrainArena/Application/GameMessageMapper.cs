@@ -159,11 +159,12 @@ public static class GameMessageMapper
 
     private static string ToWire(QuestionKind kind) => kind switch
     {
+        QuestionKind.Single => QuestionKinds.Single,
         QuestionKind.MultiSelect => QuestionKinds.MultiSelect,
         QuestionKind.Ordering => QuestionKinds.Ordering,
         QuestionKind.Text => QuestionKinds.Text,
         QuestionKind.Poll => QuestionKinds.Poll,
         QuestionKind.WordCloud => QuestionKinds.WordCloud,
-        _ => QuestionKinds.Single,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Fragetyp ohne Namen im Protokoll."),
     };
 }

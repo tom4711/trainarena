@@ -1,6 +1,5 @@
 using System.Text.Json;
 using TrainArena.Data;
-using TrainArena.Data.Entities;
 using TrainArena.Images;
 
 namespace TrainArena.Import;
@@ -66,50 +65,29 @@ public static class QuizJsonImport
                 continue;
             }
 
-            var text = raw.Text?.Trim() ?? "";
-            if (string.IsNullOrWhiteSpace(text))
+            if (string.IsNullOrWhiteSpace(raw.Text))
             {
                 errors.Add($"{label}: Fragetext fehlt — übersprungen.");
                 continue;
             }
 
-            var kind = ParseKind(raw.DisplayKind);
-            List<string> options;
-            if (kind == QuestionDisplayKind.TrueFalse)
+            var input = new QuestionInput(
+                raw.Text,
+                raw.DisplayKind,
+                raw.Options ?? [],
+                raw.CorrectIndex,
+                raw.TimeLimitSeconds,
+                raw.Explanation,
+                QuestionTags.NormalizeStorage(raw.Tags),
+                raw.Points,
+                raw.CorrectIndexes,
+                raw.IgnoreCase ?? false);
+            if (!QuestionDraft.TryCreate(input, out var draft, out var error))
             {
-                options = [QuizRules.TrueLabel, QuizRules.FalseLabel];
-            }
-            else if (kind == QuestionDisplayKind.WordCloud)
-            {
-                options = [];
-            }
-            else
-            {
-                options = QuizRules.CollectOptions(raw.Options ?? []);
-                if (options.Any(string.IsNullOrEmpty))
-                {
-                    errors.Add($"{label}: Antwortoptionen dürfen keine Lücken haben — übersprungen.");
-                    continue;
-                }
-            }
-
-            var correctIndexes = kind == QuestionDisplayKind.MultiSelect
-                ? (raw.CorrectIndexes ?? []).Distinct().Order().ToList()
-                : null;
-            var correctIndex = kind is QuestionDisplayKind.Ordering or QuestionDisplayKind.Text
-                    or QuestionDisplayKind.Poll or QuestionDisplayKind.WordCloud
-                ? 0
-                : correctIndexes is { Count: > 0 } ? correctIndexes[0] : raw.CorrectIndex;
-            var tagStorage = QuestionTags.NormalizeStorage(raw.Tags);
-            var validation = QuizRules.ValidateQuestion(text, options, correctIndex, kind, correctIndexes)
-                ?? QuizRules.ValidateTags(tagStorage);
-            if (validation is not null)
-            {
-                errors.Add($"{label}: {validation} — übersprungen.");
+                errors.Add($"{label}: {error} — übersprungen.");
                 continue;
             }
 
-            var seconds = QuizRules.NormalizeTimeLimit(raw.TimeLimitSeconds);
             ImportedImage? image = null;
             if (raw.Image is not null)
             {
@@ -123,25 +101,7 @@ public static class QuizJsonImport
                 image = img;
             }
 
-            var explanation = QuizRules.NormalizeExplanation(raw.Explanation);
-
-            var tags = raw.Tags is { Count: > 0 }
-                ? QuestionTags.Parse(tagStorage)
-                : null;
-            var points = QuizRules.NormalizePoints(raw.Points);
-
-            questions.Add(new ImportedQuestion(
-                text,
-                options,
-                correctIndex,
-                seconds,
-                kind,
-                image,
-                explanation,
-                tags,
-                points,
-                correctIndexes,
-                raw.IgnoreCase ?? false));
+            questions.Add(new ImportedQuestion(draft, image));
         }
 
         if (questions.Count == 0 && errors.Count == 0)
@@ -150,26 +110,6 @@ public static class QuizJsonImport
         }
 
         return new QuizImportResult(questions, errors);
-    }
-
-    /// <summary>Question type from a JSON <c>displayKind</c> or CSV <c>Typ</c> value; unknown → multiple choice.</summary>
-    internal static QuestionDisplayKind ParseKind(string? raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return QuestionDisplayKind.Mc;
-        }
-
-        return raw.Trim().ToLowerInvariant() switch
-        {
-            "truefalse" or "true_false" or "tf" or "wahrfalsch" or "wahr_falsch" => QuestionDisplayKind.TrueFalse,
-            "multi" or "multiselect" or "multi_select" or "mehrfachauswahl" => QuestionDisplayKind.MultiSelect,
-            "order" or "ordering" or "sort" or "sortieren" or "reihenfolge" => QuestionDisplayKind.Ordering,
-            "text" or "code" or "codeoutput" or "code_output" or "freitext" => QuestionDisplayKind.Text,
-            "poll" or "umfrage" => QuestionDisplayKind.Poll,
-            "wordcloud" or "word_cloud" or "wortwolke" => QuestionDisplayKind.WordCloud,
-            _ => QuestionDisplayKind.Mc,
-        };
     }
 
     private static (ImportedImage? Image, string? Error) DecodeImage(QuizJsonImage raw, string label)

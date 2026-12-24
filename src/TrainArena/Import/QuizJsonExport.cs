@@ -55,30 +55,20 @@ public static class QuizJsonExport
     {
         var image = q.ImagePath is null ? null : readImage(q.ImagePath);
         var tags = QuestionTags.Parse(q.Tags);
+        var type = QuestionTypes.For(q.DisplayKind);
         return new ExportedQuestion(
             q.Text,
-            KindName(q.DisplayKind),
-            q.DisplayKind is QuestionDisplayKind.TrueFalse or QuestionDisplayKind.WordCloud ? null : QuizRules.GetFilledOptions(q),
-            q.DisplayKind is QuestionDisplayKind.Mc or QuestionDisplayKind.TrueFalse ? q.CorrectIndex : null,
-            q.DisplayKind == QuestionDisplayKind.MultiSelect ? QuizRules.ParseIndexes(q.CorrectIndexes) : null,
+            type.JsonName,
+            type.HasOptions && type.FixedOptions is null ? QuizRules.GetFilledOptions(q) : null,
+            type.Solution == SolutionKind.OneOption ? q.CorrectIndex : null,
+            type.Solution == SolutionKind.SeveralOptions ? QuizRules.ParseIndexes(q.CorrectIndexes) : null,
             q.TimeLimitSeconds,
             q.Explanation,
             tags.Count > 0 ? tags : null,
             q.Points > 0 ? q.Points : null,
             image is null ? null : new ExportedImage(image.FileName, image.ContentType, Convert.ToBase64String(image.Bytes)),
-            q.DisplayKind == QuestionDisplayKind.Text && q.IgnoreCase ? true : null);
+            type.HasIgnoreCase && q.IgnoreCase ? true : null);
     }
-
-    internal static string KindName(QuestionDisplayKind kind) => kind switch
-    {
-        QuestionDisplayKind.TrueFalse => "trueFalse",
-        QuestionDisplayKind.MultiSelect => "multi",
-        QuestionDisplayKind.Ordering => "order",
-        QuestionDisplayKind.Text => "text",
-        QuestionDisplayKind.Poll => "poll",
-        QuestionDisplayKind.WordCloud => "wordcloud",
-        _ => "mc",
-    };
 
     private sealed record ExportedQuestion(
         string Text,

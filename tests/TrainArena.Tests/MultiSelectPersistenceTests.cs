@@ -78,11 +78,13 @@ public class MultiSelectRulesTests
               { "text": "Leer?", "displayKind": "mehrfachauswahl", "options": ["a", "b"], "correctIndexes": [] }
             ] }
             """);
-        var q = Assert.Single(result.Questions);
+        var q = Assert.Single(result.Questions).Draft;
         Assert.Equal(QuestionDisplayKind.MultiSelect, q.DisplayKind);
         Assert.Equal([0, 2], q.CorrectIndexes);
         Assert.Single(result.Errors);
-        Assert.Equal("0,2", QuizImport.ToEntity(q, Guid.NewGuid(), 0).CorrectIndexes);
+        var stored = new Question();
+        q.ApplyTo(stored);
+        Assert.Equal("0,2", stored.CorrectIndexes);
     }
 
     [Fact]
@@ -94,10 +96,10 @@ public class MultiSelectRulesTests
             Eins?,a,b,c,d,B,
             """);
         Assert.Empty(result.Errors);
-        Assert.Equal(QuestionDisplayKind.MultiSelect, result.Questions[0].DisplayKind);
-        Assert.Equal([0, 2], result.Questions[0].CorrectIndexes);
-        Assert.Equal(QuestionDisplayKind.Mc, result.Questions[1].DisplayKind);
-        Assert.Equal(1, result.Questions[1].CorrectIndex);
+        Assert.Equal(QuestionDisplayKind.MultiSelect, result.Questions[0].Draft.DisplayKind);
+        Assert.Equal([0, 2], result.Questions[0].Draft.CorrectIndexes);
+        Assert.Equal(QuestionDisplayKind.Mc, result.Questions[1].Draft.DisplayKind);
+        Assert.Equal(1, result.Questions[1].Draft.CorrectIndex);
     }
 
     [Fact]
@@ -107,7 +109,7 @@ public class MultiSelectRulesTests
             Question,Answer 1,Answer 2,Answer 3,Answer 4,Correct answer(s),Time limit
             Kahoot?,a,b,c,d,"2,3",20
             """);
-        var q = Assert.Single(result.Questions);
+        var q = Assert.Single(result.Questions).Draft;
         Assert.Equal(QuestionDisplayKind.Mc, q.DisplayKind);
         Assert.Equal(1, q.CorrectIndex);
     }

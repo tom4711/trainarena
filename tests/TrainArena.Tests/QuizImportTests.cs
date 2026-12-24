@@ -16,8 +16,8 @@ public class QuizImportTests
 
         Assert.Empty(result.Errors);
         Assert.Equal(16, result.Questions.Count);
-        Assert.Contains(result.Questions, q => q.Options[0] == "int");
-        Assert.Contains(result.Questions, q => q.Options.Contains("foreach"));
+        Assert.Contains(result.Questions, q => q.Draft.Options[0] == "int");
+        Assert.Contains(result.Questions, q => q.Draft.Options.Contains("foreach"));
     }
 
     [Fact]
@@ -33,12 +33,12 @@ public class QuizImportTests
 
         Assert.Empty(result.Errors);
         Assert.Equal(2, result.Questions.Count);
-        Assert.Equal("Wie viele Bundesländer?", result.Questions[0].Text);
-        Assert.Equal("16", result.Questions[0].Options[2]);
-        Assert.Equal(2, result.Questions[0].CorrectIndex);
-        Assert.Equal(20, result.Questions[0].TimeLimitSeconds);
-        Assert.Equal(0, result.Questions[1].CorrectIndex);
-        Assert.Equal(25, result.Questions[1].TimeLimitSeconds);
+        Assert.Equal("Wie viele Bundesländer?", result.Questions[0].Draft.Text);
+        Assert.Equal("16", result.Questions[0].Draft.Options[2]);
+        Assert.Equal(2, result.Questions[0].Draft.CorrectIndex);
+        Assert.Equal(20, result.Questions[0].Draft.TimeLimitSeconds);
+        Assert.Equal(0, result.Questions[1].Draft.CorrectIndex);
+        Assert.Equal(25, result.Questions[1].Draft.TimeLimitSeconds);
     }
 
     [Fact]
@@ -54,8 +54,8 @@ public class QuizImportTests
         var result = QuizImport.Parse(csv);
 
         Assert.Single(result.Questions);
-        Assert.Equal("Gut", result.Questions[0].Text);
-        Assert.Equal(1, result.Questions[0].CorrectIndex);
+        Assert.Equal("Gut", result.Questions[0].Draft.Text);
+        Assert.Equal(1, result.Questions[0].Draft.CorrectIndex);
         Assert.True(result.Errors.Count >= 2);
     }
 
@@ -72,11 +72,11 @@ public class QuizImportTests
 
         Assert.Empty(result.Errors);
         Assert.Equal(2, result.Questions.Count);
-        Assert.Equal(["Ja", "Nein"], result.Questions[0].Options);
-        Assert.Equal(0, result.Questions[0].CorrectIndex);
-        Assert.Equal(15, result.Questions[0].TimeLimitSeconds);
-        Assert.Equal(6, result.Questions[1].Options.Count);
-        Assert.Equal(5, result.Questions[1].CorrectIndex);
+        Assert.Equal(["Ja", "Nein"], result.Questions[0].Draft.Options);
+        Assert.Equal(0, result.Questions[0].Draft.CorrectIndex);
+        Assert.Equal(15, result.Questions[0].Draft.TimeLimitSeconds);
+        Assert.Equal(6, result.Questions[1].Draft.Options.Count);
+        Assert.Equal(5, result.Questions[1].Draft.CorrectIndex);
     }
 
     [Fact]
@@ -92,12 +92,12 @@ public class QuizImportTests
 
         Assert.Empty(result.Errors);
         Assert.Equal(2, result.Questions.Count);
-        Assert.Equal("Farbe der Ampel bei Stop?", result.Questions[0].Text);
-        Assert.Equal("Rot", result.Questions[0].Options[0]);
-        Assert.Equal(0, result.Questions[0].CorrectIndex);
-        Assert.Equal(20, result.Questions[0].TimeLimitSeconds);
-        Assert.Equal(1, result.Questions[1].CorrectIndex);
-        Assert.Equal(30, result.Questions[1].TimeLimitSeconds);
+        Assert.Equal("Farbe der Ampel bei Stop?", result.Questions[0].Draft.Text);
+        Assert.Equal("Rot", result.Questions[0].Draft.Options[0]);
+        Assert.Equal(0, result.Questions[0].Draft.CorrectIndex);
+        Assert.Equal(20, result.Questions[0].Draft.TimeLimitSeconds);
+        Assert.Equal(1, result.Questions[1].Draft.CorrectIndex);
+        Assert.Equal(30, result.Questions[1].Draft.TimeLimitSeconds);
     }
 
     [Fact]
@@ -112,8 +112,8 @@ public class QuizImportTests
 
         Assert.Empty(result.Errors);
         Assert.Single(result.Questions);
-        Assert.Equal(["Wahr", "Falsch"], result.Questions[0].Options);
-        Assert.Equal(0, result.Questions[0].CorrectIndex);
+        Assert.Equal(["Wahr", "Falsch"], result.Questions[0].Draft.Options);
+        Assert.Equal(0, result.Questions[0].Draft.CorrectIndex);
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public class QuizImportTests
         var result = QuizImport.Parse(csv);
 
         Assert.Single(result.Questions);
-        Assert.Equal(1, result.Questions[0].CorrectIndex);
+        Assert.Equal(1, result.Questions[0].Draft.CorrectIndex);
     }
 
     private static string FindRepoFile(string relativePath)

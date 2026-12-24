@@ -13,17 +13,6 @@
         ("Stern", "<path d=\"M12 2 L14.9 8.6 L22 9.3 L16.6 14 L18.2 21 L12 17.3 L5.8 21 L7.4 14 L2 9.3 L9.1 8.6 Z\"></path>"),
     };
 
-    private static readonly (QuestionDisplayKind Kind, string Label)[] Kinds =
-    {
-        (QuestionDisplayKind.Mc, "Multiple Choice"),
-        (QuestionDisplayKind.TrueFalse, "Wahr/Falsch"),
-        (QuestionDisplayKind.MultiSelect, "Mehrfachauswahl"),
-        (QuestionDisplayKind.Ordering, "Sortieren"),
-        (QuestionDisplayKind.Text, "Code-Output / Freitext"),
-        (QuestionDisplayKind.Poll, "Umfrage (ohne Punkte)"),
-        (QuestionDisplayKind.WordCloud, "Wortwolke (ohne Punkte)"),
-    };
-
     // Same shapes as wwwroot/js/shared.js (answerShape) so editor and live game match.
     private static string ShapeSvg(int index) =>
         $"<svg viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\" focusable=\"false\">{AnswerShapes[index].Path}</svg>";
@@ -121,9 +110,9 @@
                         <div class="q-form-meta">
                             <label>Fragetyp
                                 <select name="displayKind" id="edit-displayKind-@q.Id">
-                                    @foreach (var (kindValue, kindLabel) in Kinds)
+                                    @foreach (var type in QuestionTypes.All)
                                     {
-                                        <option value="@kindValue" selected="@(q.DisplayKind == kindValue)">@kindLabel</option>
+                                        <option value="@type.Kind" selected="@(q.DisplayKind == type.Kind)">@type.DisplayName</option>
                                     }
                                 </select>
                             </label>
@@ -239,37 +228,13 @@
                         <textarea id="q-preview-src-@q.Id" class="js-q-source" hidden readonly>@q.Text</textarea>
                         <div class="q-text q-card-preview" data-q-preview-for="q-preview-src-@q.Id"></div>
                     </div>
-                    @if (q.DisplayKind == QuestionDisplayKind.TrueFalse)
+                    var type = QuestionTypes.For(q.DisplayKind);
+                    @if (type.CardLabel is not null)
                     {
-                        <span class="badge-tf">Wahr/Falsch</span>
+                        <span class="badge-tf">@type.CardLabel@(type.HasIgnoreCase ? (q.IgnoreCase ? " · Groß/Klein egal" : " · exakt") : "")</span>
                     }
-                    else if (q.DisplayKind == QuestionDisplayKind.MultiSelect)
-                    {
-                        <span class="badge-tf">Mehrfachauswahl</span>
-                    }
-                    else if (q.DisplayKind == QuestionDisplayKind.Ordering)
-                    {
-                        <span class="badge-tf">Sortieren · richtige Reihenfolge</span>
-                    }
-                    else if (q.DisplayKind == QuestionDisplayKind.Text)
-                    {
-                        <span class="badge-tf">Code-Output · akzeptierte Antworten@(q.IgnoreCase ? " · Groß/Klein egal" : " · exakt")</span>
-                    }
-                    else if (q.DisplayKind == QuestionDisplayKind.Poll)
-                    {
-                        <span class="badge-tf">Umfrage · ohne Punkte</span>
-                    }
-                    else if (q.DisplayKind == QuestionDisplayKind.WordCloud)
-                    {
-                        <span class="badge-tf">Wortwolke · ohne Punkte</span>
-                    }
-                    var cardCorrect = q.DisplayKind switch
-                    {
-                        QuestionDisplayKind.MultiSelect => QuizRules.ParseIndexes(q.CorrectIndexes),
-                        QuestionDisplayKind.Ordering or QuestionDisplayKind.Poll or QuestionDisplayKind.WordCloud => Array.Empty<int>(),
-                        QuestionDisplayKind.Text => Enumerable.Range(0, filled.Count).ToArray(),
-                        _ => new[] { q.CorrectIndex },
-                    };
+                    // Ordering: every line belongs to the solution, so none is highlighted.
+                    var cardCorrect = q.DisplayKind == QuestionDisplayKind.Ordering ? [] : QuizRules.CorrectOptions(q);
                     @if (!string.IsNullOrEmpty(q.ImagePath))
                     {
                         <img class="q-thumb" src="@q.ImagePath" alt="" />
@@ -324,9 +289,9 @@
             <div class="q-form-meta">
                 <label>Fragetyp
                     <select name="displayKind" id="displayKind">
-                        @foreach (var (kindValue, kindLabel) in Kinds)
+                        @foreach (var type in QuestionTypes.All)
                         {
-                            <option value="@kindValue">@kindLabel</option>
+                            <option value="@type.Kind">@type.DisplayName</option>
                         }
                     </select>
                 </label>

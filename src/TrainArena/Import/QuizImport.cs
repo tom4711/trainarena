@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using TrainArena.Data;
-using TrainArena.Data.Entities;
 
 namespace TrainArena.Import;
 
@@ -11,18 +10,7 @@ public sealed record QuizImportResult(
 
 public sealed record ImportedImage(byte[] Bytes);
 
-public sealed record ImportedQuestion(
-    string Text,
-    IReadOnlyList<string> Options,
-    int CorrectIndex,
-    int TimeLimitSeconds,
-    QuestionDisplayKind DisplayKind = QuestionDisplayKind.Mc,
-    ImportedImage? Image = null,
-    string? Explanation = null,
-    IReadOnlyList<string>? Tags = null,
-    int Points = 0,
-    IReadOnlyList<int>? CorrectIndexes = null,
-    bool IgnoreCase = false);
+public sealed record ImportedQuestion(QuestionDraft Draft, ImportedImage? Image = null);
 
 /// <summary>
 /// Parses TrainArena CSV / Kahoot CSV or JSON quiz packs into questions.
@@ -30,6 +18,9 @@ public sealed record ImportedQuestion(
 public static class QuizImport
 {
     private static readonly char[] CsvDelimiters = [',', ';', '\t'];
+
+    /// <summary>Columns A–D must exist, E and F are optional.</summary>
+    private const int RequiredOptionColumns = 4;
 
     /// <summary>
     /// Text of an uploaded file: byte order mark if present, else UTF-8, else Windows-1252
@@ -110,91 +101,41 @@ public static class QuizImport
             }
 
             var text = Get(cells, map.Question);
-            var o0 = Get(cells, map.Option0);
-            var o1 = Get(cells, map.Option1);
-            var o2 = Get(cells, map.Option2);
-            var o3 = Get(cells, map.Option3);
-            var o4 = map.Option4 is int eIdx ? Get(cells, eIdx) : "";
-            var o5 = map.Option5 is int fIdx ? Get(cells, fIdx) : "";
-            var correctRaw = Get(cells, map.Correct);
-            var timeRaw = map.TimeLimit is int tIdx ? Get(cells, tIdx) : "";
-            var kind = map.Type is int kIdx ? QuizJsonImport.ParseKind(Get(cells, kIdx)) : QuestionDisplayKind.Mc;
-
             if (string.IsNullOrWhiteSpace(text))
             {
                 errors.Add($"Zeile {rowNumber}: ungültig oder unvollständig — übersprungen.");
                 continue;
             }
 
-            var filled = QuizRules.CollectOptions([o0, o1, o2, o3, o4, o5]);
-            if (filled.Any(string.IsNullOrEmpty))
-            {
-                errors.Add($"Zeile {rowNumber}: Antwortoptionen dürfen keine Lücken haben. — übersprungen.");
-                continue;
-            }
-
-            List<int>? correctIndexes = null;
-            int correctIndex;
-            if (kind is QuestionDisplayKind.Ordering or QuestionDisplayKind.Text
-                or QuestionDisplayKind.Poll or QuestionDisplayKind.WordCloud)
-            {
-                // Ordering: the option order is the solution. Code output: all options are accepted
-                // answers. Poll / word cloud: no right answer.
-                correctIndex = 0;
-                if (kind == QuestionDisplayKind.WordCloud)
-                {
-                    filled = [];
-                }
-            }
-            else if (kind == QuestionDisplayKind.MultiSelect)
-            {
-                correctIndexes = [];
-                foreach (var token in SplitCorrect(correctRaw))
-                {
-                    if (!TryParseCorrect(token, map.CorrectIsOneBased, filled.Count, out var idx))
-                    {
-                        correctIndexes = null;
-                        break;
-                    }
-
-                    correctIndexes.Add(idx);
-                }
-
-                if (correctIndexes is null || correctIndexes.Count == 0)
-                {
-                    errors.Add($"Zeile {rowNumber}: korrekte Antwort ungültig — übersprungen.");
-                    continue;
-                }
-
-                correctIndexes = correctIndexes.Distinct().Order().ToList();
-                correctIndex = correctIndexes[0];
-            }
-            else if (!TryParseCorrect(correctRaw, map.CorrectIsOneBased, filled.Count, out correctIndex))
+            var type = QuestionTypes.Parse(Get(cells, map.Type));
+            var options = QuizRules.CollectOptions(map.Options.Select(column => Get(cells, column)));
+            if (!TryParseSolution(type, Get(cells, map.Correct), map.CorrectIsOneBased, options.Count, out var correct))
             {
                 errors.Add($"Zeile {rowNumber}: korrekte Antwort ungültig — übersprungen.");
                 continue;
             }
 
-            var validation = QuizRules.ValidateQuestion(text, filled, correctIndex, kind, correctIndexes);
-            if (validation is not null)
+            // The answer cell refers to the options in the file, so fixed options must match exactly.
+            if (type.FixedOptions is { } labels && !options.SequenceEqual(labels))
             {
-                errors.Add($"Zeile {rowNumber}: {validation} — übersprungen.");
+                errors.Add($"Zeile {rowNumber}: {QuizRules.FixedOptionsMessage(type)} — übersprungen.");
                 continue;
             }
 
-            int? rawSeconds = !string.IsNullOrWhiteSpace(timeRaw)
-                && int.TryParse(timeRaw.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
-                    ? parsed
-                    : null;
-            var seconds = QuizRules.NormalizeTimeLimit(rawSeconds);
+            var input = new QuestionInput(
+                text,
+                type.JsonName,
+                options,
+                correct.FirstOrDefault(),
+                ParseSeconds(Get(cells, map.TimeLimit)),
+                CorrectIndexes: correct);
+            if (!QuestionDraft.TryCreate(input, out var draft, out var error))
+            {
+                errors.Add($"Zeile {rowNumber}: {error} — übersprungen.");
+                continue;
+            }
 
-            questions.Add(new ImportedQuestion(
-                text.Trim(),
-                filled,
-                correctIndex,
-                seconds,
-                kind,
-                CorrectIndexes: correctIndexes));
+            questions.Add(new ImportedQuestion(draft));
         }
 
         if (questions.Count == 0 && errors.Count == 0)
@@ -205,99 +146,41 @@ public static class QuizImport
         return new QuizImportResult(questions, errors);
     }
 
-    public static Question ToEntity(ImportedQuestion q, Guid quizId, int sortOrder, string? imagePath = null)
-    {
-        var entity = new Question
-        {
-            Id = Guid.NewGuid(),
-            QuizId = quizId,
-            Text = q.Text,
-            CorrectIndex = q.CorrectIndex,
-            TimeLimitSeconds = QuizRules.NormalizeTimeLimit(q.TimeLimitSeconds),
-            SortOrder = sortOrder,
-            DisplayKind = q.DisplayKind,
-            ImagePath = imagePath,
-            Explanation = QuizRules.NormalizeExplanation(q.Explanation),
-            Tags = QuestionTags.NormalizeStorage(q.Tags),
-            Points = QuizRules.NormalizePoints(q.Points),
-            IgnoreCase = q.DisplayKind == QuestionDisplayKind.Text && q.IgnoreCase,
-            CorrectIndexes = q.DisplayKind == QuestionDisplayKind.MultiSelect && q.CorrectIndexes is { Count: > 0 }
-                ? QuizRules.FormatIndexes(q.CorrectIndexes)
-                : null,
-        };
-        if (string.IsNullOrEmpty(entity.Tags))
-        {
-            entity.Tags = null;
-        }
-
-        QuizRules.ApplyOptions(entity, q.Options);
-        return entity;
-    }
-
+    /// <summary>Column numbers; -1 where the file has no such column.</summary>
     private sealed record ColumnMap(
         int Question,
-        int Option0,
-        int Option1,
-        int Option2,
-        int Option3,
-        int? Option4,
-        int? Option5,
+        IReadOnlyList<int> Options,
         int Correct,
-        int? TimeLimit,
-        bool CorrectIsOneBased,
-        int? Type = null);
+        int TimeLimit,
+        int Type,
+        bool CorrectIsOneBased);
 
     private static ColumnMap? BuildColumnMap(IReadOnlyList<string> header)
     {
         var norm = header.Select(NormalizeHeader).ToList();
 
         // TrainArena: Question, OptionA..D, Correct, TimeLimitSeconds?
-        var q = IndexOfAny(norm, "question", "frage", "fragetext");
-        var a = IndexOfAny(norm, "optiona", "option0", "a");
-        var b = IndexOfAny(norm, "optionb", "option1", "b");
-        var c = IndexOfAny(norm, "optionc", "option2", "c");
-        var d = IndexOfAny(norm, "optiond", "option3", "d");
-        var e = IndexOfAny(norm, "optione", "option4", "e");
-        var f = IndexOfAny(norm, "optionf", "option5", "f");
-        var correct = IndexOfAny(norm, "correct", "correctindex", "richtig", "richtigeantwort");
-        var time = IndexOfAny(norm, "timelimitseconds", "timelimit", "zeit", "zeitlimit");
-        var type = IndexOfAny(norm, "typ", "type", "fragetyp", "displaykind");
+        return Map(
+                IndexOfAny(norm, "question", "frage", "fragetext"),
+                [.. Enumerable.Range(0, QuizRules.MaxOptions).Select(i =>
+                    IndexOfAny(norm, $"option{(char)('a' + i)}", $"option{i}", $"{(char)('a' + i)}"))],
+                IndexOfAny(norm, "correct", "correctindex", "richtig", "richtigeantwort"),
+                IndexOfAny(norm, "timelimitseconds", "timelimit", "zeit", "zeitlimit"),
+                IndexOfAny(norm, "typ", "type", "fragetyp", "displaykind"),
+                correctIsOneBased: false)
+            // Kahoot-like: Question, Answer 1..4, Correct answer(s), Time limit
+            ?? Map(
+                IndexOfAny(norm, "question"),
+                [.. Enumerable.Range(1, QuizRules.MaxOptions).Select(i => IndexOfAny(norm, $"answer{i}"))],
+                IndexOfAny(norm, "correctanswers", "correctanswer"),
+                IndexOfAny(norm, "timelimit"),
+                type: -1,
+                correctIsOneBased: true);
 
-        if (q >= 0 && a >= 0 && b >= 0 && c >= 0 && d >= 0 && correct >= 0)
-        {
-            return new ColumnMap(
-                q, a, b, c, d,
-                e >= 0 ? e : null,
-                f >= 0 ? f : null,
-                correct,
-                time >= 0 ? time : null,
-                CorrectIsOneBased: false,
-                type >= 0 ? type : null);
-        }
-
-        // Kahoot-like: Question, Answer 1..4, Correct answer(s), Time limit
-        q = IndexOfAny(norm, "question");
-        a = IndexOfAny(norm, "answer1");
-        b = IndexOfAny(norm, "answer2");
-        c = IndexOfAny(norm, "answer3");
-        d = IndexOfAny(norm, "answer4");
-        e = IndexOfAny(norm, "answer5");
-        f = IndexOfAny(norm, "answer6");
-        correct = IndexOfAny(norm, "correctanswers", "correctanswer");
-        time = IndexOfAny(norm, "timelimit");
-
-        if (q >= 0 && a >= 0 && b >= 0 && c >= 0 && d >= 0 && correct >= 0)
-        {
-            return new ColumnMap(
-                q, a, b, c, d,
-                e >= 0 ? e : null,
-                f >= 0 ? f : null,
-                correct,
-                time >= 0 ? time : null,
-                CorrectIsOneBased: true);
-        }
-
-        return null;
+        static ColumnMap? Map(int question, int[] options, int correct, int timeLimit, int type, bool correctIsOneBased) =>
+            question >= 0 && correct >= 0 && options.Take(RequiredOptionColumns).All(column => column >= 0)
+                ? new ColumnMap(question, options, correct, timeLimit, type, correctIsOneBased)
+                : null;
     }
 
     private static string NormalizeHeader(string value)
@@ -333,8 +216,34 @@ public static class QuizImport
     private static string Get(IReadOnlyList<string> cells, int index) =>
         index >= 0 && index < cells.Count ? cells[index] : "";
 
+    private static int? ParseSeconds(string raw) =>
+        int.TryParse(raw.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds) ? seconds : null;
+
+    /// <summary>Reads the right answer(s) as far as the type has one; false when the cell is not valid.</summary>
+    private static bool TryParseSolution(
+        QuestionTypeDefinition type, string raw, bool oneBased, int optionCount, out List<int> correct)
+    {
+        correct = [];
+        if (type.Solution is not (SolutionKind.OneOption or SolutionKind.SeveralOptions))
+        {
+            return true;
+        }
+
+        foreach (var token in type.Solution == SolutionKind.OneOption ? [raw] : SplitCorrect(raw))
+        {
+            if (!TryParseCorrect(token, oneBased, optionCount, out var index))
+            {
+                return false;
+            }
+
+            correct.Add(index);
+        }
+
+        return correct.Count > 0;
+    }
+
     private static string[] SplitCorrect(string raw) =>
-        (raw ?? "").Split([';', ',', '|', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        raw.Split([';', ',', '|', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private static bool TryParseCorrect(string raw, bool oneBased, int optionCount, out int index)
     {
@@ -347,8 +256,7 @@ public static class QuizImport
         raw = raw.Trim();
 
         // Take first token if Kahoot lists multiple: "1" or "1;2"
-        var token = raw.Split([';', ',', '|', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .FirstOrDefault() ?? raw;
+        var token = SplitCorrect(raw).FirstOrDefault() ?? raw;
 
         if (token.Length == 1 && char.IsLetter(token[0]))
         {

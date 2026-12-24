@@ -20,7 +20,7 @@ public class CsvFormatTests
             string.Join(d, "Frage?", "a", "b", "c", "d", "B"));
         var result = QuizImport.Parse(csv);
         Assert.Empty(result.Errors);
-        Assert.Equal(1, Assert.Single(result.Questions).CorrectIndex);
+        Assert.Equal(1, Assert.Single(result.Questions).Draft.CorrectIndex);
     }
 
     [Fact]
@@ -28,7 +28,7 @@ public class CsvFormatTests
     {
         var result = QuizImport.Parse("sep=;\r\nQuestion;OptionA;OptionB;OptionC;OptionD;Correct;Typ\r\nA, B oder C?;1,5;2,5;3;4;\"A;C\";multi\r\n");
         Assert.Empty(result.Errors);
-        var q = Assert.Single(result.Questions);
+        var q = Assert.Single(result.Questions).Draft;
         Assert.Equal("A, B oder C?", q.Text);
         Assert.Equal("1,5", q.Options[0]);
         Assert.Equal([0, 2], q.CorrectIndexes!);
@@ -38,7 +38,7 @@ public class CsvFormatTests
     public void Parse_LineBreakInQuotedCell_KeepsTextAndLineNumbers()
     {
         var result = QuizImport.Parse("Question,OptionA,OptionB,OptionC,OptionD,Correct\r\n\"Was gibt\r\n\"\"x\"\" aus?\",a,b,c,d,A\r\nKaputt,a,b,c,d,Z\r\n");
-        Assert.Equal("Was gibt\n\"x\" aus?", Assert.Single(result.Questions).Text);
+        Assert.Equal("Was gibt\n\"x\" aus?", Assert.Single(result.Questions).Draft.Text);
         Assert.StartsWith("Zeile 4:", Assert.Single(result.Errors), StringComparison.Ordinal);
     }
 
@@ -46,7 +46,7 @@ public class CsvFormatTests
     public void Parse_UnclosedQuote_SkipsOnlyThatLine()
     {
         var result = QuizImport.Parse("Question,OptionA,OptionB,OptionC,OptionD,Correct\n\"Offen,a,b,c,d,A\n24\" Monitor?,a,b,c,d,A\n");
-        Assert.Equal("24\" Monitor?", Assert.Single(result.Questions).Text);
+        Assert.Equal("24\" Monitor?", Assert.Single(result.Questions).Draft.Text);
         Assert.StartsWith("Zeile 2:", Assert.Single(result.Errors), StringComparison.Ordinal);
     }
 

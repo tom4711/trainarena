@@ -50,7 +50,7 @@ public class OrderingRulesTests
               { "text": "Zu kurz", "displayKind": "sortieren", "options": ["a", "b"] }
             ] }
             """);
-        var q = Assert.Single(result.Questions);
+        var q = Assert.Single(result.Questions).Draft;
         Assert.Equal(QuestionDisplayKind.Ordering, q.DisplayKind);
         Assert.Equal(0, q.CorrectIndex);
         Assert.Single(result.Errors);
@@ -64,7 +64,7 @@ public class OrderingRulesTests
             OSI?,Bit,Sicherung,Vermittlung,Transport,,reihenfolge
             """);
         Assert.Empty(result.Errors);
-        var q = Assert.Single(result.Questions);
+        var q = Assert.Single(result.Questions).Draft;
         Assert.Equal(QuestionDisplayKind.Ordering, q.DisplayKind);
         Assert.Equal(4, q.Options.Count);
     }

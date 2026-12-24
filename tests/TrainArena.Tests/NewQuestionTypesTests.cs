@@ -228,9 +228,9 @@ public class NewQuestionTypesTests
         Assert.Empty(result.Errors);
         Assert.Equal(
             [QuestionDisplayKind.Text, QuestionDisplayKind.Poll, QuestionDisplayKind.WordCloud],
-            result.Questions.Select(q => q.DisplayKind));
-        Assert.True(result.Questions[0].IgnoreCase);
-        Assert.Empty(result.Questions[2].Options);
+            result.Questions.Select(q => q.Draft.DisplayKind));
+        Assert.True(result.Questions[0].Draft.IgnoreCase);
+        Assert.Empty(result.Questions[2].Draft.Options);
     }
 
     [Fact]

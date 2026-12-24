@@ -6,19 +6,6 @@ using TrainArena.Import;
 
 namespace TrainArena.Application;
 
-/// <summary>Editor form fields for one question, as the host typed them.</summary>
-public sealed record QuestionInput(
-    string Text,
-    string? DisplayKind,
-    IReadOnlyList<string?> RawOptions,
-    int CorrectIndex,
-    int TimeLimitSeconds,
-    string? Explanation,
-    string? Tags,
-    int Points,
-    IReadOnlyList<int>? CorrectIndexes = null,
-    bool IgnoreCase = false);
-
 /// <summary>An uploaded image file.</summary>
 public sealed record ImageUpload(Stream Content);
 
@@ -290,13 +277,15 @@ public sealed partial class QuizEditorService
                     // Nothing is saved for this import, so drop the images written so far.
                     DeleteImages(images.Written);
                     _db.ChangeTracker.Clear();
-                    return EditorResult.Fail($"Bild bei „{q.Text}“: {ex.Message}");
+                    return EditorResult.Fail($"Bild bei „{q.Draft.Text}“: {ex.Message}");
                 }
             }
 
             // Must use DbSet.Add (like AddQuestion): navigation Add + client Guid keys
             // makes EF issue UPDATE for non-existent rows → DbUpdateConcurrencyException / HTTP 500.
-            _db.Questions.Add(QuizImport.ToEntity(q, quizId, sort++, imagePath));
+            var question = new Question { Id = Guid.NewGuid(), QuizId = quizId, SortOrder = sort++, ImagePath = imagePath };
+            q.Draft.ApplyTo(question);
+            _db.Questions.Add(question);
         }
 
         await SaveWithImagesAsync(images);
@@ -334,30 +323,7 @@ public sealed partial class QuizEditorService
         bool removeImage,
         ImageChanges images)
     {
-        var kind = Enum.TryParse<QuestionDisplayKind>(input.DisplayKind, ignoreCase: true, out var parsed)
-            && Enum.IsDefined(parsed)
-                ? parsed
-                : QuestionDisplayKind.Mc;
-        var correctIndexes = kind == QuestionDisplayKind.MultiSelect
-            ? (input.CorrectIndexes ?? []).Distinct().Order().ToList()
-            : null;
-        var correctIndex = kind is QuestionDisplayKind.Ordering or QuestionDisplayKind.Text
-                or QuestionDisplayKind.Poll or QuestionDisplayKind.WordCloud
-            ? 0
-            : correctIndexes is { Count: > 0 } ? correctIndexes[0] : input.CorrectIndex;
-
-        IReadOnlyList<string?> raw = kind switch
-        {
-            QuestionDisplayKind.TrueFalse => [QuizRules.TrueLabel, QuizRules.FalseLabel, "", "", "", ""],
-            QuestionDisplayKind.WordCloud => [],
-            _ => input.RawOptions,
-        };
-        var options = QuizRules.CollectOptions(raw);
-
-        var tagStorage = QuestionTags.NormalizeStorage(input.Tags);
-        var error = QuizRules.ValidateQuestion(input.Text, options, correctIndex, kind, correctIndexes)
-            ?? QuizRules.ValidateTags(tagStorage);
-        if (error is not null)
+        if (!QuestionDraft.TryCreate(input, out var draft, out var error))
         {
             return error;
         }
@@ -382,17 +348,7 @@ public sealed partial class QuizEditorService
             }
         }
 
-        question.Text = input.Text.Trim();
-        question.DisplayKind = kind;
-        question.CorrectIndex = correctIndex;
-        question.CorrectIndexes = correctIndexes is null ? null : QuizRules.FormatIndexes(correctIndexes);
-        question.TimeLimitSeconds = QuizRules.NormalizeTimeLimit(input.TimeLimitSeconds);
-        question.Explanation = QuizRules.NormalizeExplanation(input.Explanation);
-
-        question.Tags = string.IsNullOrEmpty(tagStorage) ? null : tagStorage;
-        question.Points = QuizRules.NormalizePoints(input.Points);
-        question.IgnoreCase = kind == QuestionDisplayKind.Text && input.IgnoreCase;
-        QuizRules.ApplyOptions(question, options);
+        draft.ApplyTo(question);
         return null;
     }
 
