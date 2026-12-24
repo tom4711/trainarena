@@ -86,7 +86,9 @@ Zwei Antworten?,Ja,Nein,,,,,A,15
 
 Mindestens **zwei** der Spalten `OptionA`…`OptionF` ausfüllen (ohne Lücken dazwischen); `OptionE` / `OptionF` optional für 5–6 Antworten.
 
-`Correct`: Buchstabe `A`–`F` oder Index `0`–`5` (auch `1`–`6`). `TimeLimitSeconds` optional (Default 20). CSV-Import erzeugt immer Multiple-Choice (`DisplayKind=Mc`).
+`Correct`: Buchstabe `A`–`F` oder Index `0`–`5` (auch `1`–`6`). `TimeLimitSeconds` optional (Default 20). Ohne die Spalte `Typ` (siehe unten) entstehen Multiple-Choice-Fragen.
+
+Trennzeichen darf Komma, Semikolon oder Tabulator sein, der Zeichensatz UTF-8 oder Windows-1252. CSV-Dateien aus deutschem Excel lassen sich also direkt importieren. Zellen in Anführungszeichen dürfen Zeilenumbrüche enthalten.
 
 **Kahoot-ähnlich:** Excel-Vorlage als CSV speichern mit Spalten `Question`, `Answer 1`…`Answer 6` (mindestens zwei ausgefüllt), `Time limit`, `Correct answer(s)` (1-basiert). Kein natives `.xlsx` — bei Bedarf vorher als CSV exportieren. Ungültige Zeilen werden übersprungen.
 
