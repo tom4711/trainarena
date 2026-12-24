@@ -126,7 +126,7 @@ public sealed class QuizExportTests : IDisposable
     private async Task SeedQuizAsync()
     {
         await using var ms = new MemoryStream(PngBytes);
-        var imagePath = await _images.SaveAsync(ms, "netz.png", "image/png");
+        var imagePath = await _images.SaveAsync(ms);
         await using var db = CreateDb();
         var quiz = new Quiz { Id = _quizId, Title = "Netzwerk-Grundlagen" };
         db.Quizzes.Add(quiz);

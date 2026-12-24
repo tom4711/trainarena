@@ -17,8 +17,8 @@ public sealed record QuestionInput(
     IReadOnlyList<int>? CorrectIndexes = null,
     bool IgnoreCase = false);
 
-/// <summary>An uploaded image file (stream, client file name and content type).</summary>
-public sealed record ImageUpload(Stream Content, string FileName, string ContentType);
+/// <summary>An uploaded image file.</summary>
+public sealed record ImageUpload(Stream Content);
 
 /// <summary>Outcome of an editor command: done, the quiz/question does not exist, or a user-facing error.</summary>
 public sealed record EditorResult(bool NotFound = false, string? Error = null, string? Info = null)
@@ -144,7 +144,7 @@ public sealed class QuizEditorService
             if (stored is not null)
             {
                 await using var ms = new MemoryStream(stored.Bytes);
-                imagePath = await _images.SaveAsync(ms, stored.FileName, stored.ContentType);
+                imagePath = await _images.SaveAsync(ms);
                 images.Written.Add(imagePath);
             }
 
@@ -270,7 +270,7 @@ public sealed class QuizEditorService
                 try
                 {
                     await using var ms = new MemoryStream(q.Image.Bytes);
-                    imagePath = await _images.SaveAsync(ms, q.Image.FileName, q.Image.ContentType);
+                    imagePath = await _images.SaveAsync(ms);
                     images.Written.Add(imagePath);
                 }
                 catch (ImageRejectedException ex)
@@ -343,7 +343,7 @@ public sealed class QuizEditorService
         {
             try
             {
-                var newPath = await _images.SaveAsync(image.Content, image.FileName, image.ContentType);
+                var newPath = await _images.SaveAsync(image.Content);
                 images.Written.Add(newPath);
                 images.MarkObsolete(question.ImagePath);
                 question.ImagePath = newPath;

@@ -51,7 +51,7 @@ try
 
     app.UseCrossOriginGuard(HubPath);
     app.UseDefaultFiles();
-    app.UseStaticFiles();
+    app.UseStaticFiles(StaticFileHeaders.Options);
     app.UseAuthorization();
     app.MapAdminLogin();
     app.MapRazorPages();

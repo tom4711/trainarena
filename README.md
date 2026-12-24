@@ -141,7 +141,7 @@ Trennzeichen darf Komma, Semikolon oder Tabulator sein, der Zeichensatz UTF-8 od
 | `explanation` | nein | Freitext (wird bei >2000 Zeichen gekürzt) |
 | `tags` | nein | String-Array für Themen-Filter beim Host (Prüfungsmodus) |
 | `points` | nein | IHK-Gewichtung im Prüfungsmodus: `> 0` = Gewicht, `0`/fehlend = gleichmäßig (Summe der gespielten Fragen → 100 Punkte) |
-| `image` | nein | `fileName`, `contentType` (JPEG/PNG/WebP/GIF), `base64` (roh oder `data:image/png;base64,...`). Max. **2 MB** |
+| `image` | nein | `base64` (roh oder `data:image/png;base64,...`), JPEG/PNG/WebP/GIF, max. **2 MB**. Das Format wird am Inhalt erkannt; `fileName` und `contentType` sind nur informativ |
 
 Bei `text` sind die 1–6 `options` die **akzeptierten Antworten**; die Spieler tippen ihre Antwort ein und sehen die Lösung erst bei der Auflösung. Gewertet wird exakt (Leerzeichen am Anfang/Ende egal), mit `ignoreCase` ohne Groß-/Kleinschreibung. `poll` hat 2–6 `options` ohne richtige Antwort, `wordcloud` braucht keine `options`; beide geben **keine Punkte**, beeinflussen keine Streaks und zählen im Prüfungsmodus nicht mit.
 
