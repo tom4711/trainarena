@@ -30,17 +30,11 @@ function loadHubClient() {
   return { hub: context.window.TrainArenaHub, handlers, calls };
 }
 
-test("hub events cover every IGameClient method the pages listen to", () => {
+test("hub events and IGameClient methods are the same list", () => {
   const { hub } = loadHubClient();
   const source = readFileSync(path.join(repo, "src/TrainArena/Hubs/IGameClient.cs"), "utf8");
   const serverEvents = [...source.matchAll(/Task (\w+)\(/g)].map((m) => m[1]);
-  const clientEvents = Object.values(hub.HubEvents);
-  for (const event of clientEvents) {
-    assert.ok(serverEvents.includes(event), `${event} is not an IGameClient method`);
-  }
-  // Sent by the server but not used by any page yet.
-  const unused = serverEvents.filter((e) => !clientEvents.includes(e)).sort();
-  assert.deepEqual(unused, ["PlayerJoined", "ScoreUpdate"]);
+  assert.deepEqual([...Object.values(hub.HubEvents)].sort(), serverEvents.sort());
 });
 
 test("unknown event names are rejected", () => {

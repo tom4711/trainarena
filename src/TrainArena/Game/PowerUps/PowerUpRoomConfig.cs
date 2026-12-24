@@ -43,7 +43,7 @@ public sealed record PowerUpRoomConfig
         if (MaxHostEventPerQuestion < 0) return "MaxHostEventPerQuestion darf nicht negativ sein.";
         foreach (var (id, n) in Starter)
         {
-            if (PowerUpCatalog.Get(id).Kind != PowerUpKind.Player) return "Starter nur Spieler-PowerUps.";
+            if (PowerUpCatalog.KindOf(id) != PowerUpKind.Player) return "Starter nur Spieler-PowerUps.";
             if (n < 0) return "Starter-Anzahl darf nicht negativ sein.";
         }
         return null;

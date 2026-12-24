@@ -33,10 +33,10 @@ public class AsyncRaceHubTests : IClassFixture<TrainArenaWebAppFactory>
             new AsyncRaceConfigDto(true));
         var room = await roomCreated;
 
-        var joinAda = host.WaitFor<PlayerJoinedMessage>("PlayerJoined");
+        var joinAda = host.WaitFor<LobbyStateMessage>("LobbyState");
         await ada.InvokeAsync("JoinRoom", room.Code, "Ada");
         await joinAda;
-        var joinBob = host.WaitFor<PlayerJoinedMessage>("PlayerJoined");
+        var joinBob = host.WaitFor<LobbyStateMessage>("LobbyState");
         await bob.InvokeAsync("JoinRoom", room.Code, "Bob");
         await joinBob;
 

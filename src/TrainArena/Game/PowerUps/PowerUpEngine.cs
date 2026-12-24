@@ -21,8 +21,6 @@ internal sealed class PowerUpEngine
 
     public PowerUpRoomConfig Config { get; }
 
-    public bool HasState(string nickname) => _states.ContainsKey(nickname);
-
     public PowerUpStateSnapshot? Snapshot(string nickname) =>
         _states.TryGetValue(nickname, out var state) ? PowerUpStateSnapshot.From(state) : null;
 
@@ -110,7 +108,7 @@ internal sealed class PowerUpEngine
             return (false, GameError.NotInRoom, null);
         }
 
-        if (PowerUpCatalog.Get(powerUpId).Kind != PowerUpKind.Player)
+        if (PowerUpCatalog.KindOf(powerUpId) != PowerUpKind.Player)
         {
             return (false, GameError.NotPlayerPowerUp, null);
         }
@@ -201,7 +199,7 @@ internal sealed class PowerUpEngine
             return (false, GameError.HostBudgetExhausted, null);
         }
 
-        if (PowerUpCatalog.Get(powerUpId).Kind != PowerUpKind.Host)
+        if (PowerUpCatalog.KindOf(powerUpId) != PowerUpKind.Host)
         {
             return (false, GameError.NotHostEvent, null);
         }

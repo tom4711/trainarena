@@ -91,7 +91,6 @@ public sealed partial class GameCoordinator
         await LeaveOtherRoomAsync(connectionId, session);
         await AttachToRoomAsync(connectionId, session);
         await SendJoinedAsync(caller, session, nickname);
-        await Room(session).PlayerJoined(new PlayerJoinedMessage(nickname.Trim(), session.ConnectedPlayerCount));
         await Room(session).LobbyState(ToLobbyState(session));
         await SendInventoryUpdateAsync(session, nickname.Trim());
     }
@@ -217,18 +216,6 @@ public sealed partial class GameCoordinator
         });
 
     // ── Host flow ─────────────────────────────────────────────────────────
-
-    /// <summary>Phase 0 single-question demo (ignores the quiz's question list).</summary>
-    public async Task StartDemoAsync(string connectionId)
-    {
-        if (!TryGetHostSession(connectionId, out var session))
-        {
-            return;
-        }
-
-        session.SetQuestions([SeedQuestions.ClassicDemo]);
-        await StartNextQuestionAsync(session, notifyConnectionId: connectionId);
-    }
 
     /// <summary>Start the selected quiz from the first question (or start the race).</summary>
     public async Task StartGameAsync(string connectionId)
@@ -361,12 +348,6 @@ public sealed partial class GameCoordinator
         if (!ok)
         {
             return;
-        }
-
-        var player = session.FindPlayerByConnection(connectionId);
-        if (player is not null)
-        {
-            await Room(session).ScoreUpdate(new ScoreUpdateMessage(player.Nickname, player.Score, points));
         }
 
         var closed = session.CloseQuestionIfDue(now);

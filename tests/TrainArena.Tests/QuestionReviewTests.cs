@@ -66,16 +66,15 @@ public class QuestionReviewTests
     }
 
     [Fact]
-    public void SetQuestions_ClearsPreviousReview()
+    public void SetQuestions_IsRejected_OnceTheGameRuns()
     {
         var (s, q0, _) = TwoQuestionRoom();
         Assert.True(s.StartQuestion(q0, DateTimeOffset.UtcNow).ok);
-        Assert.NotNull(s.CloseQuestion());
-        Assert.Single(s.Review);
 
-        s.SetQuestions([q0]);
+        Assert.Throws<InvalidOperationException>(() => s.SetQuestions([q0]));
 
-        Assert.Empty(s.Review);
+        Assert.Equal(2, s.QuestionCount);
+        Assert.Equal(0, s.QuestionIndex);
     }
 
     [Fact]

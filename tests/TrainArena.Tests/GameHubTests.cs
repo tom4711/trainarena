@@ -28,19 +28,10 @@ public class GameHubTests : IClassFixture<TrainArenaWebAppFactory>
         Assert.Matches("^[A-Z0-9]{6}$", room.Code);
         await hostLobby; // initial empty lobby for host
 
-        var hostPlayerJoined = host.WaitFor<PlayerJoinedMessage>("PlayerJoined");
         var hostLobbyAfterJoin = host.WaitFor<LobbyStateMessage>("LobbyState");
-        var playerJoined = player.WaitFor<PlayerJoinedMessage>("PlayerJoined");
         var playerLobby = player.WaitFor<LobbyStateMessage>("LobbyState");
 
         await player.InvokeAsync("JoinRoom", room.Code, "Azubi1");
-
-        var joined = await playerJoined;
-        Assert.Equal("Azubi1", joined.Nickname);
-        Assert.Equal(1, joined.ConnectedCount);
-
-        var hostJoinedEvent = await hostPlayerJoined;
-        Assert.Equal("Azubi1", hostJoinedEvent.Nickname);
 
         var lobby = await playerLobby;
         Assert.Equal(1, lobby.ConnectedCount);

@@ -110,7 +110,7 @@ public class ExamModeHubTests : IClassFixture<TrainArenaWebAppFactory>
             null);
         var room = await roomCreated;
 
-        var joined = host.WaitFor<PlayerJoinedMessage>("PlayerJoined");
+        var joined = host.WaitFor<LobbyStateMessage>("LobbyState");
         await player.InvokeAsync("JoinRoom", room.Code, "Prüfling");
         await joined;
 

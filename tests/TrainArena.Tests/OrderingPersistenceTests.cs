@@ -126,7 +126,7 @@ public class OrderingEditorAndHubTests : IClassFixture<TrainArenaWebAppFactory>
         var created = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync("CreateRoom", quizId, null, null, null, null);
         var room = await created;
-        var joined = host.WaitFor<PlayerJoinedMessage>("PlayerJoined");
+        var joined = host.WaitFor<LobbyStateMessage>("LobbyState");
         await player.InvokeAsync("JoinRoom", room.Code, "Order1");
         await joined;
 

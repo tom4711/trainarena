@@ -6,8 +6,6 @@ public sealed record RoomCreatedMessage(string Code, string HostToken);
 /// <summary>Sent only to the joining player. <paramref name="RejoinToken"/> is required to reclaim a connected slot.</summary>
 public sealed record JoinedMessage(string Nickname, string RejoinToken);
 
-public sealed record PlayerJoinedMessage(string Nickname, int ConnectedCount);
-
 public sealed record LobbyPlayerDto(string Nickname, bool IsConnected);
 
 public sealed record LobbyStateMessage(IReadOnlyList<LobbyPlayerDto> Players, int ConnectedCount);
@@ -47,8 +45,6 @@ public sealed record QuestionEndedMessage(
     IReadOnlyList<TextAnswerDto>? TextAnswers = null);
 
 public sealed record TextAnswerDto(string Text, int Count, bool Correct);
-
-public sealed record ScoreUpdateMessage(string Nickname, int Score, int PointsAwarded);
 
 public sealed record LeaderboardEntryDto(string Nickname, int Score);
 

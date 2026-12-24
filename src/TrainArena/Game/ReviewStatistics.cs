@@ -39,18 +39,6 @@ internal sealed class ReviewStatistics
         byQuestion[questionIndex] = correct;
     }
 
-    public void Reset()
-    {
-        _stats.Clear();
-        _raceQuestions = [];
-        _raceOptionCounts = null;
-        _raceAnswered = null;
-        _raceCorrect = null;
-        _racePlayers = 0;
-        _raceTexts = null;
-        _perPlayer.Clear();
-    }
-
     /// <summary>Sync round: record how the room answered <paramref name="question"/>.</summary>
     public void CaptureQuestion(
         int questionIndex,

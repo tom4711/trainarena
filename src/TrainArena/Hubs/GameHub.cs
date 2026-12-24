@@ -53,9 +53,6 @@ public sealed class GameHub : Hub<IGameClient>
     public Task RejoinHost(string code, string? hostToken) =>
         _game.RejoinHostAsync(Context.ConnectionId, code, hostToken);
 
-    /// <summary>Phase 0 single-question demo (ignores full quiz list).</summary>
-    public Task StartDemo() => _game.StartDemoAsync(Context.ConnectionId);
-
     /// <summary>Start selected quiz from the first question.</summary>
     public Task StartGame() => _game.StartGameAsync(Context.ConnectionId);
 

@@ -29,7 +29,7 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
         await host.InvokeAsync("CreateRoom", quizId, null, null, null, null);
         var room = await roomCreated;
 
-        var joined = host.WaitFor<PlayerJoinedMessage>("PlayerJoined");
+        var joined = host.WaitFor<LobbyStateMessage>("LobbyState");
         await player.InvokeAsync("JoinRoom", room.Code, "Azubi1");
         await joined;
 
@@ -92,7 +92,7 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
         await host.InvokeAsync("CreateRoom", quizId, null, null, null, null);
         var room = await roomCreated;
 
-        var joined = host.WaitFor<PlayerJoinedMessage>("PlayerJoined");
+        var joined = host.WaitFor<LobbyStateMessage>("LobbyState");
         await player.InvokeAsync("JoinRoom", room.Code, "Azubi3");
         await joined;
 
@@ -137,7 +137,7 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
         await host.InvokeAsync("CreateRoom", quizId, null, null, null, null);
         var room = await roomCreated;
 
-        var joined = host.WaitFor<PlayerJoinedMessage>("PlayerJoined");
+        var joined = host.WaitFor<LobbyStateMessage>("LobbyState");
         await player.InvokeAsync("JoinRoom", room.Code, "Azubi2");
         await joined;
 

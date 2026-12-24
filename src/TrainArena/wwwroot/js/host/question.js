@@ -299,7 +299,6 @@
       hideReveal: () => revealEl.classList.add("hidden"),
       onPaused,
       onResumed,
-      hidePause: () => btnPause?.classList.add("hidden"),
       onPowerUpFx,
       onArenaEvent,
       onPowerUpUsed,

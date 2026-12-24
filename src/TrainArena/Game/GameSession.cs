@@ -257,18 +257,22 @@ public sealed class GameSession
 
     // ── Setup ──────────────────────────────────────────────────────────────
 
+    /// <summary>Only before the game starts: a running question must never lose its list.</summary>
     public void SetQuestions(IReadOnlyList<QuizQuestion> questions)
     {
         ArgumentNullException.ThrowIfNull(questions);
         lock (_gate)
         {
+            if (Phase != GamePhase.Lobby)
+            {
+                throw new InvalidOperationException("Questions can only be set in the lobby.");
+            }
+
             // Ordering questions are stored in the right order; each room shows them shuffled once,
             // the same for every player (classic and race).
             _quizQuestions = questions
                 .Select(q => q.Kind == QuestionKind.Ordering ? ShuffleOrdering(q) : q)
                 .ToList();
-            QuestionIndex = -1;
-            _review.Reset();
             _ihkPointsPerQuestion = ExamMode ? ExamWeights(_quizQuestions) : [];
         }
     }

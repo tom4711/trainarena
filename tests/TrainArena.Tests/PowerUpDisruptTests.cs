@@ -93,6 +93,5 @@ public class PowerUpDisruptTests
         var c = PowerUpRoomConfig.CreateDefault();
         Assert.Equal(1, c.Starter[PowerUpId.Disrupt]);
         Assert.Contains(PowerUpId.Disrupt, PowerUpCatalog.PlayerIds);
-        Assert.True(PowerUpCatalog.Get(PowerUpId.Disrupt).IsCompetitiveTargeting);
     }
 }

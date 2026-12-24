@@ -31,8 +31,7 @@ public class PowerUpRoomConfigTests
     [Fact]
     public void Catalog_MarksPlayerVsHost()
     {
-        Assert.Equal(PowerUpKind.Player, PowerUpCatalog.Get(PowerUpId.FiftyFifty).Kind);
-        Assert.Equal(PowerUpKind.Host, PowerUpCatalog.Get(PowerUpId.BoostAll).Kind);
-        Assert.False(PowerUpCatalog.Get(PowerUpId.BoostAll).IsCompetitiveTargeting);
+        Assert.Equal(PowerUpKind.Player, PowerUpCatalog.KindOf(PowerUpId.FiftyFifty));
+        Assert.Equal(PowerUpKind.Host, PowerUpCatalog.KindOf(PowerUpId.BoostAll));
     }
 }
