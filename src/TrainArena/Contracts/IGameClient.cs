@@ -1,9 +1,7 @@
-using TrainArena.Contracts;
-
-namespace TrainArena.Hubs;
+namespace TrainArena.Contracts;
 
 /// <summary>
-/// Server → client messages of <see cref="GameHub"/>. Method names are the SignalR event names the
+/// Server → client messages of <c>GameHub</c>. Method names are the SignalR event names the
 /// browser listens to; the browser side lists them once in <c>wwwroot/js/hub-client.js</c> (HubEvents).
 /// </summary>
 public interface IGameClient
@@ -11,13 +9,11 @@ public interface IGameClient
     Task RoomCreated(RoomCreatedMessage message);
     Task JoinError(JoinErrorMessage message);
     Task Joined(JoinedMessage message);
-    Task PlayerJoined(PlayerJoinedMessage message);
     Task LobbyState(LobbyStateMessage message);
     Task QuestionStarted(QuestionStartedMessage message);
     Task AnswerAccepted(AnswerAcceptedMessage message);
     Task QuestionPaused(QuestionPausedMessage message);
     Task QuestionResumed(QuestionResumedMessage message);
-    Task ScoreUpdate(ScoreUpdateMessage message);
     Task QuestionEnded(QuestionEndedMessage message);
     Task Leaderboard(LeaderboardMessage message);
     Task GameFinished(GameFinishedMessage message);

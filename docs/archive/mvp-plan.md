@@ -1,5 +1,7 @@
 # TrainArena MVP — Implementation Plan
 
+> **Archiv:** historisches Dokument aus der Planung (September 2026), wird nicht mehr gepflegt. Aktueller Stand: [README](../../README.md) und [Architektur](../architecture.md).
+
 > **Status: answers locked / plan ready for implementation** (2026-09-17)  
 > Quelle: [mvp-brainstorm.md](./mvp-brainstorm.md). **Kein App-Code in dieser Doc-Session.** Repo = anderer Worker.
 

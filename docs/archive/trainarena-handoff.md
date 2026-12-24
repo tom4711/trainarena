@@ -1,5 +1,7 @@
 # TrainArena — Handoff (neues Project)
 
+> **Archiv:** historisches Dokument aus der Planung (September 2026), wird nicht mehr gepflegt. Aktueller Stand: [README](../../README.md) und [Architektur](../architecture.md).
+
 **Stand:** 2026-09-15 · Paste in den neuen Cursor-Project-Chat.
 
 ---
@@ -36,7 +38,7 @@ Privat entwickelbar · OSS MIT · Use-Case Ausbildung (nicht generisches Edu-Sta
 
 ## Herkunft
 
-Ideation unter Cursor Project **„Idee“**. Context-Docs: siehe [trainarena-umzug.md](./trainarena-umzug.md). Scaffold dort **abgebrochen** — Bau nur hier.
+Ideation unter Cursor Project **„Idee“**. Context-Docs: siehe `trainarena-umzug.md` (nicht im Repository). Scaffold dort **abgebrochen** — Bau nur hier.
 
 ## Kickoff-Satz
 

@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using TrainArena.Application;
-using TrainArena.Data.Entities;
 
 namespace TrainArena.Pages.Editor;
 
@@ -12,20 +11,20 @@ public sealed class IndexModel : PageModel
 
     public IndexModel(QuizEditorService editor) => _editor = editor;
 
-    public IList<Quiz> Quizzes { get; private set; } = new List<Quiz>();
+    public IReadOnlyList<QuizListItem> Quizzes { get; private set; } = [];
 
-    public async Task OnGetAsync()
+    public async Task OnGetAsync(CancellationToken ct)
     {
-        Quizzes = await _editor.ListQuizzesAsync();
+        Quizzes = await _editor.ListQuizzesAsync(ct);
     }
 
-    public async Task<IActionResult> OnPostCreateAsync(string title)
+    public async Task<IActionResult> OnPostCreateAsync(string title, CancellationToken ct)
     {
-        var (id, error) = await _editor.CreateQuizAsync(title);
+        var (id, error) = await _editor.CreateQuizAsync(title, ct);
         if (error is not null)
         {
             ModelState.AddModelError(string.Empty, error);
-            await OnGetAsync();
+            await OnGetAsync(ct);
             return Page();
         }
 
@@ -33,9 +32,9 @@ public sealed class IndexModel : PageModel
     }
 
     /// <summary>Download the quiz as a JSON quiz pack (re-importable).</summary>
-    public async Task<IActionResult> OnGetExportAsync(Guid id)
+    public async Task<IActionResult> OnGetExportAsync(Guid id, CancellationToken ct)
     {
-        var export = await _editor.ExportQuizAsync(id);
+        var export = await _editor.ExportQuizAsync(id, ct);
         if (export is null)
         {
             return NotFound();
@@ -45,15 +44,15 @@ public sealed class IndexModel : PageModel
         return File(System.Text.Encoding.UTF8.GetBytes(json), "application/json; charset=utf-8", fileName);
     }
 
-    public async Task<IActionResult> OnPostDuplicateAsync(Guid id)
+    public async Task<IActionResult> OnPostDuplicateAsync(Guid id, CancellationToken ct)
     {
-        var copyId = await _editor.DuplicateQuizAsync(id);
+        var copyId = await _editor.DuplicateQuizAsync(id, ct);
         return copyId is null ? NotFound() : RedirectToPage("Edit", new { id = copyId });
     }
 
-    public async Task<IActionResult> OnPostDeleteAsync(Guid id)
+    public async Task<IActionResult> OnPostDeleteAsync(Guid id, CancellationToken ct)
     {
-        await _editor.DeleteQuizAsync(id);
+        await _editor.DeleteQuizAsync(id, ct);
         return RedirectToPage();
     }
 }

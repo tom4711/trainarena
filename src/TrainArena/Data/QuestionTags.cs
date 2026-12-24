@@ -41,6 +41,9 @@ public static class QuestionTags
             .ToList();
     }
 
+    /// <summary>Distinct tags of several questions, sorted.</summary>
+    public static IReadOnlyList<string> Merge(IEnumerable<string?> stored) => Parse(string.Join(',', stored));
+
     public static bool MatchesAny(string? stored, IReadOnlyList<string> filter)
     {
         if (filter.Count == 0)

@@ -21,7 +21,7 @@ public class PowerUpDisruptTests
             TimeLimitSeconds = 20,
         };
         s.SetQuestions([q]);
-        Assert.True(s.StartQuestion(q, DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartQuestion(q, DateTimeOffset.UtcNow).IsOk);
         return (s, q);
     }
 
@@ -51,7 +51,7 @@ public class PowerUpDisruptTests
     public void Disrupt_BlockedByShield_ConsumesShieldWithoutDisrupt()
     {
         var (s, _) = TwoPlayerRoom();
-        Assert.True(s.TryUsePowerUp("p2", PowerUpId.Shield).ok);
+        Assert.True(s.TryUsePowerUp("p2", PowerUpId.Shield).IsOk);
         Assert.True(s.GetPowerUpState("Bob")!.HasShield);
 
         var (ok, err, result) = s.TryUsePowerUp("p1", PowerUpId.Disrupt, "Bob");
@@ -71,18 +71,18 @@ public class PowerUpDisruptTests
     {
         var (s, _) = TwoPlayerRoom();
         var self = s.TryUsePowerUp("p1", PowerUpId.Disrupt, "Ada");
-        Assert.False(self.ok);
+        Assert.False(self.IsOk);
 
         s.SubmitAnswer("p2", 1, DateTimeOffset.UtcNow);
         var answered = s.TryUsePowerUp("p1", PowerUpId.Disrupt, "Bob");
-        Assert.False(answered.ok);
+        Assert.False(answered.IsOk);
     }
 
     [Fact]
     public void Disrupt_AllowedAlongsideSelfEffect()
     {
         var (s, _) = TwoPlayerRoom();
-        Assert.True(s.TryUsePowerUp("p1", PowerUpId.Double).ok);
+        Assert.True(s.TryUsePowerUp("p1", PowerUpId.Double).IsOk);
         var (ok, err, _) = s.TryUsePowerUp("p1", PowerUpId.Disrupt, "Bob");
         Assert.True(ok, err?.ToString());
     }
@@ -93,6 +93,5 @@ public class PowerUpDisruptTests
         var c = PowerUpRoomConfig.CreateDefault();
         Assert.Equal(1, c.Starter[PowerUpId.Disrupt]);
         Assert.Contains(PowerUpId.Disrupt, PowerUpCatalog.PlayerIds);
-        Assert.True(PowerUpCatalog.Get(PowerUpId.Disrupt).IsCompetitiveTargeting);
     }
 }

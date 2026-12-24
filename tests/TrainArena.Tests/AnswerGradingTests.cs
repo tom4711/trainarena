@@ -23,8 +23,8 @@ public class AnswerGradingTests
     [Fact]
     public void Single_correct_index_is_correct()
     {
-        Assert.Equal((null, true), AnswerGrading.Grade(Single(), PlayerAnswer.Choice(1)));
-        Assert.Equal((null, false), AnswerGrading.Grade(Single(), PlayerAnswer.Choice(0)));
+        Assert.True(AnswerGrading.Grade(Single(), PlayerAnswer.Choice(1)).Value);
+        Assert.False(AnswerGrading.Grade(Single(), PlayerAnswer.Choice(0)).Value);
     }
 
     [Fact]
@@ -37,33 +37,31 @@ public class AnswerGradingTests
     [Fact]
     public void Single_more_than_one_index_is_invalid()
     {
-        var (error, correct) = AnswerGrading.Grade(Single(), new PlayerAnswer([1, 2]));
-        Assert.Equal(GameError.InvalidOption, error);
-        Assert.False(correct);
+        Assert.Equal(GameError.InvalidOption, AnswerGrading.Grade(Single(), new PlayerAnswer([1, 2])).Error);
     }
 
     [Fact]
     public void Multi_exact_set_is_correct()
     {
-        Assert.Equal((null, true), AnswerGrading.Grade(Multi(), new PlayerAnswer([2, 0])));
+        Assert.True(AnswerGrading.Grade(Multi(), new PlayerAnswer([2, 0])).Value);
     }
 
     [Fact]
     public void Multi_subset_is_wrong()
     {
-        Assert.Equal((null, false), AnswerGrading.Grade(Multi(), new PlayerAnswer([0])));
+        Assert.False(AnswerGrading.Grade(Multi(), new PlayerAnswer([0])).Value);
     }
 
     [Fact]
     public void Multi_superset_is_wrong()
     {
-        Assert.Equal((null, false), AnswerGrading.Grade(Multi(), new PlayerAnswer([0, 1, 2])));
+        Assert.False(AnswerGrading.Grade(Multi(), new PlayerAnswer([0, 1, 2])).Value);
     }
 
     [Fact]
     public void Multi_duplicates_are_a_set()
     {
-        Assert.Equal((null, true), AnswerGrading.Grade(Multi(), new PlayerAnswer([2, 0, 2])));
+        Assert.True(AnswerGrading.Grade(Multi(), new PlayerAnswer([2, 0, 2])).Value);
     }
 
     [Fact]

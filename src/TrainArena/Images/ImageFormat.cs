@@ -1,4 +1,4 @@
-namespace TrainArena.Data;
+namespace TrainArena.Images;
 
 /// <summary>
 /// The image formats allowed for questions, recognised by their first bytes. File name and content

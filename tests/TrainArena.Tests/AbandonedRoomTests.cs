@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using TrainArena.Application;
 using TrainArena.Contracts;
@@ -20,7 +21,7 @@ public sealed class AbandonedRoomTests : IDisposable
     public AbandonedRoomTests()
     {
         _scheduler = new RoomScheduler(_clock);
-        _sweeper = new AbandonedRoomSweeper(_store, _scheduler, _clock, NullLogger<AbandonedRoomSweeper>.Instance);
+        _sweeper = new AbandonedRoomSweeper(_store, _scheduler, Options.Create(new RoomRetentionOptions()), _clock, NullLogger<AbandonedRoomSweeper>.Instance);
     }
 
     public void Dispose() => _scheduler.Dispose();
@@ -31,7 +32,7 @@ public sealed class AbandonedRoomTests : IDisposable
         var room = _store.Create("host", Guid.NewGuid());
         room.MarkDisconnected("host");
         Assert.Equal(0, _sweeper.Sweep());
-        _clock.Advance(AbandonedRoomSweeper.Retention - TimeSpan.FromSeconds(1));
+        _clock.Advance(new RoomRetentionOptions().Retention - TimeSpan.FromSeconds(1));
         Assert.Equal(0, _sweeper.Sweep());
         _clock.Advance(TimeSpan.FromSeconds(1));
         Assert.Equal(1, _sweeper.Sweep());
@@ -43,7 +44,7 @@ public sealed class AbandonedRoomTests : IDisposable
     {
         var withHost = _store.Create("host-1", Guid.NewGuid());
         var withPlayer = _store.Create("host-2", Guid.NewGuid());
-        Assert.True(withPlayer.TryJoin("Ada", "ada").ok);
+        Assert.True(withPlayer.TryJoin("Ada", "ada").IsOk);
         withPlayer.MarkDisconnected("host-2");
 
         _sweeper.Sweep();

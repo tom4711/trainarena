@@ -27,7 +27,7 @@ public class AsyncRaceSessionTests
         s.TryJoin("Ada", "c1");
         s.TryJoin("Bob", "c2");
 
-        Assert.True(s.StartRace(DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartRace(DateTimeOffset.UtcNow).IsOk);
         Assert.Equal(GamePhase.Racing, s.Phase);
 
         var ada = s.GetRaceState("Ada")!;
@@ -46,7 +46,7 @@ public class AsyncRaceSessionTests
         var s = new GameSession("ABC123", "host", Guid.NewGuid());
         s.SetQuestions([new QuizQuestion { Text = "Q", Options = ["a", "b"], CorrectIndex = 0 }]);
         s.TryJoin("Ada", "c1");
-        Assert.False(s.StartRace(DateTimeOffset.UtcNow).ok);
+        Assert.False(s.StartRace(DateTimeOffset.UtcNow).IsOk);
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class AsyncRaceSessionTests
         var s = new GameSession("ABC123", "host", Guid.NewGuid(), mode: GameMode.Race);
         s.SetQuestions([new QuizQuestion { Text = "Q", Options = ["a", "b"], CorrectIndex = 0 }]);
         s.TryJoin("Ada", "c1");
-        Assert.True(s.StartRace(DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartRace(DateTimeOffset.UtcNow).IsOk);
         var board = s.GetRaceScoreboard();
         Assert.Single(board);
         Assert.Equal(0, board[0].AnsweredCount);
@@ -66,24 +66,24 @@ public class AsyncRaceSessionTests
     public void SubmitRaceAnswer_AdvancesOnlyThatPlayer()
     {
         var s = NewAsyncTwoPlayerTwoQuestions();
-        Assert.True(s.StartRace(DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartRace(DateTimeOffset.UtcNow).IsOk);
         var adaQ = s.GetRaceState("Ada")!.Current!;
         var r = s.SubmitRaceAnswer("Ada", adaQ.CorrectIndex, DateTimeOffset.UtcNow);
-        Assert.True(r.Ok);
+        Assert.True(r.IsOk);
         Assert.Equal(1, s.GetRaceState("Ada")!.Index);
         Assert.Equal(0, s.GetRaceState("Bob")!.Index);
-        Assert.False(r.RaceFinished);
+        Assert.False(r.Value.RaceFinished);
     }
 
     [Fact]
     public void AllPlayersFinished_SetsPhaseFinished()
     {
         var s = NewAsyncOnePlayerOneQuestion();
-        Assert.True(s.StartRace(DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartRace(DateTimeOffset.UtcNow).IsOk);
         var q = s.GetRaceState("Ada")!.Current!;
         var r = s.SubmitRaceAnswer("Ada", q.CorrectIndex, DateTimeOffset.UtcNow);
-        Assert.True(r.PlayerFinished);
-        Assert.True(r.RaceFinished);
+        Assert.True(r.Value.PlayerFinished);
+        Assert.True(r.Value.RaceFinished);
         Assert.Equal(GamePhase.Finished, s.Phase);
     }
 
@@ -113,7 +113,7 @@ public class AsyncRaceSessionTests
         s.TryJoin("Ada", "c1");
         s.TryJoin("Bob", "c2");
         var now = DateTimeOffset.UtcNow;
-        Assert.True(s.StartRace(now).ok);
+        Assert.True(s.StartRace(now).IsOk);
 
         AnswerRemaining(s, "Ada", now, correct: true);
         Assert.Empty(s.Review);
@@ -155,11 +155,11 @@ public class AsyncRaceSessionTests
         s.TryJoin("Ada", "c1");
         s.TryJoin("Bob", "c2");
         var now = DateTimeOffset.UtcNow;
-        Assert.True(s.StartRace(now).ok);
+        Assert.True(s.StartRace(now).IsOk);
 
-        Assert.True(s.TryUsePowerUp("c1", PowerUpId.Disrupt, "Bob").ok);
-        Assert.True(s.SubmitRaceAnswer("Bob", 0, now).Ok);
-        Assert.True(s.SubmitRaceAnswer("Ada", 1, now).Ok);
+        Assert.True(s.TryUsePowerUp("c1", PowerUpId.Disrupt, "Bob").IsOk);
+        Assert.True(s.SubmitRaceAnswer("Bob", 0, now).IsOk);
+        Assert.True(s.SubmitRaceAnswer("Ada", 1, now).IsOk);
 
         Assert.Equal(GamePhase.Finished, s.Phase);
         Assert.Single(s.Review);
@@ -184,12 +184,12 @@ public class AsyncRaceSessionTests
         s.TryJoin("Bob", "c2");
         s.TryJoin("Charlie", "c3");
         var now = DateTimeOffset.UtcNow;
-        Assert.True(s.StartRace(now).ok);
+        Assert.True(s.StartRace(now).IsOk);
 
         var adaQ1 = s.GetRaceState("Ada")!.Current!;
-        Assert.True(s.SubmitRaceAnswer("Ada", adaQ1.CorrectIndex, now).Ok);
+        Assert.True(s.SubmitRaceAnswer("Ada", adaQ1.CorrectIndex, now).IsOk);
         var adaQ2 = s.GetRaceState("Ada")!.Current!;
-        Assert.True(s.SubmitRaceAnswer("Ada", adaQ2.CorrectIndex, now).Ok);
+        Assert.True(s.SubmitRaceAnswer("Ada", adaQ2.CorrectIndex, now).IsOk);
         Assert.True(s.GetRaceState("Ada")!.Finished);
         Assert.False(s.GetRaceState("Bob")!.Finished);
         Assert.False(s.GetRaceState("Charlie")!.Finished);
@@ -224,13 +224,13 @@ public class AsyncRaceSessionTests
         ]);
         s.TryJoin("Ada", "c1");
         var now = DateTimeOffset.UtcNow;
-        Assert.True(s.StartRace(now).ok);
+        Assert.True(s.StartRace(now).IsOk);
 
-        Assert.True(s.TryUsePowerUp("c1", PowerUpId.FiftyFifty).ok);
+        Assert.True(s.TryUsePowerUp("c1", PowerUpId.FiftyFifty).IsOk);
         Assert.NotNull(s.GetPowerUpState("Ada")!.MaskedWrongIndexes);
 
         var q1 = s.GetRaceState("Ada")!.Current!;
-        Assert.True(s.SubmitRaceAnswer("Ada", q1.CorrectIndex, now).Ok);
+        Assert.True(s.SubmitRaceAnswer("Ada", q1.CorrectIndex, now).IsOk);
         Assert.Null(s.GetPowerUpState("Ada")!.MaskedWrongIndexes);
 
         var (ok, useErr, result) = s.TryUsePowerUp("c1", PowerUpId.FiftyFifty);
@@ -251,12 +251,12 @@ public class AsyncRaceSessionTests
         ]);
         s.TryJoin("Ada", "c1");
         var start = DateTimeOffset.UtcNow;
-        Assert.True(s.StartRace(start).ok);
-        Assert.True(s.TryUsePowerUp("c1", PowerUpId.ExtraTime).ok);
+        Assert.True(s.StartRace(start).IsOk);
+        Assert.True(s.TryUsePowerUp("c1", PowerUpId.ExtraTime).IsOk);
         Assert.True(s.GetPowerUpState("Ada")!.UsedExtraTimeThisQuestion);
 
         var endsAt = s.GetRaceState("Ada")!.EndsAtUtc!.Value;
-        Assert.True(s.TryTimeoutRacePlayer("Ada", endsAt).timedOut);
+        Assert.True(s.TryTimeoutRacePlayer("Ada", endsAt) is not null);
         Assert.False(s.GetPowerUpState("Ada")!.UsedExtraTimeThisQuestion);
 
         var before = s.GetRaceState("Ada")!.EndsAtUtc!.Value;
@@ -284,7 +284,7 @@ public class AsyncRaceSessionTests
         ]);
         s.TryJoin("Ada", "c1");
         var start = DateTimeOffset.UtcNow;
-        Assert.True(s.StartRace(start).ok);
+        Assert.True(s.StartRace(start).IsOk);
         var before = s.GetRaceState("Ada")!.EndsAtUtc!.Value;
 
         var (ok, err, result) = s.TryUsePowerUp("c1", PowerUpId.ExtraTime);
@@ -297,12 +297,12 @@ public class AsyncRaceSessionTests
     public void SubmitRaceAnswer_RejectsStaleQuestionIndex()
     {
         var s = NewAsyncTwoPlayerTwoQuestions();
-        Assert.True(s.StartRace(DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartRace(DateTimeOffset.UtcNow).IsOk);
         var adaQ = s.GetRaceState("Ada")!.Current!;
         var now = DateTimeOffset.UtcNow;
-        Assert.True(s.SubmitRaceAnswer("Ada", adaQ.CorrectIndex, now, expectedQuestionIndex: 0).Ok);
+        Assert.True(s.SubmitRaceAnswer("Ada", adaQ.CorrectIndex, now, expectedQuestionIndex: 0).IsOk);
         var r = s.SubmitRaceAnswer("Ada", 0, now, expectedQuestionIndex: 0);
-        Assert.False(r.Ok);
+        Assert.False(r.IsOk);
         Assert.Equal(GameError.QuestionAlreadyAdvanced, r.Error);
     }
 
@@ -310,10 +310,10 @@ public class AsyncRaceSessionTests
     public void SubmitRaceAnswer_AtEndsAtUtc_Rejected()
     {
         var s = NewAsyncOnePlayerOneQuestion();
-        Assert.True(s.StartRace(DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartRace(DateTimeOffset.UtcNow).IsOk);
         var endsAt = s.GetRaceState("Ada")!.EndsAtUtc!.Value;
         var r = s.SubmitRaceAnswer("Ada", 0, endsAt);
-        Assert.False(r.Ok);
+        Assert.False(r.IsOk);
         Assert.Equal(GameError.QuestionEnded, r.Error);
     }
 
@@ -328,17 +328,15 @@ public class AsyncRaceSessionTests
             new QuizQuestion { Text = "Q2", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 },
         ]);
         s.TryJoin("Ada", "c1");
-        Assert.True(s.StartRace(DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartRace(DateTimeOffset.UtcNow).IsOk);
         var now = DateTimeOffset.UtcNow;
         var q1 = s.GetRaceState("Ada")!.Current!;
-        var first = s.SubmitRaceAnswer("Ada", q1.CorrectIndex, now);
-        Assert.True(first.Ok);
+        var first = s.SubmitRaceAnswer("Ada", q1.CorrectIndex, now).Value;
         Assert.Null(first.StreakGrant);
         Assert.Equal(1, s.GetPowerUpState("Ada")!.Streak);
 
         var q2 = s.GetRaceState("Ada")!.Current!;
-        var second = s.SubmitRaceAnswer("Ada", q2.CorrectIndex, now);
-        Assert.True(second.Ok);
+        var second = s.SubmitRaceAnswer("Ada", q2.CorrectIndex, now).Value;
         Assert.NotNull(second.StreakGrant);
         Assert.Equal("Ada", second.StreakGrant!.Nickname);
         Assert.Equal(2, s.GetPowerUpState("Ada")!.Streak);
@@ -356,13 +354,13 @@ public class AsyncRaceSessionTests
             new QuizQuestion { Text = "Q3", Options = ["a", "b"], CorrectIndex = 0, TimeLimitSeconds = 20 },
         ]);
         s.TryJoin("Ada", "c1");
-        Assert.True(s.StartRace(DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartRace(DateTimeOffset.UtcNow).IsOk);
         var q1 = s.GetRaceState("Ada")!.Current!;
-        Assert.True(s.SubmitRaceAnswer("Ada", q1.CorrectIndex, DateTimeOffset.UtcNow).Ok);
+        Assert.True(s.SubmitRaceAnswer("Ada", q1.CorrectIndex, DateTimeOffset.UtcNow).IsOk);
         Assert.Equal(1, s.GetPowerUpState("Ada")!.Streak);
 
         var endsAt = s.GetRaceState("Ada")!.EndsAtUtc!.Value;
-        var (timedOut, _) = s.TryTimeoutRacePlayer("Ada", endsAt);
+        var timedOut = s.TryTimeoutRacePlayer("Ada", endsAt) is not null;
         Assert.True(timedOut);
         Assert.Equal(0, s.GetPowerUpState("Ada")!.Streak);
     }
@@ -379,12 +377,12 @@ public class AsyncRaceSessionTests
         ]);
         s.TryJoin("Ada", "c1");
         var start = DateTimeOffset.UtcNow;
-        Assert.True(s.StartRace(start).ok);
-        Assert.True(s.TryUsePowerUp("c1", PowerUpId.Double).ok);
+        Assert.True(s.StartRace(start).IsOk);
+        Assert.True(s.TryUsePowerUp("c1", PowerUpId.Double).IsOk);
         Assert.True(s.GetPowerUpState("Ada")!.DoubleActive);
 
         var endsAt = s.GetRaceState("Ada")!.EndsAtUtc!.Value;
-        var (timedOut, _) = s.TryTimeoutRacePlayer("Ada", endsAt);
+        var timedOut = s.TryTimeoutRacePlayer("Ada", endsAt) is not null;
         Assert.True(timedOut);
         Assert.False(s.GetPowerUpState("Ada")!.DoubleActive);
     }
@@ -416,7 +414,7 @@ public class AsyncRaceSessionTests
         {
             var question = race.Current!;
             var pick = correct ? question.CorrectIndex : question.CorrectIndex == 0 ? 1 : 0;
-            Assert.True(session.SubmitRaceAnswer(nickname, pick, now).Ok);
+            Assert.True(session.SubmitRaceAnswer(nickname, pick, now).IsOk);
         }
     }
 
@@ -425,7 +423,7 @@ public class AsyncRaceSessionTests
         while (session.GetRaceState(nickname) is { Finished: false } race)
         {
             var endsAt = race.EndsAtUtc!.Value;
-            var (timedOut, _) = session.TryTimeoutRacePlayer(nickname, endsAt);
+            var timedOut = session.TryTimeoutRacePlayer(nickname, endsAt) is not null;
             Assert.True(timedOut);
         }
     }

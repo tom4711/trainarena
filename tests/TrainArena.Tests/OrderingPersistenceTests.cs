@@ -4,10 +4,12 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using TrainArena.Application;
 using TrainArena.Contracts;
 using TrainArena.Data;
 using TrainArena.Data.Entities;
 using TrainArena.Game;
+using TrainArena.Import;
 
 namespace TrainArena.Tests;
 
@@ -48,7 +50,7 @@ public class OrderingRulesTests
               { "text": "Zu kurz", "displayKind": "sortieren", "options": ["a", "b"] }
             ] }
             """);
-        var q = Assert.Single(result.Questions);
+        var q = Assert.Single(result.Questions).Draft;
         Assert.Equal(QuestionDisplayKind.Ordering, q.DisplayKind);
         Assert.Equal(0, q.CorrectIndex);
         Assert.Single(result.Errors);
@@ -62,7 +64,7 @@ public class OrderingRulesTests
             OSI?,Bit,Sicherung,Vermittlung,Transport,,reihenfolge
             """);
         Assert.Empty(result.Errors);
-        var q = Assert.Single(result.Questions);
+        var q = Assert.Single(result.Questions).Draft;
         Assert.Equal(QuestionDisplayKind.Ordering, q.DisplayKind);
         Assert.Equal(4, q.Options.Count);
     }
@@ -126,7 +128,7 @@ public class OrderingEditorAndHubTests : IClassFixture<TrainArenaWebAppFactory>
         var created = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync("CreateRoom", quizId, null, null, null, null);
         var room = await created;
-        var joined = host.WaitFor<PlayerJoinedMessage>("PlayerJoined");
+        var joined = host.WaitFor<LobbyStateMessage>("LobbyState");
         await player.InvokeAsync("JoinRoom", room.Code, "Order1");
         await joined;
 

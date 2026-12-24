@@ -6,8 +6,6 @@ public sealed record RoomCreatedMessage(string Code, string HostToken);
 /// <summary>Sent only to the joining player. <paramref name="RejoinToken"/> is required to reclaim a connected slot.</summary>
 public sealed record JoinedMessage(string Nickname, string RejoinToken);
 
-public sealed record PlayerJoinedMessage(string Nickname, int ConnectedCount);
-
 public sealed record LobbyPlayerDto(string Nickname, bool IsConnected);
 
 public sealed record LobbyStateMessage(IReadOnlyList<LobbyPlayerDto> Players, int ConnectedCount);
@@ -47,8 +45,6 @@ public sealed record QuestionEndedMessage(
     IReadOnlyList<TextAnswerDto>? TextAnswers = null);
 
 public sealed record TextAnswerDto(string Text, int Count, bool Correct);
-
-public sealed record ScoreUpdateMessage(string Nickname, int Score, int PointsAwarded);
 
 public sealed record LeaderboardEntryDto(string Nickname, int Score);
 
@@ -150,7 +146,7 @@ public static class PowerUpFxKinds
     public const string AttackBlocked = "attack_blocked";
 }
 
-/// <summary>Wire names of <see cref="TrainArena.Game.QuestionKind"/> (player/question.js, host/question.js).</summary>
+/// <summary>Wire names of the question kinds (player/question.js, host/question.js).</summary>
 public static class QuestionKinds
 {
     public const string Single = "single";
@@ -159,14 +155,4 @@ public static class QuestionKinds
     public const string Text = "text";
     public const string Poll = "poll";
     public const string WordCloud = "wordcloud";
-
-    public static string ToWire(TrainArena.Game.QuestionKind kind) => kind switch
-    {
-        TrainArena.Game.QuestionKind.MultiSelect => MultiSelect,
-        TrainArena.Game.QuestionKind.Ordering => Ordering,
-        TrainArena.Game.QuestionKind.Text => Text,
-        TrainArena.Game.QuestionKind.Poll => Poll,
-        TrainArena.Game.QuestionKind.WordCloud => WordCloud,
-        _ => Single,
-    };
 }

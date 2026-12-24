@@ -13,7 +13,7 @@
 
 Self-hosted Live-Quiz für **Ausbilder ↔ Azubis** (LAN-first, Kahoot-Alternative).
 
-Ein ASP.NET-Core-Prozess: Host/Editor (Razor) · Player (HTML/JS) · SignalR · SQLite.
+Ein ASP.NET-Core-Prozess: Host/Editor (Razor) · Player (HTML/JS) · SignalR · SQLite. Wie der Code aufgebaut ist, steht in der [Architekturübersicht](docs/architecture.md).
 
 ## Schnellstart
 
@@ -64,6 +64,19 @@ Azubis sind im selben Netz wie der Host-Rechner. Deshalb gilt:
 - Soll der Host auch von einem anderen Gerät (Tablet, zweiter Laptop) bedienbar sein, beim Start eine **Admin-PIN** setzen: `TRAINARENA_ADMIN_PIN=482913`. Nach fünf falschen Versuchen ist die Anmeldung für eine Minute gesperrt; lieber 6+ Stellen wählen.
 - Der Raumcode allein reicht nicht, um den Host zu übernehmen: Host und Spieler bekommen beim Beitritt ein geheimes Token, das beim Neuladen oder Reconnect mitgeschickt wird. Ein verbundener Spieler kann nicht unter seinem Nickname „gekapert“ werden; ein getrennter Spieler kann seinen Platz auch ohne Token zurückholen.
 - **Docker:** Im Container sieht jeder Zugriff „fremd“ aus. Ohne PIN bleibt der Host dort deshalb für alle offen (mit Warnung im Startlog) — für den Unterricht `TRAINARENA_ADMIN_PIN` in `docker-compose.yml` setzen.
+
+### Einstellungen
+
+Alles ist optional. Kurznamen gibt es nur als Umgebungsvariable; die Optionen im Abschnitt `TrainArena` lassen sich in `appsettings.json` oder als Umgebungsvariable `TrainArena__<Name>` setzen und haben Vorrang vor dem Kurznamen. Bei einem ungültigen Wert startet die App nicht und nennt die Einstellung.
+
+| Umgebungsvariable | Option in `TrainArena` | Standard | Bedeutung |
+|-------------------|------------------------|----------|-----------|
+| `TRAINARENA_ADMIN_PIN` | `AdminPin` | keine | PIN für Host und Editor auf anderen Geräten, mindestens **4** Zeichen |
+| `TRAINARENA_DB` | `Database` | `trainarena.db` im Datenordner | Pfad der SQLite-Datei |
+| `TRAINARENA_KEYS` | `KeyDirectory` | Standard von ASP.NET Core | Ordner für die Schlüssel, die Editor-Formulare absichern (im Docker-Image `/data/keys`) |
+| – | `AdminOpenWithoutPin` | `false`, im Container `true` | Host und Editor ohne PIN für alle Geräte öffnen |
+| – | `RoomRetentionMinutes` | `30` | Wie lange beendete und verlassene Räume wieder aufrufbar bleiben (1–1440 Minuten) |
+| `ASPNETCORE_URLS` | – (`urls`) | `http://0.0.0.0:5175` | Adresse und Port; ist der Port belegt, nimmt die App den nächsten freien |
 
 ### Daten
 
@@ -140,10 +153,9 @@ Trennzeichen darf Komma, Semikolon oder Tabulator sein, der Zeichensatz UTF-8 od
 | `text` | ja | Fragetext (mehrzeilig ok). Code als Markdown-Fence im Text, z. B. ` ```csharp ` … ` ``` ` |
 | `displayKind` | nein | `mc` (Standard), `trueFalse` (auch `true_false`, `tf`, `wahrfalsch`, `wahr_falsch`), `multi` (Mehrfachauswahl; auch `multiselect`, `mehrfachauswahl`), `order` (Sortieren; auch `ordering`, `sortieren`, `reihenfolge`), `text` (Code-Output/Freitext; auch `code`, `freitext`), `poll` (Umfrage; auch `umfrage`) oder `wordcloud` (Wortwolke; auch `wortwolke`) |
 | `options` | bei `mc` | 2–6 Strings, **ohne Lücken** in der Liste. Bei `trueFalse` entfallen — es werden automatisch `Wahr` / `Falsch` gesetzt |
-| `correctIndex` | ja (außer `multi`, `order`) | **0-basierter** Index der richtigen Option |
+| `correctIndex` | bei `mc` und `trueFalse` | **0-basierter** Index der richtigen Option |
 | `ignoreCase` | nein | nur `text`: `true` = Groß-/Kleinschreibung egal (Standard: exakt) |
 | `correctIndexes` | bei `multi` | 0-basierte Indizes **aller** richtigen Optionen, z. B. `[0, 2]` (mindestens eine) |
-
 | `timeLimitSeconds` | nein | 5–120; sonst **20** |
 | `explanation` | nein | Freitext (wird bei >2000 Zeichen gekürzt) |
 | `tags` | nein | String-Array für Themen-Filter beim Host (Prüfungsmodus) |
@@ -158,7 +170,7 @@ Ungültige Fragen werden übersprungen; gültige werden trotzdem importiert (Hin
 
 Host und Player rendern Code-Fences mit Syntax-Highlighting (Prism, lokal unter `wwwroot/lib/prism/`).
 
-**Editor (zusätzlich zum Import):** Fragetyp **Multiple Choice** (2–6 Optionen, genau eine richtig), **Wahr/Falsch**, **Mehrfachauswahl** (2–6 Optionen, mehrere richtig; gewertet wird nur die exakt richtige Auswahl, wie bei der IHK) oder **Sortieren** (3–6 Begriffe in richtiger Reihenfolge eintragen); optionale **Erklärung**, **Themen-Tags** und **IHK-Punkte**. **50/50** skaliert mit der Antwortanzahl: bei ≥4 Optionen zwei falsche ausblenden, bei 3 eine; bei 2 Optionen deaktiviert. Bei Mehrfachauswahl bleibt immer mindestens eine falsche Option sichtbar.
+**Editor (zusätzlich zum Import):** Fragetyp **Multiple Choice** (2–6 Optionen, genau eine richtig), **Wahr/Falsch**, **Mehrfachauswahl** (2–6 Optionen, mehrere richtig; gewertet wird nur die exakt richtige Auswahl, wie bei der IHK) **Sortieren** (3–6 Begriffe in richtiger Reihenfolge eintragen), **Code-Output / Freitext**, **Umfrage** oder **Wortwolke**; optionale **Erklärung**, **Themen-Tags** und **IHK-Punkte**. **50/50** skaliert mit der Antwortanzahl: bei ≥4 Optionen zwei falsche ausblenden, bei 3 eine; bei 2 Optionen deaktiviert. Bei Mehrfachauswahl bleibt immer mindestens eine falsche Option sichtbar.
 
 **CSV:** optionale Spalte `Typ` (`mc`, `multi`, …). Bei `multi` enthält die Richtig-Spalte alle richtigen Optionen, z. B. `A;C`; bei `order` bleibt sie leer und die Optionen stehen in richtiger Reihenfolge. Ohne `Typ`-Spalte zählt wie bisher nur die erste Angabe.
 

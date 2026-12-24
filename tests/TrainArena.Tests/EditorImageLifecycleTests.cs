@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using TrainArena.Application;
 using TrainArena.Data;
 using TrainArena.Data.Entities;
+using TrainArena.Images;
 using TrainArena.Pages.Editor;
 
 namespace TrainArena.Tests;
@@ -43,7 +44,7 @@ public sealed class EditorImageLifecycleTests : IDisposable
 
         await using var db = CreateDb();
         await Page(db).OnPostUpdateQuestionAsync(
-            _quizId, questionId, "Frage?", null, "a", "b", null, null, null, null, 0, image: Png("neu.png"));
+            _quizId, questionId, Form(Png("neu.png")));
 
         var newPath = await ImagePathAsync(questionId);
         Assert.NotEqual(oldPath, newPath);
@@ -62,7 +63,7 @@ public sealed class EditorImageLifecycleTests : IDisposable
         await using (var db = CreateDb())
         {
             await Assert.ThrowsAnyAsync<Exception>(() => Page(db).OnPostUpdateQuestionAsync(
-                _quizId, questionId, "Frage?", null, "a", "b", null, null, null, null, 0, image: Png("neu.png")));
+                _quizId, questionId, Form(Png("neu.png"))));
         }
 
         _failSave.Fail = false;
@@ -81,7 +82,7 @@ public sealed class EditorImageLifecycleTests : IDisposable
         await using (var db = CreateDb())
         {
             await Assert.ThrowsAnyAsync<Exception>(() => Page(db).OnPostUpdateQuestionAsync(
-                _quizId, questionId, "Frage?", null, "a", "b", null, null, null, null, 0, removeImage: true));
+                _quizId, questionId, Form(removeImage: true)));
         }
 
         _failSave.Fail = false;
@@ -118,7 +119,7 @@ public sealed class EditorImageLifecycleTests : IDisposable
         await using (var db = CreateDb())
         {
             await Assert.ThrowsAnyAsync<Exception>(() => Page(db).OnPostAddQuestionAsync(
-                _quizId, "Frage?", null, "a", "b", null, null, null, null, 0, image: Png("bild.png")));
+                _quizId, Form(Png("bild.png"))));
         }
 
         _failSave.Fail = false;
@@ -133,7 +134,7 @@ public sealed class EditorImageLifecycleTests : IDisposable
 
         await using (var db = CreateDb())
         {
-            await new IndexModel(new QuizEditorService(db, _images, NullLogger<QuizEditorService>.Instance)).OnPostDeleteAsync(_quizId);
+            await new IndexModel(new QuizEditorService(db, _images, NullLogger<QuizEditorService>.Instance)).OnPostDeleteAsync(_quizId, CancellationToken.None);
         }
 
         Assert.False(FileExists(path));
@@ -144,7 +145,7 @@ public sealed class EditorImageLifecycleTests : IDisposable
         await using (var db = CreateDb())
         {
             await Page(db).OnPostAddQuestionAsync(
-                _quizId, "Frage?", null, "a", "b", null, null, null, null, 0, image: Png("bild.png"));
+                _quizId, Form(Png("bild.png")));
         }
 
         await using var read = CreateDb();
@@ -158,6 +159,15 @@ public sealed class EditorImageLifecycleTests : IDisposable
         await using var db = CreateDb();
         return (await db.Questions.SingleAsync(q => q.Id == questionId)).ImagePath!;
     }
+
+    private static QuestionFormModel Form(IFormFile? image = null, bool removeImage = false) => new()
+    {
+        Text = "Frage?",
+        Option0 = "a",
+        Option1 = "b",
+        Image = image,
+        RemoveImage = removeImage,
+    };
 
     private EditModel Page(AppDbContext db) => new(new QuizEditorService(db, _images, NullLogger<QuizEditorService>.Instance));
 

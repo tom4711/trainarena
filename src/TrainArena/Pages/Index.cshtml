@@ -1,158 +1,138 @@
 @page
 @{
-    ViewData["Title"] = "TrainArena Host";
-    Layout = null;
+    ViewData["Title"] = "TrainArena — Host";
+    ViewData["Heading"] = "TrainArena";
 }
-<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <link rel="icon" href="/assets/brand/favicon.png?v=20261008" type="image/png" />
-    <link rel="apple-touch-icon" href="/assets/brand/logo-icon.png?v=20261008" />
-    <title>TrainArena — Host</title>
-    <meta name="theme-color" content="#070b1a" />
-    <script src="/js/theme.js"></script>
-    <link rel="stylesheet" href="/css/theme.css" />
-    <link rel="stylesheet" href="/css/host.css" />
-</head>
-<body>
-    <main class="host">
-        <div class="brand-row">
-            <img class="brand-mark" src="/assets/brand/logo-icon.png?v=20261008" width="64" height="64" alt="TrainArena" />
-            <h1>TrainArena</h1>
-            <button type="button" class="theme-toggle" data-theme-toggle aria-label="Design wechseln" aria-pressed="false">
-                <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
-                <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"></path></svg>
-            </button>
+<p class="tagline">Host · Ausbilder · <a href="/Editor">Quiz-Editor</a></p>
+
+<section id="setup" class="panel">
+    <label>Quiz wählen
+        <select id="quiz-select" aria-label="Quiz wählen" disabled>
+            <option value="">Quiz werden geladen…</option>
+        </select>
+    </label>
+    <fieldset id="powerup-setup" class="powerup-setup">
+        <legend>Power-Ups</legend>
+        <label class="inline">
+            <input type="checkbox" id="pu-enabled" checked />
+            Aktiviert
+        </label>
+        <label class="inline">
+            Streak alle
+            <input type="number" id="pu-streak" min="0" max="99" value="2" />
+            richtige
+        </label>
+        <div class="pu-starters">
+            <label>50/50 <input type="number" id="pu-fifty" min="0" max="9" value="1" /></label>
+            <label>Double <input type="number" id="pu-double" min="0" max="9" value="1" /></label>
+            <label>Extra-Zeit <input type="number" id="pu-extra" min="0" max="9" value="0" /></label>
+            <label>Shield <input type="number" id="pu-shield" min="0" max="9" value="1" /></label>
+            <label>Störimpuls <input type="number" id="pu-disrupt" min="0" max="9" value="1" /></label>
         </div>
-        <p class="tagline">Host · Ausbilder · <a href="/Editor">Quiz-Editor</a></p>
-
-        <section id="setup" class="panel">
-            <label>Quiz wählen
-                <select id="quiz-select" aria-label="Quiz wählen" disabled>
-                    <option value="">Quiz werden geladen…</option>
-                </select>
-            </label>
-            <fieldset id="powerup-setup" class="powerup-setup">
-                <legend>Power-Ups</legend>
-                <label class="inline">
-                    <input type="checkbox" id="pu-enabled" checked />
-                    Aktiviert
-                </label>
-                <label class="inline">
-                    Streak alle
-                    <input type="number" id="pu-streak" min="0" max="99" value="2" />
-                    richtige
-                </label>
-                <div class="pu-starters">
-                    <label>50/50 <input type="number" id="pu-fifty" min="0" max="9" value="1" /></label>
-                    <label>Double <input type="number" id="pu-double" min="0" max="9" value="1" /></label>
-                    <label>Extra-Zeit <input type="number" id="pu-extra" min="0" max="9" value="0" /></label>
-                    <label>Shield <input type="number" id="pu-shield" min="0" max="9" value="1" /></label>
-                    <label>Störimpuls <input type="number" id="pu-disrupt" min="0" max="9" value="1" /></label>
-                </div>
-            </fieldset>
-            <fieldset id="auto-advance-setup" class="powerup-setup">
-                <legend>Auto-Weiter</legend>
-                <label class="inline">
-                    <input type="checkbox" id="aa-enabled" />
-                    Automatisch weiter
-                </label>
-                <label class="inline">
-                    Verzögerung
-                    <select id="aa-delay" aria-label="Verzögerung bis zur nächsten Frage">
-                        <option value="3">3 Sekunden</option>
-                        <option value="5" selected>5 Sekunden</option>
-                        <option value="10">10 Sekunden</option>
-                    </select>
-                </label>
-            </fieldset>
-            <fieldset id="async-race-setup" class="powerup-setup">
-                <legend>Async-Rennen</legend>
-                <label class="inline">
-                    <input type="checkbox" id="async-race-enabled" />
-                    Async-Rennen (jeder spielt im eigenen Tempo)
-                </label>
-            </fieldset>
-            <fieldset id="exam-setup" class="powerup-setup">
-                <legend>Prüfung / Themen</legend>
-                <label class="inline">
-                    <input type="checkbox" id="exam-enabled" />
-                    Prüfungsmodus (IHK 100 Punkte, ohne Power-Ups)
-                </label>
-                <div id="tag-filter-wrap" class="tag-filter hidden">
-                    <p class="muted">Themen-Filter (optional, ODER):</p>
-                    <div id="tag-filter" class="tag-filter-list"></div>
-                </div>
-            </fieldset>
-            <button id="btn-create" type="button" disabled>Raum erstellen</button>
-            <p id="room-code" class="code hidden" aria-live="polite"></p>
-            <div id="qr-wrap" class="hidden">
-                <canvas id="qr-canvas" width="180" height="180" aria-label="QR-Code zum Beitreten"></canvas>
-                <p id="join-url" class="hint"></p>
-            </div>
-            <p id="lobby-status" class="status is-loading" aria-live="polite">Verbinde…</p>
-            <ul id="player-list" aria-label="Verbundene Spieler"></ul>
-            <button id="btn-start" type="button" class="hidden" disabled>Quiz starten</button>
-            <p class="hint">Tipp: Host-Seite über die LAN-IP öffnen (nicht localhost), damit Handys den QR-Link erreichen.</p>
-        </section>
-
-        <section id="live" class="panel hidden">
-            <div class="live-meta">
-                <p id="progress" class="muted"></p>
-                <p id="timer" class="timer" aria-live="polite"></p>
-                <button id="btn-pause" type="button" class="secondary btn-pause hidden" aria-pressed="false" title="Uhr anhalten, z. B. um etwas zu erklären">⏸ Pause</button>
-            </div>
-            <div id="question-text" class="q-text" role="heading" aria-level="2"></div>
-            <img id="question-image" class="q-image hidden" alt="" />
-            <div id="arena-actions" class="button-row hidden" aria-label="Arena-Power-Ups">
-                <button id="btn-boost" type="button">Team-Boost</button>
-                <button id="btn-time-plus" type="button">Zeit +5</button>
-            </div>
-            <p id="arena-status" class="hidden" aria-live="polite"></p>
-            <ol id="options" class="options"></ol>
-            <p id="reveal" class="reveal hidden"></p>
-            <div id="question-explanation" class="explanation hidden" aria-live="polite"></div>
-            <div id="async-scoreboard" class="board async-scoreboard hidden" aria-live="polite">
-                <h3>Live-Rennen</h3>
-                <ol id="async-scoreboard-list"></ol>
-            </div>
-            <div id="board" class="board hidden">
-                <h3>Rangliste</h3>
-                <ol id="board-list"></ol>
-                <p id="board-hint" class="muted hidden">Du entscheidest mit „Weiter“ — kein automatischer Wechsel.</p>
-                <p id="board-auto-advance" class="hint hidden" aria-live="polite"></p>
-            </div>
-            <button id="btn-next" type="button" class="hidden">Nächste Frage</button>
-            <p id="finished" class="hidden">Runde beendet. Danke!</p>
-            <button id="btn-export-results" type="button" class="secondary hidden">Ergebnisse als CSV herunterladen</button>
-            <section id="review" class="review hidden" aria-label="Fragen-Review">
-                <h3>Fragen-Review</h3>
-                <div id="review-list"></div>
-            </section>
-        </section>
-
-        <div id="fx-overlay" class="fx-overlay hidden" aria-live="assertive" aria-atomic="true">
-            <div class="fx-burst" aria-hidden="true"></div>
-            <p id="fx-title" class="fx-title"></p>
-            <p id="fx-sub" class="fx-sub"></p>
+    </fieldset>
+    <fieldset id="auto-advance-setup" class="powerup-setup">
+        <legend>Auto-Weiter</legend>
+        <label class="inline">
+            <input type="checkbox" id="aa-enabled" />
+            Automatisch weiter
+        </label>
+        <label class="inline">
+            Verzögerung
+            <select id="aa-delay" aria-label="Verzögerung bis zur nächsten Frage">
+                <option value="3">3 Sekunden</option>
+                <option value="5" selected>5 Sekunden</option>
+                <option value="10">10 Sekunden</option>
+            </select>
+        </label>
+    </fieldset>
+    <fieldset id="async-race-setup" class="powerup-setup">
+        <legend>Async-Rennen</legend>
+        <label class="inline">
+            <input type="checkbox" id="async-race-enabled" />
+            Async-Rennen (jeder spielt im eigenen Tempo)
+        </label>
+    </fieldset>
+    <fieldset id="exam-setup" class="powerup-setup">
+        <legend>Prüfung / Themen</legend>
+        <label class="inline">
+            <input type="checkbox" id="exam-enabled" />
+            Prüfungsmodus (IHK 100 Punkte, ohne Power-Ups)
+        </label>
+        <div id="tag-filter-wrap" class="tag-filter hidden">
+            <p class="muted">Themen-Filter (optional, ODER):</p>
+            <div id="tag-filter" class="tag-filter-list"></div>
         </div>
+    </fieldset>
+    <button id="btn-create" type="button" disabled>Raum erstellen</button>
+    <p id="room-code" class="code hidden" aria-live="polite"></p>
+    <div id="qr-wrap" class="hidden">
+        <canvas id="qr-canvas" width="180" height="180" aria-label="QR-Code zum Beitreten"></canvas>
+        <p id="join-url" class="hint"></p>
+    </div>
+    <p id="lobby-status" class="status is-loading" aria-live="polite">Verbinde…</p>
+    <ul id="player-list" aria-label="Verbundene Spieler"></ul>
+    <button id="btn-start" type="button" class="hidden" disabled>Quiz starten</button>
+    <p class="hint">Tipp: Host-Seite über die LAN-IP öffnen (nicht localhost), damit Handys den QR-Link erreichen.</p>
+</section>
 
-        <div class="host-footer">
-            <div class="audio-controls" aria-label="Hintergrundmusik">
-                <button id="btn-audio-mute" type="button" class="secondary" aria-pressed="false">Ton an</button>
-                <label class="audio-volume">
-                    Lautstärke
-                    <input id="audio-volume" type="range" min="0" max="100" value="22" step="1" aria-label="Musik-Lautstärke" />
-                </label>
-            </div>
-            <button id="btn-shutdown" type="button" class="danger secondary">Server beenden</button>
-            <p class="app-version" aria-label="App-Version">v@(AppVersion.Display)</p>
-        </div>
-    </main>
+<section id="live" class="panel hidden">
+    <div class="live-meta">
+        <p id="progress" class="muted"></p>
+        <p id="timer" class="timer" aria-live="polite"></p>
+        <button id="btn-pause" type="button" class="secondary btn-pause hidden" aria-pressed="false" title="Uhr anhalten, z. B. um etwas zu erklären">⏸ Pause</button>
+    </div>
+    <div id="question-text" class="q-text" role="heading" aria-level="2"></div>
+    <img id="question-image" class="q-image hidden" alt="" />
+    <div id="arena-actions" class="button-row hidden" aria-label="Arena-Power-Ups">
+        <button id="btn-boost" type="button">Team-Boost</button>
+        <button id="btn-time-plus" type="button">Zeit +5</button>
+    </div>
+    <p id="arena-status" class="hidden" aria-live="polite"></p>
+    <ol id="options" class="options"></ol>
+    <p id="reveal" class="reveal hidden"></p>
+    <div id="question-explanation" class="explanation hidden" aria-live="polite"></div>
+    <div id="async-scoreboard" class="board async-scoreboard hidden" aria-live="polite">
+        <h3>Live-Rennen</h3>
+        <ol id="async-scoreboard-list"></ol>
+    </div>
+    <div id="board" class="board hidden">
+        <h3>Rangliste</h3>
+        <ol id="board-list"></ol>
+        <p id="board-hint" class="muted hidden">Du entscheidest mit „Weiter“ — kein automatischer Wechsel.</p>
+        <p id="board-auto-advance" class="hint hidden" aria-live="polite"></p>
+    </div>
+    <button id="btn-next" type="button" class="hidden">Nächste Frage</button>
+    <p id="finished" class="hidden">Runde beendet. Danke!</p>
+    <button id="btn-export-results" type="button" class="secondary hidden">Ergebnisse als CSV herunterladen</button>
+    <section id="review" class="review hidden" aria-label="Fragen-Review">
+        <h3>Fragen-Review</h3>
+        <div id="review-list"></div>
+    </section>
+</section>
 
+<div id="fx-overlay" class="fx-overlay hidden" aria-live="assertive" aria-atomic="true">
+    <div class="fx-burst" aria-hidden="true"></div>
+    <p id="fx-title" class="fx-title"></p>
+    <p id="fx-sub" class="fx-sub"></p>
+</div>
+
+<div class="host-footer">
+    <div class="audio-controls" aria-label="Hintergrundmusik">
+        <button id="btn-audio-mute" type="button" class="secondary" aria-pressed="false">Ton an</button>
+        <label class="audio-volume">
+            Lautstärke
+            <input id="audio-volume" type="range" min="0" max="100" value="22" step="1" aria-label="Musik-Lautstärke" />
+        </label>
+    </div>
+    <button id="btn-shutdown" type="button" class="danger secondary">Server beenden</button>
+    <p class="app-version" aria-label="App-Version">v@(AppVersion.Display)</p>
+</div>
+
+@section Styles {
     <link rel="stylesheet" href="/lib/prism/prism-tomorrow.min.css" />
+}
+
+@section Scripts {
     <script src="/lib/signalr/signalr.min.js"></script>
     <script src="/lib/qrcode/qrcode.min.js"></script>
     <script src="/lib/prism/prism.min.js"></script>
@@ -167,5 +147,4 @@
     <script src="/js/host/results.js"></script>
     <script src="/js/host/results-csv.js"></script>
     <script src="/js/host.js"></script>
-</body>
-</html>
+}

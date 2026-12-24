@@ -9,7 +9,7 @@ public class PowerUpInventoryTests
     public void TryJoin_CopiesStarterInventory()
     {
         var session = new GameSession("ABC123", "host1", Guid.NewGuid(), PowerUpRoomConfig.CreateDefault());
-        Assert.True(session.TryJoin("Ada", "c1").ok);
+        Assert.True(session.TryJoin("Ada", "c1").IsOk);
         var state = session.GetPowerUpState("Ada");
         Assert.NotNull(state);
         Assert.Equal(1, state!.Inventory[PowerUpId.FiftyFifty]);
@@ -25,7 +25,7 @@ public class PowerUpInventoryTests
         var cfg = PowerUpRoomConfig.CreateDefault();
         cfg = cfg with { Enabled = false };
         var session = new GameSession("ABC123", "host1", Guid.NewGuid(), cfg);
-        Assert.True(session.TryJoin("Ada", "c1").ok);
+        Assert.True(session.TryJoin("Ada", "c1").IsOk);
         var state = session.GetPowerUpState("Ada")!;
         Assert.All(state.Inventory.Values, v => Assert.Equal(0, v));
     }

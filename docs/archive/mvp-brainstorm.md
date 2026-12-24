@@ -1,5 +1,7 @@
 # TrainArena MVP — Brainstorm (Klärfragen)
 
+> **Archiv:** historisches Dokument aus der Planung (September 2026), wird nicht mehr gepflegt. Aktueller Stand: [README](../../README.md) und [Architektur](../architecture.md).
+
 **Stand:** 2026-09-17  
 **Skill:** brainstorming (Fragen vor Design-Lock)  
 **Sprache:** DE + EN wie in den Context-Docs.

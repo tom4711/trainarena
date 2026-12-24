@@ -29,14 +29,14 @@ public class OrderingGameTests
     public void Ordering_exact_sequence_is_correct()
     {
         var q = Shuffled(OrderQ());
-        Assert.Equal((null, true), AnswerGrading.Grade(q, new PlayerAnswer([2, 3, 0, 1])));
+        Assert.True(AnswerGrading.Grade(q, new PlayerAnswer([2, 3, 0, 1])).Value);
     }
 
     [Fact]
     public void Ordering_wrong_sequence_is_wrong()
     {
         var q = Shuffled(OrderQ());
-        Assert.Equal((null, false), AnswerGrading.Grade(q, new PlayerAnswer([3, 2, 0, 1])));
+        Assert.False(AnswerGrading.Grade(q, new PlayerAnswer([3, 2, 0, 1])).Value);
     }
 
     [Fact]
@@ -81,13 +81,13 @@ public class OrderingGameTests
         s.SetQuestions([OrderQ()]);
         var q = s.PeekNextQuestion()!;
         var now = DateTimeOffset.UtcNow;
-        Assert.True(s.StartQuestion(q, now).ok);
+        Assert.True(s.StartQuestion(q, now).IsOk);
 
         var right = s.SubmitAnswer("p1", new PlayerAnswer(q.CorrectIndexes.ToArray()), now);
         var wrong = s.SubmitAnswer("p2", new PlayerAnswer(q.CorrectIndexes.Reverse().ToArray()), now);
-        Assert.True(right.points > 0);
-        Assert.True(wrong.ok);
-        Assert.Equal(0, wrong.points);
+        Assert.True(right.Value > 0);
+        Assert.True(wrong.IsOk);
+        Assert.Equal(0, wrong.Value);
 
         var closed = s.CloseQuestion()!;
         Assert.Equal(QuestionKind.Ordering, closed.Kind);
@@ -120,12 +120,12 @@ public class OrderingGameTests
         s.TryJoin("Ada", "p1");
         s.TryJoin("Bob", "p2");
         s.SetQuestions([OrderQ()]);
-        Assert.True(s.StartRace(DateTimeOffset.UtcNow).ok);
+        Assert.True(s.StartRace(DateTimeOffset.UtcNow).IsOk);
         var ada = s.GetRaceState("Ada")!.Current!;
         var bob = s.GetRaceState("Bob")!.Current!;
         Assert.Equal(ada.Options, bob.Options);
 
-        var result = s.SubmitRaceAnswer("Ada", new PlayerAnswer(ada.CorrectIndexes.ToArray()), DateTimeOffset.UtcNow);
+        var result = s.SubmitRaceAnswer("Ada", new PlayerAnswer(ada.CorrectIndexes.ToArray()), DateTimeOffset.UtcNow).Value;
         Assert.True(result.Correct);
     }
 

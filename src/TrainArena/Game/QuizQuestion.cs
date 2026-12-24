@@ -10,6 +10,8 @@ public sealed class QuizQuestion
     /// <summary>How players answer and how the answer is graded.</summary>
     public QuestionKind Kind { get; init; } = QuestionKind.Single;
 
+    public QuestionKindTraits Traits => QuestionKindTraits.For(Kind);
+
     private readonly IReadOnlyList<int>? _correctIndexes;
 
     /// <summary>
@@ -26,10 +28,10 @@ public sealed class QuizQuestion
     public bool IgnoreCase { get; init; }
 
     /// <summary>False for polls and word clouds: no right answer, no points, no streak.</summary>
-    public bool IsScored => Kind is not (QuestionKind.Poll or QuestionKind.WordCloud);
+    public bool IsScored => Traits.IsScored;
 
     /// <summary>Players type their answer; <see cref="Options"/> (accepted answers) stay secret until the reveal.</summary>
-    public bool IsTyped => Kind is QuestionKind.Text or QuestionKind.WordCloud;
+    public bool IsTyped => Traits.IsTyped;
 
     public int TimeLimitSeconds { get; init; } = 20;
     public string? ImageUrl { get; init; }

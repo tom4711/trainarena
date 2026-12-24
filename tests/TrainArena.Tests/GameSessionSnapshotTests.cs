@@ -13,7 +13,7 @@ public class GameSessionSnapshotTests
         s.TryJoin("Ada", "p1");
         var q = new QuizQuestion { Text = "Q?", Options = ["a", "b", "c", "d"], CorrectIndex = 0, TimeLimitSeconds = 20 };
         s.SetQuestions([q]);
-        Assert.True(s.StartQuestion(q, t0).ok);
+        Assert.True(s.StartQuestion(q, t0).IsOk);
         return (s, q, t0);
     }
 
@@ -23,7 +23,7 @@ public class GameSessionSnapshotTests
         var (s, _, _) = ActiveRoom();
         var before = s.GetPowerUpState("Ada")!;
 
-        Assert.True(s.TryUsePowerUp("p1", PowerUpId.FiftyFifty).ok);
+        Assert.True(s.TryUsePowerUp("p1", PowerUpId.FiftyFifty).IsOk);
 
         Assert.Equal(1, before.Inventory[PowerUpId.FiftyFifty]);
         Assert.Null(before.MaskedWrongIndexes);

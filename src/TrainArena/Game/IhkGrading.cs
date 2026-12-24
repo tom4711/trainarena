@@ -24,8 +24,6 @@ public static class IhkGrading
 
     public static bool IsPassed(int points) => points >= PassThreshold;
 
-    public static bool IsPassedGrade(int grade) => grade is >= 1 and <= 4;
-
     /// <summary>
     /// Distribute <see cref="MaxPoints"/> across weights. Zero/negative weights become equal share.
     /// </summary>

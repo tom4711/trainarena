@@ -1,6 +1,8 @@
 using System.Text;
 using TrainArena.Data;
 using TrainArena.Data.Entities;
+using TrainArena.Images;
+using TrainArena.Import;
 
 namespace TrainArena.Tests;
 
@@ -33,11 +35,11 @@ public class QuizJsonImportTests
 
         Assert.Empty(result.Errors);
         Assert.Equal(2, result.Questions.Count);
-        Assert.Equal(QuestionDisplayKind.Mc, result.Questions[0].DisplayKind);
-        Assert.Equal(1, result.Questions[0].CorrectIndex);
-        Assert.Equal(15, result.Questions[0].TimeLimitSeconds);
-        Assert.Equal(QuestionDisplayKind.TrueFalse, result.Questions[1].DisplayKind);
-        Assert.Equal(["Wahr", "Falsch"], result.Questions[1].Options);
+        Assert.Equal(QuestionDisplayKind.Mc, result.Questions[0].Draft.DisplayKind);
+        Assert.Equal(1, result.Questions[0].Draft.CorrectIndex);
+        Assert.Equal(15, result.Questions[0].Draft.TimeLimitSeconds);
+        Assert.Equal(QuestionDisplayKind.TrueFalse, result.Questions[1].Draft.DisplayKind);
+        Assert.Equal(["Wahr", "Falsch"], result.Questions[1].Draft.Options);
     }
 
     [Fact]
@@ -57,7 +59,7 @@ public class QuizJsonImportTests
 
         Assert.Empty(result.Errors);
         Assert.Single(result.Questions);
-        Assert.Contains("```csharp", result.Questions[0].Text);
+        Assert.Contains("```csharp", result.Questions[0].Draft.Text);
     }
 
     [Fact]
@@ -134,9 +136,9 @@ public class QuizJsonImportTests
         var result = QuizJsonImport.Parse(json);
 
         Assert.Empty(result.Errors);
-        Assert.Equal("INNER JOIN verknüpft passende Zeilen.", result.Questions[0].Explanation);
-        Assert.Equal(["join", "sql"], result.Questions[0].Tags);
-        Assert.Equal(10, result.Questions[0].Points);
+        Assert.Equal("INNER JOIN verknüpft passende Zeilen.", result.Questions[0].Draft.Explanation);
+        Assert.Equal(["join", "sql"], result.Questions[0].Draft.Tags);
+        Assert.Equal(10, result.Questions[0].Draft.Points);
     }
 
     [Fact]
@@ -149,10 +151,10 @@ public class QuizJsonImportTests
 
         Assert.Empty(result.Errors);
         Assert.True(result.Questions.Count >= 16);
-        Assert.Contains(result.Questions, q => q.Text.Contains("```csharp"));
-        Assert.Contains(result.Questions, q => q.DisplayKind == QuestionDisplayKind.TrueFalse);
-        Assert.Contains(result.Questions, q => q.Tags is { Count: > 0 });
-        Assert.Contains(result.Questions, q => !string.IsNullOrWhiteSpace(q.Explanation));
+        Assert.Contains(result.Questions, q => q.Draft.Text.Contains("```csharp"));
+        Assert.Contains(result.Questions, q => q.Draft.DisplayKind == QuestionDisplayKind.TrueFalse);
+        Assert.Contains(result.Questions, q => q.Draft.Tags is { Count: > 0 });
+        Assert.Contains(result.Questions, q => !string.IsNullOrWhiteSpace(q.Draft.Explanation));
     }
 
     private static string FindRepoFile(string relativePath)

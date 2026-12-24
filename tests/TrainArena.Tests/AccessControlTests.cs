@@ -31,14 +31,14 @@ public class AccessControlTests
     public void TryRejoin_ConnectedPlayer_NeedsToken()
     {
         var session = new GameSessionStore(new RoomCodeGenerator()).Create("host", SeedQuizId);
-        Assert.True(session.TryJoin("Ada", "ada-1").ok);
+        Assert.True(session.TryJoin("Ada", "ada-1").IsOk);
         var token = session.RejoinTokenFor("Ada");
 
         var (stolen, error) = session.TryRejoin("Ada", "intruder", null);
         Assert.False(stolen);
         Assert.Equal(GameError.NicknameTaken, error);
 
-        Assert.True(session.TryRejoin("Ada", "ada-2", token).ok);
+        Assert.True(session.TryRejoin("Ada", "ada-2", token).IsOk);
         Assert.Equal("ada-2", session.Players[0].ConnectionId);
     }
 
@@ -46,16 +46,16 @@ public class AccessControlTests
     public void TryRejoin_DisconnectedPlayer_WithoutToken_GetsNewToken()
     {
         var session = new GameSessionStore(new RoomCodeGenerator()).Create("host", SeedQuizId);
-        Assert.True(session.TryJoin("Ada", "ada-1").ok);
+        Assert.True(session.TryJoin("Ada", "ada-1").IsOk);
         var oldToken = session.RejoinTokenFor("Ada");
         Assert.True(session.MarkDisconnected("ada-1"));
 
-        Assert.True(session.TryRejoin("Ada", "ada-2", null).ok);
+        Assert.True(session.TryRejoin("Ada", "ada-2", null).IsOk);
         var newToken = session.RejoinTokenFor("Ada");
         Assert.NotEqual(oldToken, newToken);
 
         // The old browser cannot push the reclaimed player out again.
-        Assert.False(session.TryRejoin("Ada", "ada-1", oldToken).ok);
+        Assert.False(session.TryRejoin("Ada", "ada-1", oldToken).IsOk);
     }
 
     // ── Hub ───────────────────────────────────────────────────────────────

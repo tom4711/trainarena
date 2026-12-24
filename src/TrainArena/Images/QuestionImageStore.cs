@@ -1,4 +1,4 @@
-namespace TrainArena.Data;
+namespace TrainArena.Images;
 
 /// <summary>
 /// Stores optional question images under wwwroot/uploads.
@@ -28,7 +28,8 @@ public sealed class QuestionImageStore
 
         Directory.CreateDirectory(UploadsPhysicalPath);
         var storedName = $"{Guid.NewGuid():N}{format.Extension}";
-        await File.WriteAllBytesAsync(Path.Combine(UploadsPhysicalPath, storedName), bytes, ct);
+        // Not cancelled, or half a file would stay behind.
+        await File.WriteAllBytesAsync(Path.Combine(UploadsPhysicalPath, storedName), bytes, CancellationToken.None);
         return "/uploads/" + storedName;
     }
 

@@ -9,9 +9,6 @@ namespace TrainArena.Game;
 /// </summary>
 public sealed partial class RoomScheduler : IDisposable
 {
-    /// <summary>How long Finished rooms stay available for RejoinHost / review restore.</summary>
-    public static readonly TimeSpan FinishedRetention = TimeSpan.FromMinutes(30);
-
     /// <summary>Time a disconnected player has to come back (page reload) before the question may close without them.</summary>
     public static readonly TimeSpan DisconnectGrace = TimeSpan.FromSeconds(3);
 

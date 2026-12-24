@@ -21,8 +21,6 @@ internal sealed class PowerUpEngine
 
     public PowerUpRoomConfig Config { get; }
 
-    public bool HasState(string nickname) => _states.ContainsKey(nickname);
-
     public PowerUpStateSnapshot? Snapshot(string nickname) =>
         _states.TryGetValue(nickname, out var state) ? PowerUpStateSnapshot.From(state) : null;
 
@@ -97,7 +95,7 @@ internal sealed class PowerUpEngine
     /// for Disrupt; <paramref name="extendClock"/> only for ExtraTime and returns the new end (or null
     /// when the clock was not extended).
     /// </summary>
-    public (bool ok, GameError? error, PowerUpUseResult? result) UsePlayerPowerUp(
+    public Result<PowerUpUseResult> UsePlayerPowerUp(
         string actorNickname,
         PowerUpId powerUpId,
         string? requestedTarget,
@@ -107,23 +105,23 @@ internal sealed class PowerUpEngine
     {
         if (!_states.TryGetValue(actorNickname, out var state))
         {
-            return (false, GameError.NotInRoom, null);
+            return GameError.NotInRoom;
         }
 
-        if (PowerUpCatalog.Get(powerUpId).Kind != PowerUpKind.Player)
+        if (PowerUpCatalog.KindOf(powerUpId) != PowerUpKind.Player)
         {
-            return (false, GameError.NotPlayerPowerUp, null);
+            return GameError.NotPlayerPowerUp;
         }
 
         if (state.Inventory[powerUpId] < 1)
         {
-            return (false, GameError.NoPowerUpsLeft, null);
+            return GameError.NoPowerUpsLeft;
         }
 
         var isSelfEffect = powerUpId is PowerUpId.FiftyFifty or PowerUpId.Double or PowerUpId.ExtraTime;
         if (isSelfEffect && state.HasSelfEffectActive)
         {
-            return (false, GameError.SelfEffectAlreadyUsed, null);
+            return GameError.SelfEffectAlreadyUsed;
         }
 
         if (powerUpId == PowerUpId.Disrupt)
@@ -131,17 +129,16 @@ internal sealed class PowerUpEngine
             return UseDisrupt(actorNickname, state, requestedTarget, disruptCandidates());
         }
 
-        if (powerUpId == PowerUpId.FiftyFifty
-            && question.Kind is QuestionKind.Ordering or QuestionKind.Text or QuestionKind.Poll or QuestionKind.WordCloud)
+        if (powerUpId == PowerUpId.FiftyFifty && !question.Traits.AllowsFiftyFifty)
         {
-            return (false, GameError.FiftyFiftyNotForKind, null);
+            return GameError.FiftyFiftyNotForKind;
         }
 
         var wrongCount = question.Options.Length - question.CorrectIndexes.Distinct().Count();
         var neededWrong = question.Kind == QuestionKind.MultiSelect ? 2 : 1;
         if (powerUpId == PowerUpId.FiftyFifty && (question.Options.Length < 3 || wrongCount < neededWrong))
         {
-            return (false, GameError.FiftyFiftyNeedsOptions, null);
+            return GameError.FiftyFiftyNeedsOptions;
         }
 
         DateTimeOffset? newEndsAt = null;
@@ -151,7 +148,7 @@ internal sealed class PowerUpEngine
             newEndsAt = extendClock();
             if (newEndsAt is null)
             {
-                return (false, GameError.ExtraTimeAlreadyUsed, null);
+                return GameError.ExtraTimeAlreadyUsed;
             }
         }
 
@@ -182,28 +179,25 @@ internal sealed class PowerUpEngine
                 break;
         }
 
-        return (
-            true,
-            null,
-            new PowerUpUseResult(powerUpId, masked, newEndsAt, actorNickname, null, false));
+        return new PowerUpUseResult(powerUpId, masked, newEndsAt, actorNickname, null, false);
     }
 
     /// <summary>
     /// Host arena event. The caller has checked power-ups/host events are on, the question is active
     /// and the caller is the host. <paramref name="extendClock"/> applies TimePlus.
     /// </summary>
-    public (bool ok, GameError? error, DateTimeOffset? newEndsAtUtc) UseHostEvent(
+    public Result<DateTimeOffset?> UseHostEvent(
         PowerUpId powerUpId,
         Func<DateTimeOffset?> extendClock)
     {
         if (_hostEventsUsedThisQuestion >= Config.MaxHostEventPerQuestion)
         {
-            return (false, GameError.HostBudgetExhausted, null);
+            return GameError.HostBudgetExhausted;
         }
 
-        if (PowerUpCatalog.Get(powerUpId).Kind != PowerUpKind.Host)
+        if (PowerUpCatalog.KindOf(powerUpId) != PowerUpKind.Host)
         {
-            return (false, GameError.NotHostEvent, null);
+            return GameError.NotHostEvent;
         }
 
         DateTimeOffset? newEndsAt = null;
@@ -216,11 +210,11 @@ internal sealed class PowerUpEngine
                 newEndsAt = extendClock();
                 break;
             default:
-                return (false, GameError.UnknownHostEvent, null);
+                return GameError.UnknownHostEvent;
         }
 
         _hostEventsUsedThisQuestion++;
-        return (true, null, newEndsAt);
+        return newEndsAt;
     }
 
     /// <summary>
@@ -302,21 +296,23 @@ internal sealed class PowerUpEngine
         return new StreakGrant(nickname, pick);
     }
 
-    private (bool ok, GameError? error, PowerUpUseResult? result) UseDisrupt(
+    private Result<PowerUpUseResult> UseDisrupt(
         string actorNickname,
         PlayerPowerUpState actorState,
         string? requestedTarget,
         IReadOnlyList<string> candidates)
     {
-        var (target, error) = ResolveDisruptTarget(requestedTarget, candidates);
-        if (error is not null)
+        var resolved = ResolveDisruptTarget(requestedTarget, candidates);
+        if (resolved.Error is { } error)
         {
-            return (false, error, null);
+            return error;
         }
 
-        if (!_states.TryGetValue(target!, out var targetState))
+        var target = resolved.Value;
+
+        if (!_states.TryGetValue(target, out var targetState))
         {
-            return (false, GameError.TargetNotFound, null);
+            return GameError.TargetNotFound;
         }
 
         actorState.Inventory[PowerUpId.Disrupt]--;
@@ -330,35 +326,32 @@ internal sealed class PowerUpEngine
             targetState.DisruptedThisQuestion = true;
         }
 
-        return (
-            true,
-            null,
-            new PowerUpUseResult(
+        return new PowerUpUseResult(
                 PowerUpId.Disrupt,
                 null,
                 null,
                 actorNickname,
                 target,
-                blocked));
+                blocked);
     }
 
-    private (string? targetNickname, GameError? error) ResolveDisruptTarget(
+    private Result<string> ResolveDisruptTarget(
         string? requested,
         IReadOnlyList<string> candidates)
     {
         if (candidates.Count == 0)
         {
-            return (null, GameError.NoValidTarget);
+            return GameError.NoValidTarget;
         }
 
         if (string.IsNullOrWhiteSpace(requested))
         {
-            return (candidates[_random.Next(candidates.Count)], null);
+            return candidates[_random.Next(candidates.Count)];
         }
 
         var match = candidates.FirstOrDefault(n =>
             string.Equals(n, requested.Trim(), StringComparison.OrdinalIgnoreCase));
-        return match is null ? (null, GameError.InvalidTarget) : (match, null);
+        return match is null ? GameError.InvalidTarget : match;
     }
 
     private int[] PickWrongIndexes(IReadOnlyList<int> correctIndexes, int optionCount, int maskCount)

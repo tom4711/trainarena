@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using TrainArena;
 using TrainArena.Data;
 using TrainArena.Hosting;
@@ -23,26 +24,36 @@ if (hasBundle && !createdNew)
 
 try
 {
+    // Before the builder: it serves files only from a wwwroot that already exists.
+    Directory.CreateDirectory(Path.Combine(dataRoot, "wwwroot", "uploads"));
+
     var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     {
         Args = args,
         ContentRootPath = dataRoot,
     });
-    builder.Services.AddTrainArena(builder.Environment, dataRoot);
+    builder.Configuration.AddTrainArenaEnvironment();
+    builder.Services.AddTrainArena(builder.Configuration, builder.Environment, dataRoot);
 
-    var preferredUrls = Environment.GetEnvironmentVariable("ASPNETCORE_URLS")
-        ?? builder.Configuration["urls"]
-        ?? "http://0.0.0.0:5175";
-    var listenUrl = ListenUrls.Pick(preferredUrls);
+    var listenUrl = ListenUrls.Pick(EnvironmentSettings.ListenUrls(builder.Configuration));
     builder.WebHost.UseUrls(listenUrl);
     var browserUrl = ListenUrls.ToBrowserUrl(listenUrl);
     ListenUrls.WriteFile(dataRoot, browserUrl);
     StartupLog.Write(dataRoot, $"Listen URL: {listenUrl}; browser: {browserUrl}");
 
     var app = builder.Build();
+    if (await StartupCheck.FindInvalidSettingsAsync(app.Services) is { } invalid)
+    {
+        StartupLog.Write(dataRoot, invalid);
+        Console.Error.WriteLine(invalid);
+        if (hasBundle)
+            DesktopShell.NotifyMac("TrainArena", invalid);
+        Environment.ExitCode = 1;
+        return;
+    }
 
-    Directory.CreateDirectory(Path.Combine(app.Environment.ContentRootPath, "wwwroot", "uploads"));
-
+    var database = app.Services.GetRequiredService<IOptions<TrainArenaOptions>>().Value.Database!;
+    Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(database))!);
     using (var scope = app.Services.CreateScope())
     {
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -53,7 +64,6 @@ try
     app.UseDefaultFiles();
     app.UseStaticFiles(StaticFileHeaders.Options);
     app.UseAuthorization();
-    app.MapAdminLogin();
     app.MapRazorPages();
     app.MapHub<GameHub>(HubPath).AllowAnonymous(); // players; CreateRoom checks AdminAccess itself
     app.MapTrainArenaApi(browserUrl, dataRoot);

@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Extensions.Options;
 
 namespace TrainArena.Hosting;
 
@@ -11,7 +12,7 @@ namespace TrainArena.Hosting;
 /// laptop, so these are limited to requests from the host machine itself, or to browsers that
 /// signed in with the admin PIN (<c>TRAINARENA_ADMIN_PIN</c>).
 /// Inside a container every request looks remote (bridge network), so without a PIN the
-/// container keeps the old open behaviour unless <c>TrainArena:AdminOpenWithoutPin</c> says otherwise.
+/// container keeps the old open behaviour unless <see cref="TrainArenaOptions.AdminOpenWithoutPin"/> says otherwise.
 /// </summary>
 public sealed partial class AdminAccess
 {
@@ -29,12 +30,11 @@ public sealed partial class AdminAccess
     private HashSet<IPAddress> _localAddresses = [];
     private DateTimeOffset _localAddressesRead = DateTimeOffset.MinValue;
 
-    public AdminAccess(IConfiguration configuration, TimeProvider time, ILogger<AdminAccess> logger)
+    public AdminAccess(IOptions<TrainArenaOptions> options, TimeProvider time, ILogger<AdminAccess> logger)
     {
-        var pin = configuration["TrainArena:AdminPin"] ?? Environment.GetEnvironmentVariable("TRAINARENA_ADMIN_PIN");
+        var pin = options.Value.AdminPin;
         _pin = string.IsNullOrWhiteSpace(pin) ? null : pin.Trim();
-        _openWithoutPin = configuration.GetValue<bool?>("TrainArena:AdminOpenWithoutPin")
-            ?? string.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase);
+        _openWithoutPin = options.Value.AdminOpenWithoutPin;
         _time = time;
         _logger = logger;
     }

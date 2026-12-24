@@ -1,94 +1,67 @@
 @page
-@using TrainArena.Data
 @model TrainArena.Pages.Editor.IndexModel
 @{
-    Layout = null;
-    ViewData["Title"] = "Quiz-Editor";
+    ViewData["Title"] = "TrainArena — Editor";
+    ViewData["Heading"] = "Quiz-Editor";
+    ViewData["MainClass"] = "editor";
 }
-<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="/assets/brand/favicon.png?v=20261008" type="image/png" />
-    <link rel="apple-touch-icon" href="/assets/brand/logo-icon.png?v=20261008" />
-    <title>TrainArena — Editor</title>
-    <meta name="theme-color" content="#070b1a" />
-    <script src="/js/theme.js"></script>
-    <link rel="stylesheet" href="/css/theme.css" />
-    <link rel="stylesheet" href="/css/host.css" />
-</head>
-<body>
-<main class="host editor">
-    <div class="brand-row">
-        <img class="brand-mark" src="/assets/brand/logo-icon.png?v=20261008" width="64" height="64" alt="TrainArena" />
-        <h1>Quiz-Editor</h1>
-        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Design wechseln" aria-pressed="false">
-            <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
-            <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"></path></svg>
-        </button>
-    </div>
-    <p class="tagline"><a href="/">← Host</a></p>
+<p class="tagline"><a href="/">← Host</a></p>
 
-    <section class="panel">
-        <h2>Neues Quiz</h2>
-        <form method="post" asp-page-handler="Create">
-            <label>Titel
-                <input name="title" required maxlength="@QuizRules.MaxTitleLength" placeholder="z. B. Sicherheit Basics" />
-            </label>
-            <button type="submit">Anlegen</button>
-        </form>
-        <div asp-validation-summary="All" class="flash flash-error validation-banner"></div>
-    </section>
+<section class="panel">
+    <h2>Neues Quiz</h2>
+    <form method="post" asp-page-handler="Create">
+        <label>Titel
+            <input name="title" required maxlength="@QuizRules.MaxTitleLength" placeholder="z. B. Sicherheit Basics" />
+        </label>
+        <button type="submit">Anlegen</button>
+    </form>
+    <div asp-validation-summary="All" class="flash flash-error validation-banner"></div>
+</section>
 
-    <section class="panel">
-        <h2>Vorhandene Quizzes</h2>
-        @if (Model.Quizzes.Count == 0)
+<section class="panel">
+    <h2>Vorhandene Quizzes</h2>
+    @if (Model.Quizzes.Count == 0)
+    {
+        <p class="muted editor-empty">Noch keine Quizzes.</p>
+    }
+    else
+    {
+        <ul class="quiz-list">
+        @foreach (var quiz in Model.Quizzes)
         {
-            <p class="muted editor-empty">Noch keine Quizzes.</p>
+            <li class="quiz-row">
+                <div class="quiz-row-main">
+                    <a class="quiz-row-title" asp-page="Edit" asp-route-id="@quiz.Id">@quiz.Title</a>
+                    <span class="muted quiz-row-meta">@quiz.QuestionCount Fragen</span>
+                    @if (quiz.Tags.Count > 0)
+                    {
+                        <div class="tag-row">
+                            @foreach (var tag in quiz.Tags)
+                            {
+                                <span class="tag-chip">@tag</span>
+                            }
+                        </div>
+                    }
+                </div>
+                <div class="quiz-row-actions">
+                    <a class="button-link secondary" asp-page-handler="Export" asp-route-id="@quiz.Id" title="Als JSON-Quiz-Pack herunterladen (inkl. Bilder)">Exportieren</a>
+                    <form method="post" asp-page-handler="Duplicate">
+                        <input type="hidden" name="id" value="@quiz.Id" />
+                        <button type="submit" class="secondary">Duplizieren</button>
+                    </form>
+                    <form method="post" asp-page-handler="Delete" data-confirm="Quiz löschen?">
+                        <input type="hidden" name="id" value="@quiz.Id" />
+                        <button type="submit" class="danger">Löschen</button>
+                    </form>
+                </div>
+            </li>
         }
-        else
-        {
-            <ul class="quiz-list">
-            @foreach (var quiz in Model.Quizzes)
-            {
-                var quizTags = quiz.Questions
-                    .SelectMany(q => QuestionTags.Parse(q.Tags))
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-                <li class="quiz-row">
-                    <div class="quiz-row-main">
-                        <a class="quiz-row-title" asp-page="Edit" asp-route-id="@quiz.Id">@quiz.Title</a>
-                        <span class="muted quiz-row-meta">@quiz.Questions.Count Fragen</span>
-                        @if (quizTags.Count > 0)
-                        {
-                            <div class="tag-row">
-                                @foreach (var tag in quizTags)
-                                {
-                                    <span class="tag-chip">@tag</span>
-                                }
-                            </div>
-                        }
-                    </div>
-                    <div class="quiz-row-actions">
-                        <a class="button-link secondary" asp-page-handler="Export" asp-route-id="@quiz.Id" title="Als JSON-Quiz-Pack herunterladen (inkl. Bilder)">Exportieren</a>
-                        <form method="post" asp-page-handler="Duplicate">
-                            <input type="hidden" name="id" value="@quiz.Id" />
-                            <button type="submit" class="secondary">Duplizieren</button>
-                        </form>
-                        <form method="post" asp-page-handler="Delete">
-                            <input type="hidden" name="id" value="@quiz.Id" />
-                            <button type="submit" class="danger" onclick="return confirm('Quiz löschen?');">Löschen</button>
-                        </form>
-                    </div>
-                </li>
-            }
-            </ul>
-        }
-    </section>
+        </ul>
+    }
+</section>
 
-    <p class="app-version" aria-label="App-Version">v@(AppVersion.Display)</p>
-</main>
-</body>
-</html>
+<p class="app-version" aria-label="App-Version">v@(AppVersion.Display)</p>
+
+@section Scripts {
+    <script src="/js/editor.js"></script>
+}

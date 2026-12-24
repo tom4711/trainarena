@@ -12,6 +12,7 @@ namespace TrainArena.Hosting;
 public static class AdminPolicy
 {
     public const string Name = "Admin";
+    private const string LoginPath = "/admin/login"; // Pages/Admin/Login.cshtml
 
     public static IServiceCollection AddAdminPolicy(this IServiceCollection services)
     {
@@ -72,7 +73,7 @@ public static class AdminPolicy
             }
 
             var returnUrl = context.Request.Path + context.Request.QueryString;
-            context.Response.Redirect($"{AdminEndpoints.LoginPath}?returnUrl={Uri.EscapeDataString(returnUrl)}");
+            context.Response.Redirect($"{LoginPath}?returnUrl={Uri.EscapeDataString(returnUrl)}");
         }
     }
 }

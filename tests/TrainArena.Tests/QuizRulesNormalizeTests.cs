@@ -1,4 +1,5 @@
 using TrainArena.Data;
+using TrainArena.Import;
 
 namespace TrainArena.Tests;
 
@@ -45,15 +46,15 @@ public class QuizRulesNormalizeTests
             """;
         var result = QuizImport.Parse(csv);
         Assert.Equal(2, result.Questions.Count);
-        Assert.Equal(120, result.Questions[0].TimeLimitSeconds);
-        Assert.Equal(5, result.Questions[1].TimeLimitSeconds);
+        Assert.Equal(120, result.Questions[0].Draft.TimeLimitSeconds);
+        Assert.Equal(5, result.Questions[1].Draft.TimeLimitSeconds);
     }
 
     [Fact]
-    public void CsvImport_ToEntity_TruncatesExplanation()
+    public void Draft_TruncatesExplanation()
     {
-        var q = new ImportedQuestion("Q?", ["a", "b"], 0, 20, Explanation: new string('x', 2500));
-        var entity = QuizImport.ToEntity(q, Guid.NewGuid(), 0);
-        Assert.Equal(QuizRules.MaxExplanationLength, entity.Explanation!.Length);
+        var input = new QuestionInput("Q?", "mc", ["a", "b"], 0, 20, Explanation: new string('x', 2500));
+        Assert.True(QuestionDraft.TryCreate(input, out var draft, out _));
+        Assert.Equal(QuizRules.MaxExplanationLength, draft.Explanation!.Length);
     }
 }

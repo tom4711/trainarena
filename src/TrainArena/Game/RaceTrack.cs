@@ -91,7 +91,7 @@ internal sealed class RaceTrack
     }
 
     /// <summary>Move the player to their next question (or finish them) and start its clock.</summary>
-    public static (QuizQuestion? Next, DateTimeOffset? StartedAtUtc, DateTimeOffset? EndsAtUtc) Advance(
+    public static ActiveQuestion? Advance(
         PlayerRaceState race,
         DateTimeOffset nowUtc)
     {
@@ -100,13 +100,14 @@ internal sealed class RaceTrack
         {
             race.QuestionStartedAtUtc = null;
             race.EndsAtUtc = null;
-            return (null, null, null);
+            return null;
         }
 
         var next = race.Current!;
         race.QuestionStartedAtUtc = nowUtc;
-        race.EndsAtUtc = nowUtc + TimeLimit(next);
-        return (next, nowUtc, race.EndsAtUtc);
+        var endsAtUtc = nowUtc + TimeLimit(next);
+        race.EndsAtUtc = endsAtUtc;
+        return new ActiveQuestion(race.Index, race.Order.Count, next, nowUtc, endsAtUtc);
     }
 
     public static TimeSpan TimeLimit(QuizQuestion question) =>
