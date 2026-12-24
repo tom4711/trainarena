@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace TrainArena.Game;
 
@@ -6,7 +7,7 @@ namespace TrainArena.Game;
 /// Process-wide delay scheduler for room timers (question end, auto-advance, async timeouts, cleanup).
 /// Replaces static ConcurrentDictionaries on <c>GameHub</c>.
 /// </summary>
-public sealed class RoomScheduler : IDisposable
+public sealed partial class RoomScheduler : IDisposable
 {
     /// <summary>How long Finished rooms stay available for RejoinHost / review restore.</summary>
     public static readonly TimeSpan FinishedRetention = TimeSpan.FromMinutes(30);
@@ -23,10 +24,12 @@ public sealed class RoomScheduler : IDisposable
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _disconnectTimers =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly TimeProvider _time;
+    private readonly ILogger _logger;
     private bool _disposed;
 
-    public RoomScheduler(TimeProvider? time = null)
+    public RoomScheduler(TimeProvider? time = null, ILogger<RoomScheduler>? logger = null)
     {
+        _logger = logger ?? NullLogger<RoomScheduler>.Instance;
         _time = time ?? TimeProvider.System;
     }
 
@@ -56,24 +59,35 @@ public sealed class RoomScheduler : IDisposable
         ArgumentNullException.ThrowIfNull(action);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        Cancel(map, code);
         var cts = new CancellationTokenSource();
-        map[code] = cts;
         var token = cts.Token;
+
+        // Replace in one step: two callers at once must not leave a timer behind that nobody can cancel.
+        CancellationTokenSource? replaced = null;
+        map.AddOrUpdate(code, cts, (_, existing) =>
+        {
+            replaced = existing;
+            return cts;
+        });
+        replaced?.Cancel();
         _ = Task.Run(async () =>
         {
             try
             {
                 await Task.Delay(delay < TimeSpan.Zero ? TimeSpan.Zero : delay, _time, token);
-                await action(token);
+                if (map.TryRemove(KeyValuePair.Create(code, cts)))
+                {
+                    await action(token);
+                }
             }
             catch (OperationCanceledException)
             {
                 // Superseded or cancelled.
             }
-            catch
+            catch (Exception ex)
             {
-                // Timer best-effort.
+                // The room stays alive (the host can go on by hand), but the cause must be visible.
+                LogTimerFailed(ex, code);
             }
         }, CancellationToken.None);
     }
@@ -94,9 +108,11 @@ public sealed class RoomScheduler : IDisposable
         }
 
         existing.Cancel();
-        existing.Dispose();
         return true;
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Timer callback of room {RoomCode} failed")]
+    private partial void LogTimerFailed(Exception exception, string roomCode);
 
     /// <summary>Cancel gameplay timers for a room (question/async, auto-advance, disconnect check). Cleanup timer kept unless CancelAll.</summary>
     public void CancelGameplay(string code)

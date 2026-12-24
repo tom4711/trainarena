@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using TrainArena.Application;
 using TrainArena.Data;
 using TrainArena.Data.Entities;
@@ -35,7 +36,7 @@ public sealed class QuizExportTests : IDisposable
     {
         await SeedQuizAsync();
         await using var db = CreateDb();
-        var service = new QuizEditorService(db, _images);
+        var service = new QuizEditorService(db, _images, NullLogger<QuizEditorService>.Instance);
 
         var export = await service.ExportQuizAsync(_quizId);
         Assert.NotNull(export);
@@ -73,7 +74,7 @@ public sealed class QuizExportTests : IDisposable
     {
         await SeedQuizAsync();
         await using var db = CreateDb();
-        var export = await new QuizEditorService(db, _images).ExportQuizAsync(_quizId);
+        var export = await new QuizEditorService(db, _images, NullLogger<QuizEditorService>.Instance).ExportQuizAsync(_quizId);
         using var doc = JsonDocument.Parse(export!.Value.Json);
         var questions = doc.RootElement.GetProperty("questions");
         Assert.Equal("Netzwerk-Grundlagen", doc.RootElement.GetProperty("title").GetString());
@@ -87,7 +88,7 @@ public sealed class QuizExportTests : IDisposable
     public async Task Export_UnknownQuiz_ReturnsNull()
     {
         await using var db = CreateDb();
-        Assert.Null(await new QuizEditorService(db, _images).ExportQuizAsync(Guid.NewGuid()));
+        Assert.Null(await new QuizEditorService(db, _images, NullLogger<QuizEditorService>.Instance).ExportQuizAsync(Guid.NewGuid()));
     }
 
     [Fact]
@@ -97,7 +98,7 @@ public sealed class QuizExportTests : IDisposable
         Guid copyId;
         await using (var db = CreateDb())
         {
-            copyId = (await new QuizEditorService(db, _images).DuplicateQuizAsync(_quizId))!.Value;
+            copyId = (await new QuizEditorService(db, _images, NullLogger<QuizEditorService>.Instance).DuplicateQuizAsync(_quizId))!.Value;
         }
 
         await using (var db = CreateDb())
@@ -107,7 +108,7 @@ public sealed class QuizExportTests : IDisposable
             Assert.Equal(4, copy.Questions.Count);
 
             // Deleting the original must not take the copy's image with it.
-            await new QuizEditorService(db, _images).DeleteQuizAsync(_quizId);
+            await new QuizEditorService(db, _images, NullLogger<QuizEditorService>.Instance).DeleteQuizAsync(_quizId);
         }
 
         await using (var db = CreateDb())

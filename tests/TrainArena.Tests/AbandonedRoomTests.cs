@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using TrainArena.Application;
 using TrainArena.Contracts;
@@ -19,7 +20,7 @@ public sealed class AbandonedRoomTests : IDisposable
     public AbandonedRoomTests()
     {
         _scheduler = new RoomScheduler(_clock);
-        _sweeper = new AbandonedRoomSweeper(_store, _scheduler, _clock);
+        _sweeper = new AbandonedRoomSweeper(_store, _scheduler, _clock, NullLogger<AbandonedRoomSweeper>.Instance);
     }
 
     public void Dispose() => _scheduler.Dispose();

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using TrainArena.Application;
 using TrainArena.Contracts;
 using TrainArena.Data;
@@ -250,7 +251,7 @@ public class NewQuestionTypesTests
             var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={Path.Combine(root, "t.db")}").Options;
             await using var db = new AppDbContext(options);
             await db.Database.MigrateAsync();
-            var service = new QuizEditorService(db, new QuestionImageStore(root));
+            var service = new QuizEditorService(db, new QuestionImageStore(root), NullLogger<QuizEditorService>.Instance);
             var (quizId, _) = await service.CreateQuizAsync("Neu");
             var add = await service.AddQuestionAsync(quizId!.Value,
                 new QuestionInput("Ausgabe?", "Text", ["True", "true", null, null, null, null], 3, 20, null, null, 0, null, IgnoreCase: true), null);
@@ -341,7 +342,7 @@ public class NewQuestionTypesHubTests : IClassFixture<TrainArenaWebAppFactory>
         var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         connection.On<System.Text.Json.JsonElement>(method, payload =>
         {
-            var value = System.Text.Json.JsonSerializer.Deserialize<T>(payload, new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            var value = System.Text.Json.JsonSerializer.Deserialize<T>(payload, TestJson.Web);
             if (value is not null)
             {
                 tcs.TrySetResult(value);

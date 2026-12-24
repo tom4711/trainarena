@@ -7,7 +7,7 @@ namespace TrainArena.Application;
 /// Finished rooms with people still connected are handled by the cleanup timer of the game flow.
 /// Not thread-safe: only <see cref="AbandonedRoomCleanupService"/> calls <see cref="Sweep"/>, one run at a time.
 /// </summary>
-public sealed class AbandonedRoomSweeper
+public sealed partial class AbandonedRoomSweeper
 {
     /// <summary>How long an empty room stays available for a reconnect.</summary>
     public static readonly TimeSpan Retention = TimeSpan.FromMinutes(30);
@@ -15,13 +15,15 @@ public sealed class AbandonedRoomSweeper
     private readonly GameSessionStore _sessions;
     private readonly RoomScheduler _scheduler;
     private readonly TimeProvider _time;
+    private readonly ILogger<AbandonedRoomSweeper> _logger;
     private readonly Dictionary<GameSession, DateTimeOffset> _emptySince = [];
 
-    public AbandonedRoomSweeper(GameSessionStore sessions, RoomScheduler scheduler, TimeProvider time)
+    public AbandonedRoomSweeper(GameSessionStore sessions, RoomScheduler scheduler, TimeProvider time, ILogger<AbandonedRoomSweeper> logger)
     {
         _sessions = sessions;
         _scheduler = scheduler;
         _time = time;
+        _logger = logger;
     }
 
     /// <summary>One pass over all rooms; returns how many were removed.</summary>
@@ -53,9 +55,13 @@ public sealed class AbandonedRoomSweeper
             _scheduler.CancelAll(session.Code);
             _sessions.Remove(session.Code);
             _emptySince.Remove(session);
+            LogAbandonedRoomRemoved(session.Code);
             removed++;
         }
 
         return removed;
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Room {RoomCode} removed, nobody was connected any more")]
+    private partial void LogAbandonedRoomRemoved(string roomCode);
 }

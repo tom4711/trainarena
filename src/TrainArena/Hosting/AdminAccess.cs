@@ -13,7 +13,7 @@ namespace TrainArena.Hosting;
 /// Inside a container every request looks remote (bridge network), so without a PIN the
 /// container keeps the old open behaviour unless <c>TrainArena:AdminOpenWithoutPin</c> says otherwise.
 /// </summary>
-public sealed class AdminAccess
+public sealed partial class AdminAccess
 {
     public const string CookieName = "trainarena.admin";
     public const int MaxFailedAttempts = 5;
@@ -23,18 +23,20 @@ public sealed class AdminAccess
     private readonly string? _pin;
     private readonly bool _openWithoutPin;
     private readonly TimeProvider _time;
+    private readonly ILogger<AdminAccess> _logger;
     private readonly ConcurrentDictionary<string, FailedLogins> _failures = new();
     private readonly object _addressGate = new();
     private HashSet<IPAddress> _localAddresses = [];
     private DateTimeOffset _localAddressesRead = DateTimeOffset.MinValue;
 
-    public AdminAccess(IConfiguration configuration, TimeProvider time)
+    public AdminAccess(IConfiguration configuration, TimeProvider time, ILogger<AdminAccess> logger)
     {
         var pin = configuration["TrainArena:AdminPin"] ?? Environment.GetEnvironmentVariable("TRAINARENA_ADMIN_PIN");
         _pin = string.IsNullOrWhiteSpace(pin) ? null : pin.Trim();
         _openWithoutPin = configuration.GetValue<bool?>("TrainArena:AdminOpenWithoutPin")
             ?? string.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase);
         _time = time;
+        _logger = logger;
     }
 
     public bool PinConfigured => _pin is not null;
@@ -97,6 +99,7 @@ public sealed class AdminAccess
             _failures[key] = count >= MaxFailedAttempts
                 ? new FailedLogins(0, now + LockoutDuration)
                 : new FailedLogins(count, DateTimeOffset.MinValue);
+            LogWrongPin(key, count, MaxFailedAttempts);
             return count >= MaxFailedAttempts ? LoginResult.LockedOut : LoginResult.WrongPin;
         }
 
@@ -155,6 +158,9 @@ public sealed class AdminAccess
             return addresses;
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Wrong admin PIN from {Address} (attempt {Attempt} of {MaxAttempts})")]
+    private partial void LogWrongPin(string address, int attempt, int maxAttempts);
 
     private sealed record FailedLogins(int Count, DateTimeOffset LockedUntil);
 }
