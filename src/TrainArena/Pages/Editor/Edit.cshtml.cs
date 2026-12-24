@@ -38,9 +38,9 @@ public sealed class EditModel : PageModel
         return form;
     }
 
-    public async Task<IActionResult> OnGetAsync(Guid id, Guid? edit = null)
+    public async Task<IActionResult> OnGetAsync(Guid id, Guid? edit = null, CancellationToken ct = default)
     {
-        Quiz = await _editor.LoadQuizAsync(id);
+        Quiz = await _editor.LoadQuizAsync(id, ct);
         if (Quiz is null)
         {
             return NotFound();
@@ -54,42 +54,46 @@ public sealed class EditModel : PageModel
         return Page();
     }
 
-    public async Task<IActionResult> OnPostSaveTitleAsync(Guid id, string title)
+    public async Task<IActionResult> OnPostSaveTitleAsync(Guid id, string title, CancellationToken ct)
     {
-        var result = await _editor.RenameQuizAsync(id, title);
-        return await ToResponseAsync(id, result, editingQuestionId: null);
+        var result = await _editor.RenameQuizAsync(id, title, ct);
+        return await ToResponseAsync(id, result, editingQuestionId: null, ct);
     }
 
-    public async Task<IActionResult> OnPostAddQuestionAsync(Guid id, [FromForm(Name = "")] QuestionFormModel form)
+    public async Task<IActionResult> OnPostAddQuestionAsync(
+        Guid id,
+        [FromForm(Name = "")] QuestionFormModel form,
+        CancellationToken ct = default)
     {
         NewQuestion = form;
         await using var upload = OpenUpload(form.Image);
-        var result = await _editor.AddQuestionAsync(id, form.ToInput(), upload?.Image);
-        return await ToResponseAsync(id, result, editingQuestionId: null);
+        var result = await _editor.AddQuestionAsync(id, form.ToInput(), upload?.Image, ct);
+        return await ToResponseAsync(id, result, editingQuestionId: null, ct);
     }
 
     public async Task<IActionResult> OnPostUpdateQuestionAsync(
         Guid id,
         Guid questionId,
-        [FromForm(Name = "")] QuestionFormModel form)
+        [FromForm(Name = "")] QuestionFormModel form,
+        CancellationToken ct = default)
     {
         _submittedEdit = form;
         await using var upload = OpenUpload(form.Image);
-        var result = await _editor.UpdateQuestionAsync(id, questionId, form.ToInput(), upload?.Image, form.RemoveImage);
-        return await ToResponseAsync(id, result, questionId);
+        var result = await _editor.UpdateQuestionAsync(id, questionId, form.ToInput(), upload?.Image, form.RemoveImage, ct);
+        return await ToResponseAsync(id, result, questionId, ct);
     }
 
-    public async Task<IActionResult> OnPostDeleteQuestionAsync(Guid id, Guid questionId)
+    public async Task<IActionResult> OnPostDeleteQuestionAsync(Guid id, Guid questionId, CancellationToken ct = default)
     {
-        await _editor.DeleteQuestionAsync(id, questionId);
+        await _editor.DeleteQuestionAsync(id, questionId, ct);
         return RedirectToPage(new { id });
     }
 
-    public async Task<IActionResult> OnPostImportAsync(Guid id, IFormFile? file)
+    public async Task<IActionResult> OnPostImportAsync(Guid id, IFormFile? file, CancellationToken ct)
     {
         if (file is null || file.Length == 0)
         {
-            Quiz = await _editor.LoadQuizAsync(id);
+            Quiz = await _editor.LoadQuizAsync(id, ct);
             if (Quiz is null)
             {
                 return NotFound();
@@ -102,11 +106,11 @@ public sealed class EditModel : PageModel
         string content;
         using (var buffer = new MemoryStream())
         {
-            await file.CopyToAsync(buffer);
+            await file.CopyToAsync(buffer, ct);
             content = QuizImport.Decode(buffer.ToArray());
         }
 
-        var result = await _editor.ImportAsync(id, file.FileName, content);
+        var result = await _editor.ImportAsync(id, file.FileName, content, ct);
         if (result.NotFound)
         {
             return NotFound();
@@ -115,12 +119,12 @@ public sealed class EditModel : PageModel
         // The import stays on the page (with the result message) instead of redirecting.
         ErrorMessage = result.Error;
         InfoMessage = result.Info;
-        Quiz = await _editor.LoadQuizAsync(id);
+        Quiz = await _editor.LoadQuizAsync(id, ct);
         return Page();
     }
 
     /// <summary>Not found → 404; error → page with message; success → redirect (PRG).</summary>
-    private async Task<IActionResult> ToResponseAsync(Guid id, EditorResult result, Guid? editingQuestionId)
+    private async Task<IActionResult> ToResponseAsync(Guid id, EditorResult result, Guid? editingQuestionId, CancellationToken ct)
     {
         if (result.NotFound)
         {
@@ -134,7 +138,7 @@ public sealed class EditModel : PageModel
 
         ErrorMessage = result.Error;
         EditingQuestionId = editingQuestionId;
-        Quiz = await _editor.LoadQuizAsync(id);
+        Quiz = await _editor.LoadQuizAsync(id, ct);
         return Page();
     }
 

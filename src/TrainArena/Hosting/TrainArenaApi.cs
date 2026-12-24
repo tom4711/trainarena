@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using TrainArena.Data;
+using TrainArena.Application;
 
 namespace TrainArena.Hosting;
 
@@ -23,34 +23,14 @@ internal static class TrainArenaApi
         }).AllowAnonymous();
 
         var api = app.MapGroup("/api").RequireAuthorization(AdminPolicy.Name);
-        api.MapGet("/quizzes", async (AppDbContext db) =>
-        {
-            var list = await db.Quizzes
-                .AsNoTracking()
-                .OrderBy(q => q.Title)
-                .Select(q => new { q.Id, q.Title, QuestionCount = q.Questions.Count })
-                .ToListAsync();
-            return Results.Ok(list);
-        });
-        api.MapGet("/quizzes/{id:guid}/tags", async (Guid id, AppDbContext db) =>
-        {
-            var exists = await db.Quizzes.AsNoTracking().AnyAsync(q => q.Id == id);
-            if (!exists)
-            {
-                return Results.NotFound();
-            }
-
-            var raw = await db.Questions.AsNoTracking()
-                .Where(q => q.QuizId == id && q.Tags != null && q.Tags != "")
-                .Select(q => q.Tags!)
-                .ToListAsync();
-            var tags = raw
-                .SelectMany(QuestionTags.Parse)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-            return Results.Ok(new { id, tags });
-        });
+        api.MapGet("/quizzes", async (QuizEditorService quizzes, CancellationToken ct) =>
+            TypedResults.Ok((await quizzes.ListQuizzesAsync(ct))
+                .Select(q => new QuizResponse(q.Id, q.Title, q.QuestionCount))));
+        api.MapGet("/quizzes/{id:guid}/tags", async Task<Results<Ok<QuizTagsResponse>, NotFound>> (
+            Guid id, QuizEditorService quizzes, CancellationToken ct) =>
+            await quizzes.ListTagsAsync(id, ct) is { } tags
+                ? TypedResults.Ok(new QuizTagsResponse(id, tags))
+                : TypedResults.NotFound());
         // Host UI only — players use /player. Confirmation is client-side.
         // Stop after the response is sent — calling StopApplication mid-request can abort
         // the 200 as InternalServerError (seen intermittently in ShutdownApiTests on CI).
@@ -62,9 +42,13 @@ internal static class TrainArenaApi
                 lifetime.StopApplication();
                 return Task.CompletedTask;
             });
-            return Results.Ok(new { status = "stopping" });
+            return TypedResults.Ok(new { status = "stopping" });
         });
 
         return app;
     }
+
+    private sealed record QuizResponse(Guid Id, string Title, int QuestionCount);
+
+    private sealed record QuizTagsResponse(Guid Id, IReadOnlyList<string> Tags);
 }

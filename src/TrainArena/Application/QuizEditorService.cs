@@ -6,6 +6,9 @@ using TrainArena.Import;
 
 namespace TrainArena.Application;
 
+/// <summary>A quiz as lists show it.</summary>
+public sealed record QuizListItem(Guid Id, string Title, int QuestionCount, IReadOnlyList<string> Tags);
+
 /// <summary>An uploaded image file.</summary>
 public sealed record ImageUpload(Stream Content);
 
@@ -21,7 +24,7 @@ public sealed record EditorResult(bool NotFound = false, string? Error = null, s
 /// Use cases of the quiz editor (#64): create, rename and delete quizzes; add, update, delete and
 /// import questions. Owns the persistence and keeps image files consistent with the database: new
 /// files are written before the save and removed again if it fails; replaced files are deleted only
-/// after the save succeeded (#66).
+/// after the save succeeded (#66). Writing several files is therefore not cancelled half-way.
 /// </summary>
 public sealed partial class QuizEditorService
 {
@@ -38,20 +41,41 @@ public sealed partial class QuizEditorService
 
     // ── Quizzes ───────────────────────────────────────────────────────────
 
-    public Task<List<Quiz>> ListQuizzesAsync() =>
-        _db.Quizzes
+    /// <summary>All quizzes with question count and tags, by title. Loads no question texts.</summary>
+    public async Task<IReadOnlyList<QuizListItem>> ListQuizzesAsync(CancellationToken ct = default)
+    {
+        var rows = await _db.Quizzes
             .AsNoTracking()
-            .Include(q => q.Questions)
             .OrderBy(q => q.Title)
-            .ToListAsync();
+            .Select(q => new
+            {
+                q.Id,
+                q.Title,
+                QuestionCount = q.Questions.Count,
+                Tags = q.Questions.Where(x => x.Tags != null).Select(x => x.Tags!).ToList(),
+            })
+            .ToListAsync(ct);
+        return [.. rows.Select(q => new QuizListItem(q.Id, q.Title, q.QuestionCount, QuestionTags.Merge(q.Tags)))];
+    }
 
-    public Task<Quiz?> LoadQuizAsync(Guid id) =>
+    /// <summary>Tags of all questions of a quiz, or null if it does not exist.</summary>
+    public async Task<IReadOnlyList<string>?> ListTagsAsync(Guid quizId, CancellationToken ct = default)
+    {
+        var stored = await _db.Quizzes
+            .AsNoTracking()
+            .Where(q => q.Id == quizId)
+            .Select(q => q.Questions.Where(x => x.Tags != null).Select(x => x.Tags!).ToList())
+            .FirstOrDefaultAsync(ct);
+        return stored is null ? null : QuestionTags.Merge(stored);
+    }
+
+    public Task<Quiz?> LoadQuizAsync(Guid id, CancellationToken ct = default) =>
         _db.Quizzes
             .AsNoTracking()
             .Include(q => q.Questions)
-            .FirstOrDefaultAsync(q => q.Id == id);
+            .FirstOrDefaultAsync(q => q.Id == id, ct);
 
-    public async Task<(Guid? Id, string? Error)> CreateQuizAsync(string? title)
+    public async Task<(Guid? Id, string? Error)> CreateQuizAsync(string? title, CancellationToken ct = default)
     {
         if (QuizRules.ValidateTitle(title) is { } error)
         {
@@ -60,13 +84,13 @@ public sealed partial class QuizEditorService
 
         var quiz = new Quiz { Id = Guid.NewGuid(), Title = title!.Trim() };
         _db.Quizzes.Add(quiz);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
         return (quiz.Id, null);
     }
 
-    public async Task<EditorResult> RenameQuizAsync(Guid id, string? title)
+    public async Task<EditorResult> RenameQuizAsync(Guid id, string? title, CancellationToken ct = default)
     {
-        var quiz = await _db.Quizzes.FindAsync(id);
+        var quiz = await _db.Quizzes.FindAsync([id], ct);
         if (quiz is null)
         {
             return EditorResult.Missing;
@@ -78,14 +102,14 @@ public sealed partial class QuizEditorService
         }
 
         quiz.Title = title!.Trim();
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
         return EditorResult.Ok;
     }
 
     /// <summary>Delete a quiz; its questions go by cascade, their images after the save.</summary>
-    public async Task DeleteQuizAsync(Guid id)
+    public async Task DeleteQuizAsync(Guid id, CancellationToken ct = default)
     {
-        var quiz = await _db.Quizzes.FindAsync(id);
+        var quiz = await _db.Quizzes.FindAsync([id], ct);
         if (quiz is null)
         {
             return;
@@ -95,17 +119,17 @@ public sealed partial class QuizEditorService
         var paths = await _db.Questions
             .Where(q => q.QuizId == id && q.ImagePath != null)
             .Select(q => q.ImagePath!)
-            .ToListAsync();
+            .ToListAsync(ct);
         paths.ForEach(images.MarkObsolete);
         _db.Quizzes.Remove(quiz);
-        await SaveWithImagesAsync(images);
+        await SaveWithImagesAsync(images, ct);
         LogQuizDeleted(id);
     }
 
     /// <summary>The quiz as a JSON quiz pack (same format as the import), or null if it does not exist.</summary>
-    public async Task<(string FileName, string Json)?> ExportQuizAsync(Guid id)
+    public async Task<(string FileName, string Json)?> ExportQuizAsync(Guid id, CancellationToken ct = default)
     {
-        var quiz = await LoadQuizAsync(id);
+        var quiz = await LoadQuizAsync(id, ct);
         if (quiz is null)
         {
             return null;
@@ -118,9 +142,9 @@ public sealed partial class QuizEditorService
     /// Copy a quiz with all questions as "… (Kopie)". Images are copied to new files, because
     /// deleting one quiz deletes its image files.
     /// </summary>
-    public async Task<Guid?> DuplicateQuizAsync(Guid id)
+    public async Task<Guid?> DuplicateQuizAsync(Guid id, CancellationToken ct = default)
     {
-        var source = await LoadQuizAsync(id);
+        var source = await LoadQuizAsync(id, ct);
         if (source is null)
         {
             return null;
@@ -136,7 +160,7 @@ public sealed partial class QuizEditorService
             if (stored is not null)
             {
                 await using var ms = new MemoryStream(stored.Bytes);
-                imagePath = await _images.SaveAsync(ms);
+                imagePath = await _images.SaveAsync(ms, CancellationToken.None);
                 images.Written.Add(imagePath);
             }
 
@@ -164,7 +188,7 @@ public sealed partial class QuizEditorService
             });
         }
 
-        await SaveWithImagesAsync(images);
+        await SaveWithImagesAsync(images, ct);
         return copy.Id;
     }
 
@@ -177,26 +201,26 @@ public sealed partial class QuizEditorService
 
     // ── Questions ─────────────────────────────────────────────────────────
 
-    public async Task<EditorResult> AddQuestionAsync(Guid quizId, QuestionInput input, ImageUpload? image)
+    public async Task<EditorResult> AddQuestionAsync(Guid quizId, QuestionInput input, ImageUpload? image, CancellationToken ct = default)
     {
-        if (!await _db.Quizzes.AnyAsync(q => q.Id == quizId))
+        if (!await _db.Quizzes.AnyAsync(q => q.Id == quizId, ct))
         {
             return EditorResult.Missing;
         }
 
         var question = new Question { Id = Guid.NewGuid(), QuizId = quizId };
         var images = new ImageChanges();
-        var error = await ApplyInputAsync(question, input, image, removeImage: false, images);
+        var error = await ApplyInputAsync(question, input, image, removeImage: false, images, ct);
         if (error is not null)
         {
             return EditorResult.Fail(error);
         }
 
-        await SaveWithImagesAsync(images, async () =>
+        await SaveWithImagesAsync(images, ct, async () =>
         {
             var maxSort = await _db.Questions
                 .Where(q => q.QuizId == quizId)
-                .MaxAsync(q => (int?)q.SortOrder);
+                .MaxAsync(q => (int?)q.SortOrder, ct);
             question.SortOrder = maxSort is null ? 0 : maxSort.Value + 1;
             _db.Questions.Add(question);
         });
@@ -208,28 +232,29 @@ public sealed partial class QuizEditorService
         Guid questionId,
         QuestionInput input,
         ImageUpload? image,
-        bool removeImage)
+        bool removeImage,
+        CancellationToken ct = default)
     {
-        var question = await _db.Questions.FirstOrDefaultAsync(q => q.Id == questionId && q.QuizId == quizId);
+        var question = await _db.Questions.FirstOrDefaultAsync(q => q.Id == questionId && q.QuizId == quizId, ct);
         if (question is null)
         {
             return EditorResult.Missing;
         }
 
         var images = new ImageChanges();
-        var error = await ApplyInputAsync(question, input, image, removeImage, images);
+        var error = await ApplyInputAsync(question, input, image, removeImage, images, ct);
         if (error is not null)
         {
             return EditorResult.Fail(error);
         }
 
-        await SaveWithImagesAsync(images);
+        await SaveWithImagesAsync(images, ct);
         return EditorResult.Ok;
     }
 
-    public async Task DeleteQuestionAsync(Guid quizId, Guid questionId)
+    public async Task DeleteQuestionAsync(Guid quizId, Guid questionId, CancellationToken ct = default)
     {
-        var question = await _db.Questions.FirstOrDefaultAsync(q => q.Id == questionId && q.QuizId == quizId);
+        var question = await _db.Questions.FirstOrDefaultAsync(q => q.Id == questionId && q.QuizId == quizId, ct);
         if (question is null)
         {
             return;
@@ -239,13 +264,13 @@ public sealed partial class QuizEditorService
         var images = new ImageChanges();
         images.MarkObsolete(question.ImagePath);
         _db.Questions.Remove(question);
-        await SaveWithImagesAsync(images);
+        await SaveWithImagesAsync(images, ct);
     }
 
     /// <summary>Import questions from a CSV or JSON file; all or nothing.</summary>
-    public async Task<EditorResult> ImportAsync(Guid quizId, string fileName, string content)
+    public async Task<EditorResult> ImportAsync(Guid quizId, string fileName, string content, CancellationToken ct = default)
     {
-        var quiz = await _db.Quizzes.Include(q => q.Questions).FirstOrDefaultAsync(q => q.Id == quizId);
+        var quiz = await _db.Quizzes.Include(q => q.Questions).FirstOrDefaultAsync(q => q.Id == quizId, ct);
         if (quiz is null)
         {
             return EditorResult.Missing;
@@ -269,7 +294,7 @@ public sealed partial class QuizEditorService
                 try
                 {
                     await using var ms = new MemoryStream(q.Image.Bytes);
-                    imagePath = await _images.SaveAsync(ms);
+                    imagePath = await _images.SaveAsync(ms, CancellationToken.None);
                     images.Written.Add(imagePath);
                 }
                 catch (ImageRejectedException ex)
@@ -288,7 +313,7 @@ public sealed partial class QuizEditorService
             _db.Questions.Add(question);
         }
 
-        await SaveWithImagesAsync(images);
+        await SaveWithImagesAsync(images, ct);
         LogImported(quizId, parsed.Questions.Count, parsed.Errors.Count);
         var info = $"{parsed.Questions.Count} Fragen importiert."
             + SkippedInfo(parsed.Errors);
@@ -321,7 +346,8 @@ public sealed partial class QuizEditorService
         QuestionInput input,
         ImageUpload? image,
         bool removeImage,
-        ImageChanges images)
+        ImageChanges images,
+        CancellationToken ct)
     {
         if (!QuestionDraft.TryCreate(input, out var draft, out var error))
         {
@@ -337,7 +363,7 @@ public sealed partial class QuizEditorService
         {
             try
             {
-                var newPath = await _images.SaveAsync(image.Content);
+                var newPath = await _images.SaveAsync(image.Content, ct);
                 images.Written.Add(newPath);
                 images.MarkObsolete(question.ImagePath);
                 question.ImagePath = newPath;
@@ -357,7 +383,7 @@ public sealed partial class QuizEditorService
     /// request are removed again (no orphans) and the old files stay (no lost images); on success the
     /// replaced files are deleted.
     /// </summary>
-    private async Task SaveWithImagesAsync(ImageChanges images, Func<Task>? beforeSave = null)
+    private async Task SaveWithImagesAsync(ImageChanges images, CancellationToken ct, Func<Task>? beforeSave = null)
     {
         try
         {
@@ -366,7 +392,7 @@ public sealed partial class QuizEditorService
                 await beforeSave();
             }
 
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(ct);
         }
         catch (Exception ex)
         {

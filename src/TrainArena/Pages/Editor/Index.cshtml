@@ -29,19 +29,14 @@
         <ul class="quiz-list">
         @foreach (var quiz in Model.Quizzes)
         {
-            var quizTags = quiz.Questions
-                .SelectMany(q => QuestionTags.Parse(q.Tags))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)
-                .ToList();
             <li class="quiz-row">
                 <div class="quiz-row-main">
                     <a class="quiz-row-title" asp-page="Edit" asp-route-id="@quiz.Id">@quiz.Title</a>
-                    <span class="muted quiz-row-meta">@quiz.Questions.Count Fragen</span>
-                    @if (quizTags.Count > 0)
+                    <span class="muted quiz-row-meta">@quiz.QuestionCount Fragen</span>
+                    @if (quiz.Tags.Count > 0)
                     {
                         <div class="tag-row">
-                            @foreach (var tag in quizTags)
+                            @foreach (var tag in quiz.Tags)
                             {
                                 <span class="tag-chip">@tag</span>
                             }

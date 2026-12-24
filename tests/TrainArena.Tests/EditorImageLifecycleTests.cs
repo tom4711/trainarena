@@ -134,7 +134,7 @@ public sealed class EditorImageLifecycleTests : IDisposable
 
         await using (var db = CreateDb())
         {
-            await new IndexModel(new QuizEditorService(db, _images, NullLogger<QuizEditorService>.Instance)).OnPostDeleteAsync(_quizId);
+            await new IndexModel(new QuizEditorService(db, _images, NullLogger<QuizEditorService>.Instance)).OnPostDeleteAsync(_quizId, CancellationToken.None);
         }
 
         Assert.False(FileExists(path));
