@@ -29,6 +29,12 @@ public sealed record RaceSubmitResult(
 /// </summary>
 public sealed class GameSession
 {
+    /// <summary>Same value as <c>maxlength</c> of the nickname field in <c>wwwroot/player/index.html</c>.</summary>
+    public const int MaxNicknameLength = 24;
+
+    /// <summary>Far above a class, low enough that nobody can fill the server with players.</summary>
+    public const int MaxPlayers = 100;
+
     private const int ExtraTimeSeconds = 5;
 
     private readonly object _gate = new();
@@ -294,11 +300,26 @@ public sealed class GameSession
             return (false, GameError.NicknameRequired);
         }
 
+        if (trimmed.Length > MaxNicknameLength)
+        {
+            return (false, GameError.NicknameTooLong);
+        }
+
+        if (trimmed.Any(char.IsControl))
+        {
+            return (false, GameError.NicknameInvalid);
+        }
+
         lock (_gate)
         {
             if (Phase != GamePhase.Lobby)
             {
                 return (false, GameError.GameAlreadyStarted);
+            }
+
+            if (IsUsedByOther(connectionId, trimmed))
+            {
+                return (false, GameError.ConnectionInUse);
             }
 
             var existing = FindPlayerByNickname(trimmed);
@@ -316,6 +337,11 @@ public sealed class GameSession
                 existing.RejoinToken = SessionTokens.New();
                 _powerUps.EnsureState(trimmed);
                 return (true, null);
+            }
+
+            if (_players.Count >= MaxPlayers)
+            {
+                return (false, GameError.RoomFull);
             }
 
             _players.Add(new PlayerInfo
@@ -356,6 +382,11 @@ public sealed class GameSession
                 return (false, GameError.NicknameTaken);
             }
 
+            if (IsUsedByOther(connectionId, trimmed))
+            {
+                return (false, GameError.ConnectionInUse);
+            }
+
             player.ConnectionId = connectionId;
             player.IsConnected = true;
             if (!tokenMatches)
@@ -367,6 +398,12 @@ public sealed class GameSession
             return (true, null);
         }
     }
+
+    /// <summary>One connection plays as one player: it is the host's or already belongs to someone else.</summary>
+    private bool IsUsedByOther(string connectionId, string nickname) =>
+        (_hostConnected && IsHost(connectionId))
+        || (FindConnectedPlayer(connectionId) is { } player
+            && !string.Equals(player.Nickname, nickname, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The player's current rejoin token (sent only to that player's connection).</summary>
     public string? RejoinTokenFor(string nickname)
@@ -413,8 +450,10 @@ public sealed class GameSession
                 return false;
             }
 
+            // Forget the id: the same browser may come back under another name.
             player.IsConnected = false;
             player.HoldsQuestionUntilUtc = holdsQuestionUntil;
+            player.ConnectionId = "";
             return true;
         }
     }

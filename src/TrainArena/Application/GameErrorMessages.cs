@@ -62,6 +62,10 @@ public static class GameErrorMessages
         GameError.HostTokenInvalid => "Kein Host-Zugriff auf diesen Raum.",
         GameError.QuestionPaused => "Die Frage ist gerade pausiert.",
         GameError.PauseNotPossible => "Pause ist nur während einer laufenden Frage möglich.",
+        GameError.NicknameTooLong => $"Nickname darf höchstens {GameSession.MaxNicknameLength} Zeichen haben",
+        GameError.NicknameInvalid => "Nickname enthält ungültige Zeichen",
+        GameError.ConnectionInUse => "Dieses Gerät ist in dem Raum schon unter einem anderen Namen oder als Host dabei",
+        GameError.RoomFull => $"Raum ist voll (höchstens {GameSession.MaxPlayers} Spieler)",
         GameError.AdminOnly => "Räume können nur am Host-Rechner (oder nach PIN-Anmeldung) erstellt werden.",
         _ => error.ToString(),
     };
