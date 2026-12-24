@@ -24,6 +24,9 @@ if (hasBundle && !createdNew)
 
 try
 {
+    // Before the builder: it serves files only from a wwwroot that already exists.
+    Directory.CreateDirectory(Path.Combine(dataRoot, "wwwroot", "uploads"));
+
     var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     {
         Args = args,
@@ -51,8 +54,6 @@ try
 
     var database = app.Services.GetRequiredService<IOptions<TrainArenaOptions>>().Value.Database!;
     Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(database))!);
-    Directory.CreateDirectory(Path.Combine(app.Environment.ContentRootPath, "wwwroot", "uploads"));
-
     using (var scope = app.Services.CreateScope())
     {
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
