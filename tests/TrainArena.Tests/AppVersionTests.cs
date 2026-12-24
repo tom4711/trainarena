@@ -1,6 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using TrainArena.Data;
 
 namespace TrainArena.Tests;
 
@@ -26,6 +30,24 @@ public class AppVersionTests : IClassFixture<TrainArenaWebAppFactory>
         var version = json.GetProperty("version").GetString();
         Assert.False(string.IsNullOrWhiteSpace(version));
         Assert.Equal(AppVersion.Display, version);
+    }
+
+    [Fact]
+    public async Task Health_Reports503_WhenTheDatabaseIsGone()
+    {
+        await using var factory = new TrainArenaWebAppFactory();
+        using var client = factory.CreateClient();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var connection = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.GetDbConnection();
+            SqliteConnection.ClearAllPools();
+            File.Delete(connection.DataSource);
+        }
+
+        var res = await client.GetAsync("/health");
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, res.StatusCode);
+        Assert.Equal("unhealthy", (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
     }
 
     [Fact]

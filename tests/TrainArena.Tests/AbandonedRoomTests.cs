@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using TrainArena.Application;
 using TrainArena.Contracts;
@@ -19,7 +20,7 @@ public sealed class AbandonedRoomTests : IDisposable
     public AbandonedRoomTests()
     {
         _scheduler = new RoomScheduler(_clock);
-        _sweeper = new AbandonedRoomSweeper(_store, _scheduler, _clock);
+        _sweeper = new AbandonedRoomSweeper(_store, _scheduler, _clock, NullLogger<AbandonedRoomSweeper>.Instance);
     }
 
     public void Dispose() => _scheduler.Dispose();
@@ -71,11 +72,7 @@ public sealed class AbandonedRoomTests : IDisposable
     public async Task Server_RemovesOldRoom_WhenHostOpensANewOneOnTheSameConnection()
     {
         await using var factory = new FakeClockWebAppFactory();
-        var server = factory.Server;
-        await using var host = new HubConnectionBuilder()
-            .WithUrl(new Uri(server.BaseAddress, "/hubs/game"), o => o.HttpMessageHandlerFactory = _ => server.CreateHandler())
-            .Build();
-        await host.StartAsync();
+        await using var host = await factory.ConnectAsync();
         var codes = new System.Collections.Concurrent.ConcurrentQueue<string>();
         host.On<RoomCreatedMessage>("RoomCreated", m => codes.Enqueue(m.Code));
         await host.InvokeAsync("CreateRoom", SeedData.AusbildungBasicsQuizId, null, null, null, null);

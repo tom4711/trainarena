@@ -702,7 +702,7 @@ public sealed class GameSession
         var question = _round.Question;
         var grants = RevealCurrentQuestion();
         _phase = GamePhase.Leaderboard;
-        var stat = _review.Snapshot().LastOrDefault();
+        var stat = _review.Snapshot() is [.., var last] ? last : null;
         return new QuestionClosed(
             question.CorrectIndex,
             _questionIndex,
@@ -1177,7 +1177,7 @@ public sealed class GameSession
         _powerUps.ResetPlayerForNextQuestion(nickname);
         var streakGrant = answeredQuestion.IsScored ? _powerUps.AdvanceStreak(nickname, countsAsCorrect) : null;
 
-        var (nextQuestion, nextStartedAtUtc, nextEndsAtUtc) = _race.Advance(race, nowUtc);
+        var (nextQuestion, nextStartedAtUtc, nextEndsAtUtc) = RaceTrack.Advance(race, nowUtc);
         var playerFinished = race.Finished;
         var raceFinished = TryFinishRaceIfAllPlayersDone();
 

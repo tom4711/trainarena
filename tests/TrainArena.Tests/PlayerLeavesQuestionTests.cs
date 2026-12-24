@@ -84,61 +84,38 @@ public class PlayerLeavesQuestionTests
     public async Task Hub_LastOpenPlayerLeaves_ClosesAfterGrace_UnlessTheyComeBack(bool comesBack)
     {
         await using var factory = new FakeClockWebAppFactory();
-        await using var host = await ConnectAsync(factory);
-        await using var ada = await ConnectAsync(factory);
-        var bob = await ConnectAsync(factory);
-        var created = new TaskCompletionSource<RoomCreatedMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        host.On<RoomCreatedMessage>("RoomCreated", m => created.TrySetResult(m));
-        host.On<QuestionEndedMessage>("QuestionEnded", _ => ended.TrySetResult());
+        await using var host = await factory.ConnectAsync();
+        await using var ada = await factory.ConnectAsync();
+        var bob = await factory.ConnectAsync();
+        var created = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync("CreateRoom", TrainArena.Data.SeedData.AusbildungBasicsQuizId, null, null, null, null);
-        var code = (await created.Task.WaitAsync(TimeSpan.FromSeconds(8))).Code;
+        var code = (await created).Code;
         await ada.InvokeAsync("JoinRoom", code, "Ada");
         await bob.InvokeAsync("JoinRoom", code, "Bob");
         await host.InvokeAsync("StartGame");
-        await ada.InvokeAsync("SubmitAnswer", 0, null);
+        await ada.InvokeAsync("SubmitAnswer", 0, 0);
 
         Assert.True(factory.Services.GetRequiredService<GameSessionStore>().TryGet(code, out var session));
+        var ended = host.WaitFor<QuestionEndedMessage>("QuestionEnded", timeoutSeconds: 20);
+        // The server announces the missing player after it started the grace timer.
+        var bobGone = host.WaitFor<LobbyStateMessage>("LobbyState", m => m.ConnectedCount == 1);
         await bob.DisposeAsync();
-        await WaitUntilAsync(() => session.ConnectedPlayerCount == 1);
-        await Task.Delay(200); // the grace timer starts right after the player was marked as gone
+        await bobGone;
         Assert.Equal(GamePhase.QuestionActive, session.Phase);
 
-        await using var bobAgain = await ConnectAsync(factory);
-        if (comesBack)
+        if (!comesBack)
         {
-            await bobAgain.InvokeAsync("RejoinRoom", code, "Bob", null);
+            factory.Clock.Advance(RoomScheduler.DisconnectGrace);
+            await ended;
+            return;
         }
 
+        await using var bobAgain = await factory.ConnectAsync();
+        await bobAgain.InvokeAsync("RejoinRoom", code, "Bob", null);
         factory.Clock.Advance(RoomScheduler.DisconnectGrace);
-        if (comesBack)
-        {
-            await Task.Delay(300);
-            Assert.Equal(GamePhase.QuestionActive, session.Phase);
-        }
-        else
-        {
-            await ended.Task.WaitAsync(TimeSpan.FromSeconds(8));
-        }
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        for (var i = 0; i < 400 && !condition(); i++)
-        {
-            await Task.Delay(20);
-        }
-
-        Assert.True(condition());
-    }
-
-    private static async Task<HubConnection> ConnectAsync(TrainArenaWebAppFactory factory)
-    {
-        var server = factory.Server;
-        var connection = new HubConnectionBuilder()
-            .WithUrl(new Uri(server.BaseAddress, "/hubs/game"), o => o.HttpMessageHandlerFactory = _ => server.CreateHandler())
-            .Build();
-        await connection.StartAsync();
-        return connection;
+        var accepted = bobAgain.WaitFor<AnswerAcceptedMessage>("AnswerAccepted");
+        await bobAgain.InvokeAsync("SubmitAnswer", 0, 0);
+        Assert.True((await accepted).Ok);
+        await ended;
     }
 }

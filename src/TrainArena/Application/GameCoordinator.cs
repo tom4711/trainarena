@@ -12,26 +12,29 @@ namespace TrainArena.Application;
 /// <see cref="IHubContext{THub,T}"/>, so timer callbacks never touch a disposed hub instance.
 /// <see cref="GameHub"/> only forwards client calls here together with the caller's connection id.
 /// </summary>
-public sealed class GameCoordinator
+public sealed partial class GameCoordinator
 {
     private readonly GameSessionStore _sessions;
     private readonly IHubContext<GameHub, IGameClient> _hub;
     private readonly RoomScheduler _scheduler;
     private readonly IQuizQuestionSource _questions;
     private readonly TimeProvider _time;
+    private readonly ILogger<GameCoordinator> _logger;
 
     public GameCoordinator(
         GameSessionStore sessions,
         IHubContext<GameHub, IGameClient> hub,
         RoomScheduler scheduler,
         IQuizQuestionSource questions,
-        TimeProvider time)
+        TimeProvider time,
+        ILogger<GameCoordinator> logger)
     {
         _sessions = sessions;
         _hub = hub;
         _scheduler = scheduler;
         _questions = questions;
         _time = time;
+        _logger = logger;
     }
 
     // ── Rooms and connections ─────────────────────────────────────────────
@@ -62,6 +65,7 @@ public sealed class GameCoordinator
         await LeaveCurrentRoomAsync(connectionId);
         var session = _sessions.Create(connectionId, quizId, options.PowerUps, options.AutoAdvance, options.Mode);
         session.SetQuestions(questions);
+        LogRoomCreated(session.Code, session.Mode, questions.Count);
 
         await _hub.Groups.AddToGroupAsync(connectionId, GameHub.RoomGroup(session.Code));
         await caller.RoomCreated(new RoomCreatedMessage(session.Code, session.HostToken));
@@ -481,6 +485,11 @@ public sealed class GameCoordinator
         var active = ScheduleQuestionEnd(session);
         if (active is not null)
         {
+            if (active.Index == 0)
+            {
+                LogGameStarted(session.Code, session.ConnectedPlayerCount);
+            }
+
             await Room(session).QuestionStarted(ToQuestionStartedMessage(active));
         }
     }
@@ -620,6 +629,7 @@ public sealed class GameCoordinator
             return;
         }
 
+        LogGameStarted(session.Code, session.ConnectedPlayerCount);
         foreach (var player in session.Players.Where(p => p.IsConnected && p.ConnectionId.Length > 0))
         {
             var race = session.GetRaceState(player.Nickname);
@@ -881,10 +891,12 @@ public sealed class GameCoordinator
     /// </summary>
     private void ScheduleRoomCleanup(string code)
     {
+        LogGameFinished(code);
         _scheduler.CancelGameplay(code);
         _scheduler.ScheduleCleanup(code, RoomScheduler.FinishedRetention, _ =>
         {
             _sessions.Remove(code);
+            LogRoomRemoved(code);
             return Task.CompletedTask;
         });
     }
@@ -1037,4 +1049,18 @@ public sealed class GameCoordinator
                 kv => PowerUpIdParser.ToWire(kv.Key),
                 kv => kv.Value),
             state.Streak);
+
+    // ── Log messages: room code only, never nicknames or tokens ───────────
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Room {RoomCode} created ({Mode}, {QuestionCount} questions)")]
+    private partial void LogRoomCreated(string roomCode, GameMode mode, int questionCount);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Room {RoomCode} started with {PlayerCount} players")]
+    private partial void LogGameStarted(string roomCode, int playerCount);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Room {RoomCode} finished")]
+    private partial void LogGameFinished(string roomCode);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Room {RoomCode} removed")]
+    private partial void LogRoomRemoved(string roomCode);
 }

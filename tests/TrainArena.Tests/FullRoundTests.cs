@@ -22,21 +22,21 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
     {
         var quizId = await SeedTwoQuestionQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var player = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var player = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync("CreateRoom", quizId, null, null, null, null);
         var room = await roomCreated;
 
-        var joined = WaitFor<PlayerJoinedMessage>(host, "PlayerJoined");
+        var joined = host.WaitFor<PlayerJoinedMessage>("PlayerJoined");
         await player.InvokeAsync("JoinRoom", room.Code, "Azubi1");
         await joined;
 
-        var q1 = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
-        var a1 = WaitFor<AnswerAcceptedMessage>(player, "AnswerAccepted");
-        var end1 = WaitFor<QuestionEndedMessage>(player, "QuestionEnded");
-        var board1 = WaitFor<LeaderboardMessage>(player, "Leaderboard");
+        var q1 = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var a1 = player.WaitFor<AnswerAcceptedMessage>("AnswerAccepted");
+        var end1 = player.WaitFor<QuestionEndedMessage>("QuestionEnded");
+        var board1 = player.WaitFor<LeaderboardMessage>("Leaderboard");
 
         await host.InvokeAsync("StartGame");
         var first = await q1;
@@ -49,11 +49,11 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
         var lb1 = await board1;
         Assert.True(lb1.HasMoreQuestions);
 
-        var q2 = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
-        var a2 = WaitFor<AnswerAcceptedMessage>(player, "AnswerAccepted");
-        var end2 = WaitFor<QuestionEndedMessage>(player, "QuestionEnded");
-        var board2 = WaitFor<LeaderboardMessage>(player, "Leaderboard");
-        var finished = WaitFor<GameFinishedMessage>(player, "GameFinished");
+        var q2 = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var a2 = player.WaitFor<AnswerAcceptedMessage>("AnswerAccepted");
+        var end2 = player.WaitFor<QuestionEndedMessage>("QuestionEnded");
+        var board2 = player.WaitFor<LeaderboardMessage>("Leaderboard");
+        var finished = player.WaitFor<GameFinishedMessage>("GameFinished");
 
         await host.InvokeAsync("NextQuestion");
         var second = await q2;
@@ -65,7 +65,7 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
         var lb2 = await board2;
         Assert.False(lb2.HasMoreQuestions);
 
-        var hostResults = WaitFor<HostResultsMessage>(host, "HostResults");
+        var hostResults = host.WaitFor<HostResultsMessage>("HostResults");
         await host.InvokeAsync("NextQuestion");
         var done = await finished;
         var detail = await hostResults;
@@ -85,37 +85,37 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
     {
         var quizId = await SeedTwoQuestionQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var player = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var player = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync("CreateRoom", quizId, null, null, null, null);
         var room = await roomCreated;
 
-        var joined = WaitFor<PlayerJoinedMessage>(host, "PlayerJoined");
+        var joined = host.WaitFor<PlayerJoinedMessage>("PlayerJoined");
         await player.InvokeAsync("JoinRoom", room.Code, "Azubi3");
         await joined;
 
-        var q1 = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
-        var end1 = WaitFor<QuestionEndedMessage>(player, "QuestionEnded");
+        var q1 = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var end1 = player.WaitFor<QuestionEndedMessage>("QuestionEnded");
         await host.InvokeAsync("StartGame");
         await q1;
         await player.InvokeAsync("SubmitAnswer", 0, null);
         await end1;
 
-        var q2 = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
-        var end2 = WaitFor<QuestionEndedMessage>(player, "QuestionEnded");
+        var q2 = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var end2 = player.WaitFor<QuestionEndedMessage>("QuestionEnded");
         await host.InvokeAsync("NextQuestion");
         await q2;
         await player.InvokeAsync("SubmitAnswer", 1, null);
         await end2;
 
-        var finished = WaitFor<GameFinishedMessage>(player, "GameFinished");
+        var finished = player.WaitFor<GameFinishedMessage>("GameFinished");
         await host.InvokeAsync("NextQuestion");
         await finished;
 
-        await using var rejoinedHost = await ConnectAsync();
-        var restored = WaitFor<GameFinishedMessage>(rejoinedHost, "GameFinished");
+        await using var rejoinedHost = await _factory.ConnectAsync();
+        var restored = rejoinedHost.WaitFor<GameFinishedMessage>("GameFinished");
         await rejoinedHost.InvokeAsync("RejoinHost", room.Code, room.HostToken);
         var done = await restored;
 
@@ -130,21 +130,21 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
     {
         var quizId = await SeedTwoOptionQuizAsync();
 
-        await using var host = await ConnectAsync();
-        await using var player = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var player = await _factory.ConnectAsync();
 
-        var roomCreated = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var roomCreated = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync("CreateRoom", quizId, null, null, null, null);
         var room = await roomCreated;
 
-        var joined = WaitFor<PlayerJoinedMessage>(host, "PlayerJoined");
+        var joined = host.WaitFor<PlayerJoinedMessage>("PlayerJoined");
         await player.InvokeAsync("JoinRoom", room.Code, "Azubi2");
         await joined;
 
-        var q1 = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
-        var a1 = WaitFor<AnswerAcceptedMessage>(player, "AnswerAccepted");
-        var end1 = WaitFor<QuestionEndedMessage>(player, "QuestionEnded");
-        var board1 = WaitFor<LeaderboardMessage>(player, "Leaderboard");
+        var q1 = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var a1 = player.WaitFor<AnswerAcceptedMessage>("AnswerAccepted");
+        var end1 = player.WaitFor<QuestionEndedMessage>("QuestionEnded");
+        var board1 = player.WaitFor<LeaderboardMessage>("Leaderboard");
 
         await host.InvokeAsync("StartGame");
         var first = await q1;
@@ -158,11 +158,11 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
         var lb1 = await board1;
         Assert.True(lb1.HasMoreQuestions);
 
-        var q2 = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
-        var a2 = WaitFor<AnswerAcceptedMessage>(player, "AnswerAccepted");
-        var end2 = WaitFor<QuestionEndedMessage>(player, "QuestionEnded");
-        var board2 = WaitFor<LeaderboardMessage>(player, "Leaderboard");
-        var finished = WaitFor<GameFinishedMessage>(player, "GameFinished");
+        var q2 = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var a2 = player.WaitFor<AnswerAcceptedMessage>("AnswerAccepted");
+        var end2 = player.WaitFor<QuestionEndedMessage>("QuestionEnded");
+        var board2 = player.WaitFor<LeaderboardMessage>("Leaderboard");
+        var finished = player.WaitFor<GameFinishedMessage>("GameFinished");
 
         await host.InvokeAsync("NextQuestion");
         var second = await q2;
@@ -184,113 +184,48 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
 
     private async Task<Guid> SeedTwoOptionQuizAsync()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var id = Guid.NewGuid();
-        db.Quizzes.Add(new Quiz
-        {
-            Id = id,
-            Title = "TwoOptions Round",
-            Questions =
-            [
-                new Question
-                {
-                    Id = Guid.NewGuid(),
-                    QuizId = id,
-                    Text = "Stimmt das?",
-                    Option0 = "Wahr",
-                    Option1 = "Falsch",
-                    CorrectIndex = 1,
-                    DisplayKind = QuestionDisplayKind.TrueFalse,
-                    TimeLimitSeconds = 30,
-                    SortOrder = 0
-                },
-                new Question
-                {
-                    Id = Guid.NewGuid(),
-                    QuizId = id,
-                    Text = "Ja oder Nein?",
-                    Option0 = "Ja",
-                    Option1 = "Nein",
-                    CorrectIndex = 0,
-                    TimeLimitSeconds = 30,
-                    SortOrder = 1
-                }
-            ]
-        });
-        await db.SaveChangesAsync();
-        return id;
+        return await _factory.SeedQuizAsync(
+            new Question
+            {
+                Text = "Stimmt das?",
+                Option0 = "Wahr",
+                Option1 = "Falsch",
+                CorrectIndex = 1,
+                DisplayKind = QuestionDisplayKind.TrueFalse,
+                TimeLimitSeconds = 30,
+            },
+            new Question
+            {
+                Text = "Ja oder Nein?",
+                Option0 = "Ja",
+                Option1 = "Nein",
+                CorrectIndex = 0,
+                TimeLimitSeconds = 30,
+            });
     }
 
     private async Task<Guid> SeedTwoQuestionQuizAsync()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var id = Guid.NewGuid();
-        db.Quizzes.Add(new Quiz
-        {
-            Id = id,
-            Title = "Phase2 Round",
-            Questions =
-            [
-                new Question
-                {
-                    Id = Guid.NewGuid(),
-                    QuizId = id,
-                    Text = "First?",
-                    Option0 = "A",
-                    Option1 = "B",
-                    Option2 = "C",
-                    Option3 = "D",
-                    CorrectIndex = 0,
-                    TimeLimitSeconds = 30,
-                    SortOrder = 0
-                },
-                new Question
-                {
-                    Id = Guid.NewGuid(),
-                    QuizId = id,
-                    Text = "Second?",
-                    Option0 = "A",
-                    Option1 = "B",
-                    Option2 = "C",
-                    Option3 = "D",
-                    CorrectIndex = 1,
-                    TimeLimitSeconds = 30,
-                    SortOrder = 1
-                }
-            ]
-        });
-        await db.SaveChangesAsync();
-        return id;
-    }
-
-    private async Task<HubConnection> ConnectAsync()
-    {
-        var server = _factory.Server;
-        var connection = new HubConnectionBuilder()
-            .WithUrl(
-                new Uri(server.BaseAddress!, "/hubs/game"),
-                options => options.HttpMessageHandlerFactory = _ => server.CreateHandler())
-            .Build();
-        await connection.StartAsync();
-        return connection;
-    }
-
-    private static Task<T> WaitFor<T>(HubConnection connection, string methodName)
-    {
-        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        connection.On<JsonElement>(methodName, payload =>
-        {
-            var value = payload.Deserialize<T>(new JsonSerializerOptions
+        return await _factory.SeedQuizAsync(
+            new Question
             {
-                PropertyNameCaseInsensitive = true
+                Text = "First?",
+                Option0 = "A",
+                Option1 = "B",
+                Option2 = "C",
+                Option3 = "D",
+                CorrectIndex = 0,
+                TimeLimitSeconds = 30,
+            },
+            new Question
+            {
+                Text = "Second?",
+                Option0 = "A",
+                Option1 = "B",
+                Option2 = "C",
+                Option3 = "D",
+                CorrectIndex = 1,
+                TimeLimitSeconds = 30,
             });
-            if (value is not null)
-            {
-                tcs.TrySetResult(value);
-            }
-        });
-        return tcs.Task.WaitAsync(TimeSpan.FromSeconds(8));
     }
 }

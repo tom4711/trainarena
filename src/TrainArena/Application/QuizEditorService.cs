@@ -34,15 +34,17 @@ public sealed record EditorResult(bool NotFound = false, string? Error = null, s
 /// files are written before the save and removed again if it fails; replaced files are deleted only
 /// after the save succeeded (#66).
 /// </summary>
-public sealed class QuizEditorService
+public sealed partial class QuizEditorService
 {
     private readonly AppDbContext _db;
     private readonly QuestionImageStore _images;
+    private readonly ILogger<QuizEditorService> _logger;
 
-    public QuizEditorService(AppDbContext db, QuestionImageStore images)
+    public QuizEditorService(AppDbContext db, QuestionImageStore images, ILogger<QuizEditorService> logger)
     {
         _db = db;
         _images = images;
+        _logger = logger;
     }
 
     // ── Quizzes ───────────────────────────────────────────────────────────
@@ -108,6 +110,7 @@ public sealed class QuizEditorService
         paths.ForEach(images.MarkObsolete);
         _db.Quizzes.Remove(quiz);
         await SaveWithImagesAsync(images);
+        LogQuizDeleted(id);
     }
 
     /// <summary>The quiz as a JSON quiz pack (same format as the import), or null if it does not exist.</summary>
@@ -295,6 +298,7 @@ public sealed class QuizEditorService
         }
 
         await SaveWithImagesAsync(images);
+        LogImported(quizId, parsed.Questions.Count, parsed.Errors.Count);
         var info = $"{parsed.Questions.Count} Fragen importiert."
             + SkippedInfo(parsed.Errors);
         return new EditorResult(Info: info);
@@ -406,8 +410,9 @@ public sealed class QuizEditorService
 
             await _db.SaveChangesAsync();
         }
-        catch
+        catch (Exception ex)
         {
+            LogSaveFailed(ex, images.Written.Count);
             DeleteImages(images.Written);
             throw;
         }
@@ -422,6 +427,15 @@ public sealed class QuizEditorService
             _images.TryDelete(path);
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Quiz {QuizId} deleted")]
+    private partial void LogQuizDeleted(Guid quizId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Quiz {QuizId}: {QuestionCount} questions imported, {SkippedCount} skipped")]
+    private partial void LogImported(Guid quizId, int questionCount, int skippedCount);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Saving the quiz failed, removing {FileCount} new image files")]
+    private partial void LogSaveFailed(Exception exception, int fileCount);
 
     /// <summary>Image files touched by one editor command.</summary>
     private sealed class ImageChanges

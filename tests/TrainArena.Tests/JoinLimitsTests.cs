@@ -96,11 +96,7 @@ public class JoinLimitsTests
         var first = store.Create("host-1", QuizId);
         var second = store.Create("host-2", QuizId);
 
-        var server = factory.Server;
-        await using var player = new HubConnectionBuilder()
-            .WithUrl(new Uri(server.BaseAddress, "/hubs/game"), o => o.HttpMessageHandlerFactory = _ => server.CreateHandler())
-            .Build();
-        await player.StartAsync();
+        await using var player = await factory.ConnectAsync();
         await player.InvokeAsync("JoinRoom", first.Code, "Ada");
         Assert.Equal(1, first.ConnectedPlayerCount);
 

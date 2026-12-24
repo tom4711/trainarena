@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using TrainArena.Application;
 using TrainArena.Data;
@@ -43,6 +44,14 @@ internal static class ServiceCollectionExtensions
 
         services.AddDbContext<AppDbContext>(options =>
             options.UseSqlite($"Data Source={dbPath}"));
+        services.AddHealthChecks().AddDbContextCheck<AppDbContext>();
+
+        // Containers lose their file system when they are recreated. Without the keys, editor forms
+        // that are still open in a browser are rejected (antiforgery).
+        if (Environment.GetEnvironmentVariable("TRAINARENA_KEYS") is { Length: > 0 } keyDirectory)
+        {
+            services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keyDirectory));
+        }
 
         return services;
     }

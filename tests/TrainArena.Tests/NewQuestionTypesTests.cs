@@ -1,12 +1,13 @@
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using TrainArena.Application;
+using TrainArena.Contracts;
 using TrainArena.Data;
 using TrainArena.Data.Entities;
 using TrainArena.Game;
 using TrainArena.Game.PowerUps;
-using Microsoft.AspNetCore.SignalR.Client;
-using Microsoft.Extensions.DependencyInjection;
-using TrainArena.Contracts;
 
 namespace TrainArena.Tests;
 
@@ -250,7 +251,7 @@ public class NewQuestionTypesTests
             var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={Path.Combine(root, "t.db")}").Options;
             await using var db = new AppDbContext(options);
             await db.Database.MigrateAsync();
-            var service = new QuizEditorService(db, new QuestionImageStore(root));
+            var service = new QuizEditorService(db, new QuestionImageStore(root), NullLogger<QuizEditorService>.Instance);
             var (quizId, _) = await service.CreateQuizAsync("Neu");
             var add = await service.AddQuestionAsync(quizId!.Value,
                 new QuestionInput("Ausgabe?", "Text", ["True", "true", null, null, null, null], 3, 20, null, null, 0, null, IgnoreCase: true), null);
@@ -287,33 +288,18 @@ public class NewQuestionTypesHubTests : IClassFixture<TrainArenaWebAppFactory>
     [Fact]
     public async Task Code_output_keeps_answers_secret_until_reveal()
     {
-        Guid quizId;
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            quizId = Guid.NewGuid();
-            db.Quizzes.Add(new Quiz
-            {
-                Id = quizId,
-                Title = "Code",
-                Questions =
-                [
-                    new Question { Id = Guid.NewGuid(), QuizId = quizId, Text = "Ausgabe?", Option0 = "True", DisplayKind = QuestionDisplayKind.Text, TimeLimitSeconds = 20 },
-                ],
-            });
-            await db.SaveChangesAsync();
-        }
+        var quizId = await _factory.SeedQuizAsync(new Question { Text = "Ausgabe?", Option0 = "True", DisplayKind = QuestionDisplayKind.Text, TimeLimitSeconds = 20 });
 
-        await using var host = await ConnectAsync();
-        await using var player = await ConnectAsync();
-        var created = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        await using var host = await _factory.ConnectAsync();
+        await using var player = await _factory.ConnectAsync();
+        var created = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync("CreateRoom", quizId, null, null, null, null);
         var room = await created;
         await player.InvokeAsync("JoinRoom", room.Code, "Ada");
 
-        var started = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
-        var ended = WaitFor<QuestionEndedMessage>(player, "QuestionEnded");
-        var accepted = WaitFor<AnswerAcceptedMessage>(player, "AnswerAccepted");
+        var started = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
+        var ended = player.WaitFor<QuestionEndedMessage>("QuestionEnded");
+        var accepted = player.WaitFor<AnswerAcceptedMessage>("AnswerAccepted");
         await host.InvokeAsync("StartGame");
         var question = await started;
         Assert.Equal("text", question.Kind);
@@ -324,29 +310,5 @@ public class NewQuestionTypesHubTests : IClassFixture<TrainArenaWebAppFactory>
         var reveal = await ended;
         Assert.Equal("text", reveal.Kind);
         Assert.Equal(["True"], reveal.AcceptedAnswers);
-    }
-
-    private async Task<HubConnection> ConnectAsync()
-    {
-        var server = _factory.Server;
-        var connection = new HubConnectionBuilder()
-            .WithUrl(new Uri(server.BaseAddress!, "/hubs/game"), o => o.HttpMessageHandlerFactory = _ => server.CreateHandler())
-            .Build();
-        await connection.StartAsync();
-        return connection;
-    }
-
-    private static Task<T> WaitFor<T>(HubConnection connection, string method)
-    {
-        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        connection.On<System.Text.Json.JsonElement>(method, payload =>
-        {
-            var value = System.Text.Json.JsonSerializer.Deserialize<T>(payload, new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-            if (value is not null)
-            {
-                tcs.TrySetResult(value);
-            }
-        });
-        return tcs.Task.WaitAsync(TimeSpan.FromSeconds(8));
     }
 }

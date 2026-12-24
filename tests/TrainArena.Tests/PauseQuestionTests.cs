@@ -68,7 +68,6 @@ public class PauseQuestionTests
 
 public class PauseQuestionHubTests : IClassFixture<FakeClockWebAppFactory>
 {
-    private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(300);
     private readonly FakeClockWebAppFactory _factory;
 
     public PauseQuestionHubTests(FakeClockWebAppFactory factory) => _factory = factory;
@@ -77,76 +76,39 @@ public class PauseQuestionHubTests : IClassFixture<FakeClockWebAppFactory>
     public async Task PausedQuestion_DoesNotEndUntilResumed()
     {
         var quizId = await SeedQuizAsync();
-        await using var host = await ConnectAsync();
-        await using var player = await ConnectAsync();
+        await using var host = await _factory.ConnectAsync();
+        await using var player = await _factory.ConnectAsync();
 
-        var created = WaitFor<RoomCreatedMessage>(host, "RoomCreated");
+        var created = host.WaitFor<RoomCreatedMessage>("RoomCreated");
         await host.InvokeAsync("CreateRoom", quizId, null, null, null, null);
         var room = await created;
         await player.InvokeAsync("JoinRoom", room.Code, "Ada");
 
-        var started = WaitFor<QuestionStartedMessage>(player, "QuestionStarted");
+        var started = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
         await host.InvokeAsync("StartGame");
         await started;
 
-        var paused = WaitFor<QuestionPausedMessage>(player, "QuestionPaused");
+        var paused = player.WaitFor<QuestionPausedMessage>("QuestionPaused");
         await host.InvokeAsync("PauseQuestion");
         Assert.InRange((await paused).RemainingMs, 19_000, 20_000);
 
-        var ended = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        player.On<JsonElement>("QuestionEnded", _ => ended.TrySetResult(true));
+        var ended = player.WaitFor<QuestionEndedMessage>("QuestionEnded", timeoutSeconds: 20);
         _factory.Clock.Advance(TimeSpan.FromSeconds(60));
-        await Task.Delay(Settle);
-        Assert.False(ended.Task.IsCompleted);
+        // No timer is left that could end the question, whatever the clock says.
+        Assert.False(_factory.Services.GetRequiredService<RoomScheduler>().CancelRoundTimer(room.Code));
+        Assert.False(ended.IsCompleted);
 
-        var resumed = WaitFor<QuestionResumedMessage>(player, "QuestionResumed");
+        var resumed = player.WaitFor<QuestionResumedMessage>("QuestionResumed");
         await host.InvokeAsync("ResumeQuestion");
         var window = await resumed;
         Assert.InRange((window.EndsAtUtc - _factory.Clock.GetUtcNow()).TotalSeconds, 19, 21);
 
         _factory.Clock.Advance(TimeSpan.FromSeconds(21));
-        Assert.True(await ended.Task.WaitAsync(TimeSpan.FromSeconds(8)));
+        await ended;
     }
 
     private async Task<Guid> SeedQuizAsync()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var id = Guid.NewGuid();
-        db.Quizzes.Add(new Quiz
-        {
-            Id = id,
-            Title = "Pause",
-            Questions =
-            [
-                new Question { Id = Guid.NewGuid(), QuizId = id, Text = "Q?", Option0 = "a", Option1 = "b", CorrectIndex = 0, TimeLimitSeconds = 20 },
-            ],
-        });
-        await db.SaveChangesAsync();
-        return id;
-    }
-
-    private async Task<HubConnection> ConnectAsync()
-    {
-        var server = _factory.Server;
-        var connection = new HubConnectionBuilder()
-            .WithUrl(new Uri(server.BaseAddress!, "/hubs/game"), o => o.HttpMessageHandlerFactory = _ => server.CreateHandler())
-            .Build();
-        await connection.StartAsync();
-        return connection;
-    }
-
-    private static Task<T> WaitFor<T>(HubConnection connection, string method)
-    {
-        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        connection.On<JsonElement>(method, payload =>
-        {
-            var value = payload.Deserialize<T>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-            if (value is not null)
-            {
-                tcs.TrySetResult(value);
-            }
-        });
-        return tcs.Task.WaitAsync(TimeSpan.FromSeconds(8));
+        return await _factory.SeedQuizAsync(new Question { Text = "Q?", Option0 = "a", Option1 = "b", CorrectIndex = 0, TimeLimitSeconds = 20 });
     }
 }
