@@ -147,7 +147,7 @@ Bei `text` sind die 1–6 `options` die **akzeptierten Antworten**; die Spieler 
 
 Bei `order` stehen 3–6 `options` **in der richtigen Reihenfolge**; jeder Raum zeigt sie gemischt, die Spieler tippen sie der Reihe nach an. Gewertet wird nur die komplett richtige Reihenfolge, 50/50 gibt es dafür nicht.
 
-Ungültige Fragen werden übersprungen; gültige werden trotzdem importiert (Hinweis mit Anzahl übersprungener Einträge).
+Ungültige Fragen werden übersprungen; gültige werden trotzdem importiert (Hinweis mit Anzahl und Grund der übersprungenen Einträge). Erlaubt sind höchstens **1000** Zeichen im Fragetext, **400** je Antwort und **400** für alle Tags zusammen.
 
 Host und Player rendern Code-Fences mit Syntax-Highlighting (Prism, lokal unter `wwwroot/lib/prism/`).
 

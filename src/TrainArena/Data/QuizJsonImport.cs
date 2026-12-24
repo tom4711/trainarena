@@ -98,7 +98,9 @@ public static class QuizJsonImport
                     or QuestionDisplayKind.Poll or QuestionDisplayKind.WordCloud
                 ? 0
                 : correctIndexes is { Count: > 0 } ? correctIndexes[0] : raw.CorrectIndex;
-            var validation = QuizRules.ValidateQuestion(text, options, correctIndex, kind, correctIndexes);
+            var tagStorage = QuestionTags.NormalizeStorage(raw.Tags);
+            var validation = QuizRules.ValidateQuestion(text, options, correctIndex, kind, correctIndexes)
+                ?? QuizRules.ValidateTags(tagStorage);
             if (validation is not null)
             {
                 errors.Add($"{label}: {validation} — übersprungen.");
@@ -122,7 +124,7 @@ public static class QuizJsonImport
             var explanation = QuizRules.NormalizeExplanation(raw.Explanation);
 
             var tags = raw.Tags is { Count: > 0 }
-                ? QuestionTags.Parse(QuestionTags.NormalizeStorage(raw.Tags))
+                ? QuestionTags.Parse(tagStorage)
                 : null;
             var points = QuizRules.NormalizePoints(raw.Points);
 

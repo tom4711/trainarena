@@ -62,12 +62,12 @@ public sealed class QuizEditorService
 
     public async Task<(Guid? Id, string? Error)> CreateQuizAsync(string? title)
     {
-        if (string.IsNullOrWhiteSpace(title))
+        if (QuizRules.ValidateTitle(title) is { } error)
         {
-            return (null, "Titel ist Pflicht.");
+            return (null, error);
         }
 
-        var quiz = new Quiz { Id = Guid.NewGuid(), Title = title.Trim() };
+        var quiz = new Quiz { Id = Guid.NewGuid(), Title = title!.Trim() };
         _db.Quizzes.Add(quiz);
         await _db.SaveChangesAsync();
         return (quiz.Id, null);
@@ -81,12 +81,12 @@ public sealed class QuizEditorService
             return EditorResult.Missing;
         }
 
-        if (string.IsNullOrWhiteSpace(title))
+        if (QuizRules.ValidateTitle(title) is { } error)
         {
-            return EditorResult.Fail("Titel ist Pflicht.");
+            return EditorResult.Fail(error);
         }
 
-        quiz.Title = title.Trim();
+        quiz.Title = title!.Trim();
         await _db.SaveChangesAsync();
         return EditorResult.Ok;
     }
@@ -134,7 +134,7 @@ public sealed class QuizEditorService
             return null;
         }
 
-        var copy = new Quiz { Id = Guid.NewGuid(), Title = $"{source.Title} (Kopie)" };
+        var copy = new Quiz { Id = Guid.NewGuid(), Title = CopyTitle(source.Title) };
         _db.Quizzes.Add(copy);
         var images = new ImageChanges();
         foreach (var q in source.Questions.OrderBy(q => q.SortOrder))
@@ -174,6 +174,13 @@ public sealed class QuizEditorService
 
         await SaveWithImagesAsync(images);
         return copy.Id;
+    }
+
+    private static string CopyTitle(string title)
+    {
+        const string suffix = " (Kopie)";
+        var room = QuizRules.MaxTitleLength - suffix.Length;
+        return (title.Length > room ? title[..room].TrimEnd() : title) + suffix;
     }
 
     // ── Questions ─────────────────────────────────────────────────────────
@@ -289,8 +296,21 @@ public sealed class QuizEditorService
 
         await SaveWithImagesAsync(images);
         var info = $"{parsed.Questions.Count} Fragen importiert."
-            + (parsed.Errors.Count > 0 ? $" ({parsed.Errors.Count} Einträge übersprungen.)" : "");
+            + SkippedInfo(parsed.Errors);
         return new EditorResult(Info: info);
+    }
+
+    /// <summary>Says how many entries were skipped and why, for the first few.</summary>
+    private static string SkippedInfo(IReadOnlyList<string> errors)
+    {
+        const int shown = 3;
+        if (errors.Count == 0)
+        {
+            return "";
+        }
+
+        var more = errors.Count > shown ? " …" : "";
+        return $" ({errors.Count} Einträge übersprungen.) {string.Join(" ", errors.Take(shown))}{more}";
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────
@@ -328,7 +348,9 @@ public sealed class QuizEditorService
         };
         var options = QuizRules.CollectOptions(raw);
 
-        var error = QuizRules.ValidateQuestion(input.Text, options, correctIndex, kind, correctIndexes);
+        var tagStorage = QuestionTags.NormalizeStorage(input.Tags);
+        var error = QuizRules.ValidateQuestion(input.Text, options, correctIndex, kind, correctIndexes)
+            ?? QuizRules.ValidateTags(tagStorage);
         if (error is not null)
         {
             return error;
@@ -361,7 +383,6 @@ public sealed class QuizEditorService
         question.TimeLimitSeconds = QuizRules.NormalizeTimeLimit(input.TimeLimitSeconds);
         question.Explanation = QuizRules.NormalizeExplanation(input.Explanation);
 
-        var tagStorage = QuestionTags.NormalizeStorage(input.Tags);
         question.Tags = string.IsNullOrEmpty(tagStorage) ? null : tagStorage;
         question.Points = QuizRules.NormalizePoints(input.Points);
         question.IgnoreCase = kind == QuestionDisplayKind.Text && input.IgnoreCase;

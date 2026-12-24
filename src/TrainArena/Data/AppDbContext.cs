@@ -17,7 +17,7 @@ public sealed class AppDbContext : DbContext
         modelBuilder.Entity<Quiz>(e =>
         {
             e.HasKey(x => x.Id);
-            e.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Title).HasMaxLength(QuizRules.MaxTitleLength).IsRequired();
             e.HasMany(x => x.Questions)
                 .WithOne(x => x.Quiz!)
                 .HasForeignKey(x => x.QuizId)
@@ -27,17 +27,17 @@ public sealed class AppDbContext : DbContext
         modelBuilder.Entity<Question>(e =>
         {
             e.HasKey(x => x.Id);
-            e.Property(x => x.Text).HasMaxLength(1000).IsRequired();
-            e.Property(x => x.Option0).HasMaxLength(400).IsRequired();
-            e.Property(x => x.Option1).HasMaxLength(400).IsRequired();
-            e.Property(x => x.Option2).HasMaxLength(400).IsRequired();
-            e.Property(x => x.Option3).HasMaxLength(400).IsRequired();
-            e.Property(x => x.Option4).HasMaxLength(400).IsRequired();
-            e.Property(x => x.Option5).HasMaxLength(400).IsRequired();
+            e.Property(x => x.Text).HasMaxLength(QuizRules.MaxQuestionTextLength).IsRequired();
+            e.Property(x => x.Option0).HasMaxLength(QuizRules.MaxOptionLength).IsRequired();
+            e.Property(x => x.Option1).HasMaxLength(QuizRules.MaxOptionLength).IsRequired();
+            e.Property(x => x.Option2).HasMaxLength(QuizRules.MaxOptionLength).IsRequired();
+            e.Property(x => x.Option3).HasMaxLength(QuizRules.MaxOptionLength).IsRequired();
+            e.Property(x => x.Option4).HasMaxLength(QuizRules.MaxOptionLength).IsRequired();
+            e.Property(x => x.Option5).HasMaxLength(QuizRules.MaxOptionLength).IsRequired();
             e.Property(x => x.DisplayKind).HasConversion<int>();
             e.Property(x => x.ImagePath).HasMaxLength(400);
-            e.Property(x => x.Explanation).HasMaxLength(2000);
-            e.Property(x => x.Tags).HasMaxLength(400);
+            e.Property(x => x.Explanation).HasMaxLength(QuizRules.MaxExplanationLength);
+            e.Property(x => x.Tags).HasMaxLength(QuizRules.MaxTagsLength);
             e.HasIndex(x => new { x.QuizId, x.SortOrder });
         });
     }

@@ -34,7 +34,7 @@
         <h2>Neues Quiz</h2>
         <form method="post" asp-page-handler="Create">
             <label>Titel
-                <input name="title" required maxlength="200" placeholder="z. B. Sicherheit Basics" />
+                <input name="title" required maxlength="@QuizRules.MaxTitleLength" placeholder="z. B. Sicherheit Basics" />
             </label>
             <button type="submit">Anlegen</button>
         </form>

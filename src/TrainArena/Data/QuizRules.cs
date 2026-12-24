@@ -12,6 +12,13 @@ public static class QuizRules
     public const int DefaultTimeLimitSeconds = 20;
     public const int MinTimeLimitSeconds = 5;
     public const int MaxTimeLimitSeconds = 120;
+
+    // Length limits. SQLite does not enforce HasMaxLength, so the checks below do; the database model
+    // and the editor form use the same constants.
+    public const int MaxTitleLength = 200;
+    public const int MaxQuestionTextLength = 1000;
+    public const int MaxOptionLength = 400;
+    public const int MaxTagsLength = 400;
     public const int MaxExplanationLength = 2000;
 
     /// <summary>
@@ -34,6 +41,25 @@ public static class QuizRules
         var trimmed = explanation.Trim();
         return trimmed.Length > MaxExplanationLength ? trimmed[..MaxExplanationLength] : trimmed;
     }
+
+    /// <summary>Error message for a quiz title, or null when it is fine.</summary>
+    public static string? ValidateTitle(string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            return "Titel ist Pflicht.";
+        }
+
+        return LengthOf(title) > MaxTitleLength ? $"Titel darf höchstens {MaxTitleLength} Zeichen haben." : null;
+    }
+
+    /// <summary>Error message for tags in storage form (see <see cref="QuestionTags"/>), or null when they are fine.</summary>
+    public static string? ValidateTags(string? storedTags) =>
+        LengthOf(storedTags) > MaxTagsLength ? $"Tags dürfen zusammen höchstens {MaxTagsLength} Zeichen haben." : null;
+
+    /// <summary>Length as browsers count it for <c>maxlength</c>: trimmed here, a line break is one character.</summary>
+    private static int LengthOf(string? value) =>
+        value is null ? 0 : value.Trim().Replace("\r\n", "\n", StringComparison.Ordinal).Length;
 
     /// <summary>IHK weight of a question; missing or negative values become 0.</summary>
     public static int NormalizePoints(int? points) => points is > 0 ? points.Value : 0;
@@ -64,6 +90,11 @@ public static class QuizRules
         if (string.IsNullOrWhiteSpace(text))
         {
             return "Fragetext darf nicht leer sein.";
+        }
+
+        if (LengthOf(text) > MaxQuestionTextLength)
+        {
+            return $"Fragetext darf höchstens {MaxQuestionTextLength} Zeichen haben.";
         }
 
         ArgumentNullException.ThrowIfNull(options);
@@ -106,6 +137,11 @@ public static class QuizRules
         if (options.Count > MaxOptions)
         {
             return "Maximal sechs Antwortoptionen erlaubt.";
+        }
+
+        if (options.Any(o => LengthOf(o) > MaxOptionLength))
+        {
+            return $"Eine Antwortoption darf höchstens {MaxOptionLength} Zeichen haben.";
         }
 
         if (kind == QuestionDisplayKind.TrueFalse && options.Count != 2)
