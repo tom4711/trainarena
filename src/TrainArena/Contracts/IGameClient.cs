@@ -1,9 +1,7 @@
-using TrainArena.Contracts;
-
-namespace TrainArena.Hubs;
+namespace TrainArena.Contracts;
 
 /// <summary>
-/// Server → client messages of <see cref="GameHub"/>. Method names are the SignalR event names the
+/// Server → client messages of <c>GameHub</c>. Method names are the SignalR event names the
 /// browser listens to; the browser side lists them once in <c>wwwroot/js/hub-client.js</c> (HubEvents).
 /// </summary>
 public interface IGameClient

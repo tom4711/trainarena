@@ -1,0 +1,177 @@
+using TrainArena.Contracts;
+using TrainArena.Game;
+using TrainArena.Game.PowerUps;
+
+namespace TrainArena.Application;
+
+/// <summary>Domain snapshots → messages for the browser. No I/O, no state.</summary>
+public static class GameMessageMapper
+{
+    /// <summary>Client animation for the actor's own PowerUpUsed message (presentation, not domain).</summary>
+    public static string? ToFxKind(PowerUpUseResult result) => result.Id switch
+    {
+        PowerUpId.Shield => PowerUpFxKinds.ShieldUp,
+        PowerUpId.Disrupt => result.BlockedByShield ? PowerUpFxKinds.AttackBlocked : PowerUpFxKinds.AttackHit,
+        _ => null,
+    };
+
+    public static QuestionStartedMessage ToQuestionStarted(ActiveQuestion active) =>
+        ToQuestionStarted(active.Index, active.Count, active.Question, active.StartedAtUtc, active.EndsAtUtc);
+
+    public static QuestionStartedMessage ToQuestionStarted(PlayerRaceSnapshot race) =>
+        ToQuestionStarted(race.Index, race.Order.Count, race.Current!, race.QuestionStartedAtUtc!.Value, race.EndsAtUtc!.Value);
+
+    private static QuestionStartedMessage ToQuestionStarted(
+        int index,
+        int total,
+        QuizQuestion question,
+        DateTimeOffset startedAtUtc,
+        DateTimeOffset endsAtUtc) =>
+        new(
+            index,
+            total,
+            question.Text,
+            // Typed questions: the accepted answers must not reach the phones before the reveal.
+            question.IsTyped ? [] : question.Options,
+            startedAtUtc,
+            endsAtUtc,
+            question.ImageUrl,
+            QuestionKinds.ToWire(question.Kind));
+
+    /// <summary>The player's next race question, or null when there is none.</summary>
+    public static QuestionStartedMessage? ToNextQuestionStarted(RaceSubmitResult result) =>
+        !result.PlayerFinished && result is { NextQuestion: { } next, NextStartedAtUtc: { } start, NextEndsAtUtc: { } end }
+            ? ToQuestionStarted(result.NextIndex, result.Total, next, start, end)
+            : null;
+
+    public static QuestionEndedMessage ToQuestionEnded(QuestionClosed closed) =>
+        new(
+            closed.CorrectIndex,
+            closed.QuestionIndex,
+            closed.QuestionCount,
+            closed.Explanation,
+            closed.CorrectIndexes?.ToArray(),
+            QuestionKinds.ToWire(closed.Kind),
+            closed.AcceptedAnswers,
+            closed.Counts?.ToArray(),
+            ToTextAnswers(closed.TextAnswers));
+
+    /// <summary>Race: the question the player just answered (or ran out of time on).</summary>
+    public static QuestionEndedMessage ToQuestionEnded(RaceSubmitResult result) =>
+        new(
+            result.CorrectIndex,
+            result.NextIndex - 1,
+            result.Total,
+            result.Explanation,
+            result.CorrectIndexes?.ToArray(),
+            QuestionKinds.ToWire(result.Kind),
+            result.AcceptedAnswers);
+
+    /// <summary>Race: the last question of a player who already finished, for a page that comes back.</summary>
+    public static QuestionEndedMessage? ToLastQuestionEnded(PlayerRaceSnapshot race)
+    {
+        if (race.Index <= 0)
+        {
+            return null;
+        }
+
+        var last = race.Order[race.Index - 1];
+        return new QuestionEndedMessage(
+            last.CorrectIndex,
+            race.Index - 1,
+            race.Order.Count,
+            last.Explanation,
+            last.CorrectIndexes.ToArray(),
+            QuestionKinds.ToWire(last.Kind),
+            last.Kind == QuestionKind.Text ? last.Options : null);
+    }
+
+    public static LobbyStateMessage ToLobbyState(GameSession session)
+    {
+        var players = session.Players;
+        return new LobbyStateMessage(
+            players.Select(p => new LobbyPlayerDto(p.Nickname, p.IsConnected)).ToList(),
+            players.Count(p => p.IsConnected));
+    }
+
+    public static LeaderboardMessage ToLeaderboard(GameSession session)
+    {
+        var progress = session.GetRoundProgress();
+        return new LeaderboardMessage(
+            ToLeaderboardEntries(session),
+            progress.QuestionIndex,
+            progress.QuestionCount,
+            progress.HasMoreQuestions);
+    }
+
+    private static List<LeaderboardEntryDto> ToLeaderboardEntries(GameSession session) =>
+        session.GetLeaderboard()
+            .Select(e => new LeaderboardEntryDto(e.Nickname, e.Score))
+            .ToList();
+
+    public static IReadOnlyList<AsyncScoreboardEntryDto> ToRaceScoreboard(GameSession session) =>
+        session.GetRaceScoreboard()
+            .Select(e => new AsyncScoreboardEntryDto(e.Nickname, e.Score, e.AnsweredCount, e.Total))
+            .ToList();
+
+    private static IReadOnlyList<QuestionReviewDto> ToReview(GameSession session) =>
+        session.Review.Select(r => new QuestionReviewDto(
+            r.QuestionIndex,
+            r.Text,
+            r.Options,
+            r.CorrectIndex,
+            r.Counts,
+            r.AnsweredCount,
+            r.PlayerCount,
+            r.CorrectCount,
+            r.Explanation,
+            r.Tags.ToList(),
+            r.IhkPoints,
+            QuestionKinds.ToWire(r.Kind),
+            r.CorrectIndexes.ToArray(),
+            ToTextAnswers(r.TextAnswers))).ToList();
+
+    private static IReadOnlyList<TextAnswerDto>? ToTextAnswers(IReadOnlyList<TextAnswerCount>? answers) =>
+        answers is null || answers.Count == 0
+            ? null
+            : answers.Select(a => new TextAnswerDto(a.Text, a.Count, a.Correct)).ToList();
+
+    public static GameFinishedMessage ToFinished(GameSession session)
+    {
+        IReadOnlyList<IhkResultDto>? ihk = null;
+        if (session.ExamMode)
+        {
+            ihk = session.GetIhkResults()
+                .Select(r => new IhkResultDto(r.Nickname, r.Points, r.Grade, r.Passed))
+                .ToList();
+        }
+
+        return new GameFinishedMessage(ToLeaderboardEntries(session), ToReview(session), session.ExamMode, ihk);
+    }
+
+    public static HostResultsMessage ToHostResults(GameSession session)
+    {
+        var questionCount = session.Review.Count;
+        var results = session.PlayerResults;
+        var players = session.Players
+            .OrderByDescending(p => p.Score)
+            .ThenBy(p => p.Nickname, StringComparer.OrdinalIgnoreCase)
+            .Select(p =>
+            {
+                results.TryGetValue(p.Nickname, out var byQuestion);
+                var answers = Enumerable.Range(0, questionCount)
+                    .Select(i => byQuestion is not null && byQuestion.TryGetValue(i, out var ok) ? ok : (bool?)null)
+                    .ToList();
+                return new PlayerResultDto(p.Nickname, p.Score, answers);
+            })
+            .ToList();
+        return new HostResultsMessage(players);
+    }
+
+    public static InventoryUpdateMessage ToInventoryUpdate(PowerUpStateSnapshot state) =>
+        new(
+            state.Inventory.ToDictionary(
+                kv => PowerUpIdParser.ToWire(kv.Key),
+                kv => kv.Value),
+            state.Streak);
+}

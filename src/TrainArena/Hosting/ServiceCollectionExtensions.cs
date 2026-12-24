@@ -29,6 +29,12 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<AdminAccess>();
         services.AddAdminPolicy();
         services.AddSingleton<IQuizQuestionSource, EfQuizQuestionSource>();
+        services.AddSingleton<RoomNotifier>();
+        services.AddSingleton<GameFinisher>();
+        services.AddSingleton<RoundFlow>();
+        services.AddSingleton<RaceFlow>();
+        services.AddSingleton<ReconnectSync>();
+        services.AddSingleton<RoomConnections>();
         services.AddSingleton<GameCoordinator>();
         services.AddSingleton<AbandonedRoomSweeper>();
         services.AddHostedService<AbandonedRoomCleanupService>();
