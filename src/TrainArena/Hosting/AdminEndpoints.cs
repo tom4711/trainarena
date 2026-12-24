@@ -3,51 +3,18 @@ using System.Net;
 namespace TrainArena.Hosting;
 
 /// <summary>
-/// Guards the host UI (<c>/</c>), the editor and <c>/api/*</c> with <see cref="AdminAccess"/>,
-/// and serves the PIN sign-in page for other devices. Players only need <c>/player</c> and the hub.
+/// PIN sign-in page for devices other than the host machine. What needs the sign-in is decided by
+/// <see cref="AdminPolicy"/>.
 /// </summary>
 public static class AdminEndpoints
 {
     public const string LoginPath = "/admin/login";
 
-    public static bool IsProtected(PathString path) =>
-        path == "/"
-        || path.Equals("/Index", StringComparison.OrdinalIgnoreCase)
-        || path.StartsWithSegments("/Editor", StringComparison.OrdinalIgnoreCase)
-        || path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase);
-
-    public static IApplicationBuilder UseAdminGuard(this IApplicationBuilder app) =>
-        app.Use(async (context, next) =>
-        {
-            if (!IsProtected(context.Request.Path))
-            {
-                await next(context);
-                return;
-            }
-
-            var access = context.RequestServices.GetRequiredService<AdminAccess>();
-            if (access.IsAdmin(context))
-            {
-                await next(context);
-                return;
-            }
-
-            if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
-                || !HttpMethods.IsGet(context.Request.Method))
-            {
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                await context.Response.WriteAsJsonAsync(new { error = "Nur am Host-Rechner oder nach PIN-Anmeldung." });
-                return;
-            }
-
-            var returnUrl = context.Request.Path + context.Request.QueryString;
-            context.Response.Redirect($"{LoginPath}?returnUrl={Uri.EscapeDataString(returnUrl)}");
-        });
-
     public static WebApplication MapAdminLogin(this WebApplication app)
     {
         app.MapGet(LoginPath, (HttpContext context, AdminAccess access, string? returnUrl) =>
-            Results.Content(Page(access.PinConfigured, SafeReturnUrl(returnUrl), null), "text/html; charset=utf-8"));
+            Results.Content(Page(access.PinConfigured, SafeReturnUrl(returnUrl), null), "text/html; charset=utf-8"))
+            .AllowAnonymous();
 
         app.MapPost(LoginPath, async (HttpContext context, AdminAccess access) =>
         {
@@ -67,7 +34,7 @@ public static class AdminEndpoints
             };
             return Results.Content(Page(access.PinConfigured, returnUrl, error), "text/html; charset=utf-8",
                 statusCode: result == LoginResult.LockedOut ? StatusCodes.Status429TooManyRequests : StatusCodes.Status401Unauthorized);
-        }).DisableAntiforgery();
+        }).DisableAntiforgery().AllowAnonymous();
 
         return app;
     }

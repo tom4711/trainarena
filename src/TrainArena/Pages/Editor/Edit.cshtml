@@ -71,7 +71,7 @@
         <form method="post" asp-page-handler="SaveTitle" class="title-form">
             <input type="hidden" name="id" value="@quiz.Id" />
             <label>Titel
-                <input name="title" value="@quiz.Title" required maxlength="200" />
+                <input name="title" value="@quiz.Title" required maxlength="@QuizRules.MaxTitleLength" />
             </label>
             <button type="submit">Titel speichern</button>
         </form>
@@ -111,7 +111,7 @@
                         <p class="q-form-title">Frage @(q.SortOrder + 1) bearbeiten</p>
                         <label class="question-text-field">Fragetext
                             <div class="question-compose">
-                                <textarea name="text" class="js-question-text-input" required rows="8">@q.Text</textarea>
+                                <textarea name="text" class="js-question-text-input" required maxlength="@QuizRules.MaxQuestionTextLength" rows="8">@q.Text</textarea>
                                 <div class="question-preview-panel">
                                     <p class="question-preview-label muted">Vorschau (wie Teilnehmer)</p>
                                     <div class="q-text js-question-preview" aria-live="polite"></div>
@@ -149,11 +149,11 @@
                                             <span class="ans-badge" title="Option @((char)('A' + oi)) (@AnswerShapes[oi].Name)">@Html.Raw(ShapeSvg(oi))</span><span class="q-option-letter" aria-hidden="true">@((char)('A' + oi))</span>
                                             @if (oi < 2)
                                             {
-                                                <input class="mc-option" name="option@(oi)" data-required-mc="true" required value="@editOptions[oi]" placeholder="Pflichtfeld" />
+                                                <input class="mc-option" name="option@(oi)" maxlength="@QuizRules.MaxOptionLength" data-required-mc="true" required value="@editOptions[oi]" placeholder="Pflichtfeld" />
                                             }
                                             else
                                             {
-                                                <input class="mc-option" name="option@(oi)" value="@editOptions[oi]" placeholder="optional" />
+                                                <input class="mc-option" name="option@(oi)" maxlength="@QuizRules.MaxOptionLength" value="@editOptions[oi]" placeholder="optional" />
                                             }
                                         </label>
                                     }
@@ -207,11 +207,11 @@
                         </fieldset>
                         <div class="q-form-extra">
                             <label>Erklärung (optional)
-                                <textarea name="explanation" rows="3" maxlength="2000" placeholder="Wird nach der Auflösung gezeigt (im Prüfungsmodus erst in der Abschluss-Review)">@q.Explanation</textarea>
+                                <textarea name="explanation" rows="3" maxlength="@QuizRules.MaxExplanationLength" placeholder="Wird nach der Auflösung gezeigt (im Prüfungsmodus erst in der Abschluss-Review)">@q.Explanation</textarea>
                             </label>
                             <div>
                                 <label>Tags (optional, kommagetrennt)
-                                    <input name="tags" maxlength="400" placeholder="z. B. sql, join, netzwerk" value="@tagsDisplay" />
+                                    <input name="tags" maxlength="@QuizRules.MaxTagsLength" placeholder="z. B. sql, join, netzwerk" value="@tagsDisplay" />
                                 </label>
                                 @if (!string.IsNullOrEmpty(q.ImagePath))
                                 {
@@ -314,7 +314,7 @@
             <input type="hidden" name="id" value="@quiz.Id" />
             <label class="question-text-field">Fragetext
                 <div class="question-compose">
-                    <textarea name="text" class="js-question-text-input" required rows="8" placeholder="Frage eingeben … Code mit ```csharp … ``` einrahmen"></textarea>
+                    <textarea name="text" class="js-question-text-input" required maxlength="@QuizRules.MaxQuestionTextLength" rows="8" placeholder="Frage eingeben … Code mit ```csharp … ``` einrahmen"></textarea>
                     <div class="question-preview-panel">
                         <p class="question-preview-label muted">Vorschau (wie Teilnehmer)</p>
                         <div class="q-text js-question-preview" aria-live="polite"></div>
@@ -351,11 +351,11 @@
                                 <span class="ans-badge" title="Option @((char)('A' + oi)) (@AnswerShapes[oi].Name)">@Html.Raw(ShapeSvg(oi))</span><span class="q-option-letter" aria-hidden="true">@((char)('A' + oi))</span>
                                 @if (oi < 2)
                                 {
-                                    <input class="mc-option" name="option@(oi)" data-required-mc="true" required placeholder="Pflichtfeld" />
+                                    <input class="mc-option" name="option@(oi)" maxlength="@QuizRules.MaxOptionLength" data-required-mc="true" required placeholder="Pflichtfeld" />
                                 }
                                 else
                                 {
-                                    <input class="mc-option" name="option@(oi)" placeholder="optional" />
+                                    <input class="mc-option" name="option@(oi)" maxlength="@QuizRules.MaxOptionLength" placeholder="optional" />
                                 }
                             </label>
                         }
@@ -393,11 +393,11 @@
             </fieldset>
             <div class="q-form-extra">
                 <label>Erklärung (optional)
-                    <textarea name="explanation" rows="3" maxlength="2000" placeholder="Wird nach der Auflösung gezeigt (im Prüfungsmodus erst in der Abschluss-Review)"></textarea>
+                    <textarea name="explanation" rows="3" maxlength="@QuizRules.MaxExplanationLength" placeholder="Wird nach der Auflösung gezeigt (im Prüfungsmodus erst in der Abschluss-Review)"></textarea>
                 </label>
                 <div>
                     <label>Tags (optional, kommagetrennt)
-                        <input name="tags" maxlength="400" placeholder="z. B. sql, join, netzwerk" />
+                        <input name="tags" maxlength="@QuizRules.MaxTagsLength" placeholder="z. B. sql, join, netzwerk" />
                     </label>
                     <label>Bild (optional, max. 2&nbsp;MB — JPEG/PNG/WebP/GIF)
                         <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" />

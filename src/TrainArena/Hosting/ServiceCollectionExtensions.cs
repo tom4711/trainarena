@@ -13,7 +13,7 @@ internal static class ServiceCollectionExtensions
         IHostEnvironment environment,
         string dataRoot)
     {
-        services.AddRazorPages();
+        services.AddRazorPages(options => options.Conventions.AuthorizeFolder("/", AdminPolicy.Name));
         services.AddSignalR(options =>
         {
             if (environment.IsDevelopment())
@@ -26,6 +26,7 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<RoomScheduler>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<AdminAccess>();
+        services.AddAdminPolicy();
         services.AddSingleton<IQuizQuestionSource, EfQuizQuestionSource>();
         services.AddSingleton<GameCoordinator>();
         services.AddSingleton<AbandonedRoomSweeper>();

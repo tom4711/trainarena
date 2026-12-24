@@ -14,8 +14,10 @@ internal static class TrainArenaApi
             app = "TrainArena",
             version = AppVersion.Display,
             url = browserUrl,
-        }));
-        app.MapGet("/api/quizzes", async (AppDbContext db) =>
+        })).AllowAnonymous();
+
+        var api = app.MapGroup("/api").RequireAuthorization(AdminPolicy.Name);
+        api.MapGet("/quizzes", async (AppDbContext db) =>
         {
             var list = await db.Quizzes
                 .AsNoTracking()
@@ -24,7 +26,7 @@ internal static class TrainArenaApi
                 .ToListAsync();
             return Results.Ok(list);
         });
-        app.MapGet("/api/quizzes/{id:guid}/tags", async (Guid id, AppDbContext db) =>
+        api.MapGet("/quizzes/{id:guid}/tags", async (Guid id, AppDbContext db) =>
         {
             var exists = await db.Quizzes.AsNoTracking().AnyAsync(q => q.Id == id);
             if (!exists)
@@ -46,7 +48,7 @@ internal static class TrainArenaApi
         // Host UI only — players use /player. Confirmation is client-side.
         // Stop after the response is sent — calling StopApplication mid-request can abort
         // the 200 as InternalServerError (seen intermittently in ShutdownApiTests on CI).
-        app.MapPost("/api/shutdown", (IHostApplicationLifetime lifetime, HttpContext http) =>
+        api.MapPost("/shutdown", (IHostApplicationLifetime lifetime, HttpContext http) =>
         {
             StartupLog.Write(dataRoot, "Shutdown requested via /api/shutdown");
             http.Response.OnCompleted(() =>

@@ -98,7 +98,9 @@ public static class QuizJsonImport
                     or QuestionDisplayKind.Poll or QuestionDisplayKind.WordCloud
                 ? 0
                 : correctIndexes is { Count: > 0 } ? correctIndexes[0] : raw.CorrectIndex;
-            var validation = QuizRules.ValidateQuestion(text, options, correctIndex, kind, correctIndexes);
+            var tagStorage = QuestionTags.NormalizeStorage(raw.Tags);
+            var validation = QuizRules.ValidateQuestion(text, options, correctIndex, kind, correctIndexes)
+                ?? QuizRules.ValidateTags(tagStorage);
             if (validation is not null)
             {
                 errors.Add($"{label}: {validation} — übersprungen.");
@@ -122,7 +124,7 @@ public static class QuizJsonImport
             var explanation = QuizRules.NormalizeExplanation(raw.Explanation);
 
             var tags = raw.Tags is { Count: > 0 }
-                ? QuestionTags.Parse(QuestionTags.NormalizeStorage(raw.Tags))
+                ? QuestionTags.Parse(tagStorage)
                 : null;
             var points = QuizRules.NormalizePoints(raw.Points);
 
@@ -176,7 +178,6 @@ public static class QuizJsonImport
         }
 
         var b64 = raw.Base64.Trim();
-        var contentType = raw.ContentType?.Trim() ?? "";
         if (b64.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
         {
             var comma = b64.IndexOf(',');
@@ -185,18 +186,7 @@ public static class QuizJsonImport
                 return (null, $"{label}: data-URL ungültig — übersprungen.");
             }
 
-            var meta = b64[..comma];
             b64 = b64[(comma + 1)..];
-            var mimeEnd = meta.IndexOf(';');
-            if (meta.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
-            {
-                contentType = mimeEnd > 5 ? meta[5..mimeEnd] : meta[5..];
-            }
-        }
-
-        if (string.IsNullOrWhiteSpace(contentType))
-        {
-            contentType = GuessContentType(raw.FileName) ?? "image/png";
         }
 
         byte[] bytes;
@@ -219,21 +209,12 @@ public static class QuizJsonImport
             return (null, $"{label}: Bild zu groß (max. 2 MB) — übersprungen.");
         }
 
-        var fileName = string.IsNullOrWhiteSpace(raw.FileName) ? "image.png" : raw.FileName.Trim();
-        return (new ImportedImage(fileName, contentType, bytes), null);
-    }
-
-    private static string? GuessContentType(string? fileName)
-    {
-        var ext = Path.GetExtension(fileName ?? "").ToLowerInvariant();
-        return ext switch
+        if (ImageFormat.Detect(bytes) is null)
         {
-            ".jpg" or ".jpeg" => "image/jpeg",
-            ".png" => "image/png",
-            ".webp" => "image/webp",
-            ".gif" => "image/gif",
-            _ => null,
-        };
+            return (null, $"{label}: {QuestionImageStore.NotAnImageMessage} — übersprungen.");
+        }
+
+        return (new ImportedImage(bytes), null);
     }
 
     private sealed class QuizJsonPack
@@ -257,10 +238,9 @@ public static class QuizJsonImport
         public bool? IgnoreCase { get; set; }
     }
 
+    /// <summary>Packs also carry <c>fileName</c> and <c>contentType</c>; the format is read from the image itself.</summary>
     private sealed class QuizJsonImage
     {
-        public string? FileName { get; set; }
-        public string? ContentType { get; set; }
         public string? Base64 { get; set; }
     }
 }

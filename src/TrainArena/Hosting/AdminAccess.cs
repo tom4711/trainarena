@@ -47,6 +47,11 @@ public sealed class AdminAccess
 
     public bool IsLocalRequest(HttpContext context)
     {
+        if (!IsOwnHostName(context.Request.Host.Host))
+        {
+            return false;
+        }
+
         var remote = context.Connection.RemoteIpAddress;
         if (remote is null)
         {
@@ -60,6 +65,17 @@ public sealed class AdminAccess
 
         return IPAddress.IsLoopback(remote) || LocalAddresses().Contains(remote);
     }
+
+    /// <summary>
+    /// DNS rebinding: a foreign site can point its own domain at 127.0.0.1, and its pages then look
+    /// like same-origin calls from the host machine. So the address only counts when the server was
+    /// called by IP address or by a name of this machine; under any other name the PIN is needed (#98).
+    /// </summary>
+    public static bool IsOwnHostName(string host) =>
+        IPAddress.TryParse(host.Trim('[', ']'), out _)
+        || host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+        || host.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase)
+        || host.Equals($"{Environment.MachineName}.local", StringComparison.OrdinalIgnoreCase);
 
     public LoginResult TryLogin(HttpContext context, string? pin)
     {

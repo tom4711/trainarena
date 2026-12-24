@@ -86,9 +86,22 @@ public class QuizJsonImportTests
         var result = QuizJsonImport.Parse(json);
 
         Assert.Empty(result.Errors);
-        Assert.NotNull(result.Questions[0].Image);
-        Assert.Equal("image/png", result.Questions[0].Image!.ContentType);
-        Assert.True(result.Questions[0].Image.Bytes.Length > 0);
+        Assert.Equal(ImageFormat.Png, ImageFormat.Detect(result.Questions[0].Image!.Bytes));
+    }
+
+    [Fact]
+    public void ParseJson_SkipsFileThatOnlyClaimsToBeAnImage()
+    {
+        var html = Convert.ToBase64String("<script>alert(1)</script>"u8);
+        var json = $$"""
+            [{ "text": "Mit Bild?", "options": ["Ja", "Nein"], "correctIndex": 0,
+               "image": { "fileName": "x.html", "contentType": "image/png", "base64": "{{html}}" } }]
+            """;
+
+        var result = QuizJsonImport.Parse(json);
+
+        Assert.Empty(result.Questions);
+        Assert.Contains("Nur Bilder", Assert.Single(result.Errors), StringComparison.Ordinal);
     }
 
     [Fact]

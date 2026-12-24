@@ -162,7 +162,7 @@ public sealed class EditModel : PageModel
 
     private static OpenedUpload? OpenUpload(IFormFile? file) =>
         file is { Length: > 0 }
-            ? new OpenedUpload(new ImageUpload(file.OpenReadStream(), file.FileName, file.ContentType))
+            ? new OpenedUpload(new ImageUpload(file.OpenReadStream()))
             : null;
 
     /// <summary>Keeps the upload stream open for the request and disposes it afterwards.</summary>

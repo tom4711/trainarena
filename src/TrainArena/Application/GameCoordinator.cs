@@ -84,6 +84,7 @@ public sealed class GameCoordinator
             return;
         }
 
+        await LeaveOtherRoomAsync(connectionId, session);
         await AttachToRoomAsync(connectionId, session);
         await SendJoinedAsync(caller, session, nickname);
         await Room(session).PlayerJoined(new PlayerJoinedMessage(nickname.Trim(), session.ConnectedPlayerCount));
@@ -108,6 +109,7 @@ public sealed class GameCoordinator
             return;
         }
 
+        await LeaveOtherRoomAsync(connectionId, session);
         await AttachToRoomAsync(connectionId, session);
         await SendJoinedAsync(caller, session, nickname);
         await Room(session).LobbyState(ToLobbyState(session));
@@ -131,6 +133,7 @@ public sealed class GameCoordinator
             return;
         }
 
+        await LeaveOtherRoomAsync(connectionId, session);
         await AttachToRoomAsync(connectionId, session);
         await caller.RoomCreated(new RoomCreatedMessage(session.Code, session.HostToken));
         await Room(session).LobbyState(ToLobbyState(session));
@@ -156,6 +159,15 @@ public sealed class GameCoordinator
 
         await _hub.Groups.RemoveFromGroupAsync(connectionId, GameHub.RoomGroup(previous.Code));
         await HandleDisconnectAsync(connectionId);
+    }
+
+    /// <summary>A connection is in one room at a time; without this the old room would count it as connected forever.</summary>
+    private async Task LeaveOtherRoomAsync(string connectionId, GameSession joined)
+    {
+        if (_sessions.TryGetByConnection(connectionId, out var current) && !ReferenceEquals(current, joined))
+        {
+            await LeaveCurrentRoomAsync(connectionId);
+        }
     }
 
     public async Task HandleDisconnectAsync(string connectionId)
@@ -340,7 +352,7 @@ public sealed class GameCoordinator
             return;
         }
 
-        var (ok, error, points) = session.SubmitAnswer(connectionId, answer, now);
+        var (ok, error, points) = session.SubmitAnswer(connectionId, answer, now, questionIndex);
         await caller.AnswerAccepted(new AnswerAcceptedMessage(ok, error is null ? null : Text(error.Value), points));
         if (!ok)
         {

@@ -14,9 +14,10 @@ public class QuestionImageStoreTests
             var store = new QuestionImageStore(root, maxBytes: 1024 * 1024);
             await using var stream = new MemoryStream(Png1x1());
 
-            var path = await store.SaveAsync(stream, "photo.PNG", "image/png");
+            var path = await store.SaveAsync(stream);
 
             Assert.StartsWith("/uploads/", path);
+            Assert.EndsWith(".png", path);
             Assert.True(File.Exists(Path.Combine(root, "wwwroot", path.TrimStart('/').Replace('/', Path.DirectorySeparatorChar))));
         }
         finally
@@ -36,7 +37,7 @@ public class QuestionImageStoreTests
             await using var stream = new MemoryStream(new byte[32]);
 
             await Assert.ThrowsAsync<ImageRejectedException>(() =>
-                store.SaveAsync(stream, "big.png", "image/png"));
+                store.SaveAsync(stream));
         }
         finally
         {
@@ -45,21 +46,73 @@ public class QuestionImageStoreTests
     }
 
     [Fact]
-    public async Task SaveAsync_RejectsNonImageContentType()
+    public async Task SaveAsync_RejectsFileThatIsNoImage()
     {
         var root = Path.Combine(Path.GetTempPath(), $"ta-img-{Guid.NewGuid():N}");
         Directory.CreateDirectory(root);
         try
         {
             var store = new QuestionImageStore(root, maxBytes: 1024);
-            await using var stream = new MemoryStream([1, 2, 3]);
+            await using var stream = new MemoryStream("<html></html>"u8.ToArray());
 
             await Assert.ThrowsAsync<ImageRejectedException>(() =>
-                store.SaveAsync(stream, "x.txt", "text/plain"));
+                store.SaveAsync(stream));
         }
         finally
         {
             Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 }, ".jpg")]
+    [InlineData(new byte[] { 0x47, 0x49, 0x46, 0x38, 0x39, 0x61 }, ".gif")]
+    [InlineData(new byte[] { 0x52, 0x49, 0x46, 0x46, 1, 0, 0, 0, 0x57, 0x45, 0x42, 0x50 }, ".webp")]
+    [InlineData(new byte[] { 0x52, 0x49, 0x46, 0x46, 1, 0, 0, 0, 0x57, 0x41, 0x56, 0x45 }, null)] // WAV
+    [InlineData(new byte[] { 0xFF, 0xD8 }, null)]
+    [InlineData(new byte[0], null)]
+    public void Detect_ReadsFormatFromFirstBytes(byte[] bytes, string? extension) =>
+        Assert.Equal(extension, ImageFormat.Detect(bytes)?.Extension);
+
+    [Fact]
+    public void TryRead_OldFileWithOtherExtension_IsReadByContent()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"ta-img-{Guid.NewGuid():N}");
+        var store = new QuestionImageStore(root);
+        Directory.CreateDirectory(store.UploadsPhysicalPath);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(store.UploadsPhysicalPath, "alt.jfif"), [0xFF, 0xD8, 0xFF, 0xE0]);
+            File.WriteAllText(Path.Combine(store.UploadsPhysicalPath, "alt.html"), "<html></html>");
+
+            var image = store.TryRead("/uploads/alt.jfif");
+            Assert.Equal("alt.jpg", image?.FileName);
+            Assert.Equal("image/jpeg", image?.ContentType);
+            Assert.Null(store.TryRead("/uploads/alt.html"));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Uploads_AreServedWithoutScriptRights()
+    {
+        await using var factory = new TrainArenaWebAppFactory();
+        var store = (QuestionImageStore)factory.Services.GetService(typeof(QuestionImageStore))!;
+        await using var stream = new MemoryStream(Png1x1());
+        var path = await store.SaveAsync(stream);
+        try
+        {
+            var res = await factory.CreateClient().GetAsync(path);
+            Assert.Equal("image/png", res.Content.Headers.ContentType?.MediaType);
+            Assert.Equal("nosniff", Assert.Single(res.Headers.GetValues("X-Content-Type-Options")));
+            Assert.Contains("sandbox", Assert.Single(res.Headers.GetValues("Content-Security-Policy")), StringComparison.Ordinal);
+        }
+        finally
+        {
+            store.TryDelete(path);
         }
     }
 

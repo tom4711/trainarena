@@ -8,10 +8,7 @@ public sealed record QuizImportResult(
     IReadOnlyList<ImportedQuestion> Questions,
     IReadOnlyList<string> Errors);
 
-public sealed record ImportedImage(
-    string FileName,
-    string ContentType,
-    byte[] Bytes);
+public sealed record ImportedImage(byte[] Bytes);
 
 public sealed record ImportedQuestion(
     string Text,

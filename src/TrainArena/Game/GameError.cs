@@ -62,4 +62,8 @@ public enum GameError
     AdminOnly,
     QuestionPaused,
     PauseNotPossible,
+    NicknameTooLong,
+    NicknameInvalid,
+    ConnectionInUse,
+    RoomFull,
 }

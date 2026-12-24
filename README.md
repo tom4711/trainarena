@@ -60,6 +60,7 @@ Azubis sind im selben Netz wie der Host-Rechner. Deshalb gilt:
 
 - **Spieler** (`/player/`) sind für alle offen.
 - **Host-Seite, Editor und `/api/*`** (inkl. „Server beenden“) funktionieren nur **am Host-Rechner selbst** — egal ob über `localhost` oder die LAN-IP. Andere Geräte landen auf einer Anmeldeseite.
+- Andere **Webseiten**, die im Browser des Host-Rechners offen sind, können weder den Server beenden noch sich mit dem Spiel verbinden. Der freie Zugang am Host-Rechner gilt deshalb nur über `localhost`, eine IP-Adresse oder den Rechnernamen (auch mit `.local`); über einen anderen Namen ist die Admin-PIN nötig.
 - Soll der Host auch von einem anderen Gerät (Tablet, zweiter Laptop) bedienbar sein, beim Start eine **Admin-PIN** setzen: `TRAINARENA_ADMIN_PIN=482913`. Nach fünf falschen Versuchen ist die Anmeldung für eine Minute gesperrt; lieber 6+ Stellen wählen.
 - Der Raumcode allein reicht nicht, um den Host zu übernehmen: Host und Spieler bekommen beim Beitritt ein geheimes Token, das beim Neuladen oder Reconnect mitgeschickt wird. Ein verbundener Spieler kann nicht unter seinem Nickname „gekapert“ werden; ein getrennter Spieler kann seinen Platz auch ohne Token zurückholen.
 - **Docker:** Im Container sieht jeder Zugriff „fremd“ aus. Ohne PIN bleibt der Host dort deshalb für alle offen (mit Warnung im Startlog) — für den Unterricht `TRAINARENA_ADMIN_PIN` in `docker-compose.yml` setzen.
@@ -140,13 +141,13 @@ Trennzeichen darf Komma, Semikolon oder Tabulator sein, der Zeichensatz UTF-8 od
 | `explanation` | nein | Freitext (wird bei >2000 Zeichen gekürzt) |
 | `tags` | nein | String-Array für Themen-Filter beim Host (Prüfungsmodus) |
 | `points` | nein | IHK-Gewichtung im Prüfungsmodus: `> 0` = Gewicht, `0`/fehlend = gleichmäßig (Summe der gespielten Fragen → 100 Punkte) |
-| `image` | nein | `fileName`, `contentType` (JPEG/PNG/WebP/GIF), `base64` (roh oder `data:image/png;base64,...`). Max. **2 MB** |
+| `image` | nein | `base64` (roh oder `data:image/png;base64,...`), JPEG/PNG/WebP/GIF, max. **2 MB**. Das Format wird am Inhalt erkannt; `fileName` und `contentType` sind nur informativ |
 
 Bei `text` sind die 1–6 `options` die **akzeptierten Antworten**; die Spieler tippen ihre Antwort ein und sehen die Lösung erst bei der Auflösung. Gewertet wird exakt (Leerzeichen am Anfang/Ende egal), mit `ignoreCase` ohne Groß-/Kleinschreibung. `poll` hat 2–6 `options` ohne richtige Antwort, `wordcloud` braucht keine `options`; beide geben **keine Punkte**, beeinflussen keine Streaks und zählen im Prüfungsmodus nicht mit.
 
 Bei `order` stehen 3–6 `options` **in der richtigen Reihenfolge**; jeder Raum zeigt sie gemischt, die Spieler tippen sie der Reihe nach an. Gewertet wird nur die komplett richtige Reihenfolge, 50/50 gibt es dafür nicht.
 
-Ungültige Fragen werden übersprungen; gültige werden trotzdem importiert (Hinweis mit Anzahl übersprungener Einträge).
+Ungültige Fragen werden übersprungen; gültige werden trotzdem importiert (Hinweis mit Anzahl und Grund der übersprungenen Einträge). Erlaubt sind höchstens **1000** Zeichen im Fragetext, **400** je Antwort und **400** für alle Tags zusammen.
 
 Host und Player rendern Code-Fences mit Syntax-Highlighting (Prism, lokal unter `wwwroot/lib/prism/`).
 

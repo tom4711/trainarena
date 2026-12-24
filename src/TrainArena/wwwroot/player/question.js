@@ -92,7 +92,7 @@
       disableAnswers();
       powerUps.refresh();
       status.set("muted", "Sende…");
-      hub.submitChoices(indexes, state.raceMode ? state.questionIndex : null).catch((err) => {
+      hub.submitChoices(indexes, state.questionIndex).catch((err) => {
         state.answered = false;
         reopenAnswers();
         powerUps.refresh();
@@ -107,7 +107,7 @@
       powerUps.refresh();
       btn.classList.add("is-selected");
       status.set("muted", "Sende…");
-      hub.submitAnswer(index, state.raceMode ? state.questionIndex : null).catch((err) => {
+      hub.submitAnswer(index, state.questionIndex).catch((err) => {
         state.answered = false;
         reopenAnswers();
         powerUps.refresh();
@@ -126,7 +126,7 @@
       disableAnswers();
       powerUps.refresh();
       status.set("muted", "Sende…");
-      hub.submitText(text, state.raceMode ? state.questionIndex : null).catch((err) => {
+      hub.submitText(text, state.questionIndex).catch((err) => {
         state.answered = false;
         reopenAnswers();
         powerUps.refresh();
@@ -244,6 +244,8 @@
         }
         return;
       }
+      // A rejected late answer to the previous question may have reopened this one in between.
+      state.answered = true;
       disableAnswers();
       powerUps.refresh();
       status.set("status-ok", msg.points > 0 ? `Gesendet (+${msg.points} Punkte)` : "Gesendet");
