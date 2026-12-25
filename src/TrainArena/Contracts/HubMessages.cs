@@ -12,7 +12,11 @@ public sealed record LobbyStateMessage(IReadOnlyList<LobbyPlayerDto> Players, in
 
 public sealed record JoinErrorMessage(string Error);
 
-public sealed record AnswerAcceptedMessage(bool Ok, string? Error, int Points);
+/// <param name="Points">
+/// Race only: points of this answer. Null in a normal round, where everybody learns the result with the
+/// <see cref="LeaderboardMessage"/> at the same moment.
+/// </param>
+public sealed record AnswerAcceptedMessage(bool Ok, string? Error, int? Points);
 
 public sealed record QuestionStartedMessage(
     int Index,
@@ -46,13 +50,17 @@ public sealed record QuestionEndedMessage(
 
 public sealed record TextAnswerDto(string Text, int Count, bool Correct);
 
-public sealed record LeaderboardEntryDto(string Nickname, int Score);
+/// <param name="RoundPoints">Points from the question that was just revealed (already part of <paramref name="Score"/>).</param>
+/// <param name="Outcome">One of <see cref="AnswerOutcomes"/>; null for unscored questions and in the final result.</param>
+public sealed record LeaderboardEntryDto(string Nickname, int Score, int RoundPoints = 0, string? Outcome = null);
 
+/// <param name="ShowRanking">False after the last question, when the podium reveals the winner (none in exams or without any points).</param>
 public sealed record LeaderboardMessage(
     IReadOnlyList<LeaderboardEntryDto> Entries,
     int QuestionIndex,
     int TotalQuestions,
-    bool HasMoreQuestions);
+    bool HasMoreQuestions,
+    bool ShowRanking = true);
 
 public sealed record QuestionReviewDto(
     int Index,
@@ -144,6 +152,15 @@ public static class PowerUpFxKinds
     public const string AttackLaunch = "attack_launch";
     public const string AttackHit = "attack_hit";
     public const string AttackBlocked = "attack_blocked";
+}
+
+/// <summary>Wire names of a player's result for one question (player/question.js).</summary>
+public static class AnswerOutcomes
+{
+    public const string Correct = "correct";
+    public const string Wrong = "wrong";
+    public const string Disrupted = "disrupted";
+    public const string Missed = "missed";
 }
 
 /// <summary>Wire names of the question kinds (player/question.js, host/question.js).</summary>

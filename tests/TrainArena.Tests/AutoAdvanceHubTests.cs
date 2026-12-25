@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using TrainArena.Application;
 using TrainArena.Contracts;
 using TrainArena.Data;
 using TrainArena.Data.Entities;
@@ -83,7 +84,7 @@ public class AutoAdvanceHubTests : IClassFixture<FakeClockWebAppFactory>
         await scheduled;
 
         var q2 = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
-        _factory.Clock.Advance(TimeSpan.FromSeconds(3));
+        _factory.Clock.Advance(RoundFlow.RevealBeat + TimeSpan.FromSeconds(3));
 
         var second = await q2;
         Assert.Equal(1, second.Index);

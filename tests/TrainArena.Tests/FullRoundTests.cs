@@ -48,6 +48,7 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
         await end1;
         var lb1 = await board1;
         Assert.True(lb1.HasMoreQuestions);
+        Assert.True(lb1.ShowRanking);
 
         var q2 = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
         var a2 = player.WaitFor<AnswerAcceptedMessage>("AnswerAccepted");
@@ -64,6 +65,7 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
         await end2;
         var lb2 = await board2;
         Assert.False(lb2.HasMoreQuestions);
+        Assert.False(lb2.ShowRanking);
 
         var hostResults = host.WaitFor<HostResultsMessage>("HostResults");
         await host.InvokeAsync("NextQuestion");
@@ -153,9 +155,12 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
         await player.InvokeAsync("SubmitAnswer", 1, null);
         var accepted1 = await a1;
         Assert.True(accepted1.Ok);
-        Assert.True(accepted1.Points > 0);
+        Assert.Null(accepted1.Points);
         await end1;
         var lb1 = await board1;
+        var round1 = Assert.Single(lb1.Entries);
+        Assert.Equal(AnswerOutcomes.Correct, round1.Outcome);
+        Assert.True(round1.RoundPoints > 0);
         Assert.True(lb1.HasMoreQuestions);
 
         var q2 = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
@@ -171,15 +176,16 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
         await player.InvokeAsync("SubmitAnswer", 0, null);
         var accepted2 = await a2;
         Assert.True(accepted2.Ok);
-        Assert.True(accepted2.Points > 0);
         await end2;
         var lb2 = await board2;
+        var round2 = Assert.Single(lb2.Entries);
         Assert.False(lb2.HasMoreQuestions);
 
         await host.InvokeAsync("NextQuestion");
         var done = await finished;
         var entry = Assert.Single(done.Entries, e => e.Nickname == "Azubi2");
-        Assert.Equal(accepted1.Points + accepted2.Points, entry.Score);
+        Assert.Equal(round1.RoundPoints + round2.RoundPoints, entry.Score);
+        Assert.Null(entry.Outcome);
     }
 
     private async Task<Guid> SeedTwoOptionQuizAsync()

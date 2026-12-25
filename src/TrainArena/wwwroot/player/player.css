@@ -166,6 +166,37 @@ button:active:not(:disabled),
 }
 .answers button.is-selected:disabled { opacity: 1; }
 
+/* Reveal: the right tiles stay bright with a green ring, a wrong choice gets a red one. */
+.answers.is-revealed button { opacity: 0.4; }
+.answers.is-revealed button.is-correct {
+  opacity: 1;
+  box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--ok);
+}
+.answers.is-revealed button.is-wrong {
+  opacity: 0.75;
+  box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--danger);
+}
+.verdict {
+  margin: 0.75rem 0;
+  padding: 0.8rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--verdict) 50%, transparent);
+  background: color-mix(in srgb, var(--verdict) 16%, var(--panel));
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 700;
+  text-align: center;
+  --verdict: var(--muted);
+}
+.verdict.is-correct { --verdict: var(--ok); }
+.verdict.is-wrong { --verdict: var(--danger); }
+.verdict.is-disrupted { --verdict: var(--warn); }
+.my-place {
+  margin: 0.85rem 0 0;
+  text-align: center;
+  font-weight: 700;
+}
+
 .error {
   color: var(--danger);
   min-height: 1.35rem;
@@ -291,7 +322,7 @@ button:active:not(:disabled),
 }
 .board li {
   display: grid;
-  grid-template-columns: 2rem 1fr auto;
+  grid-template-columns: 2rem 1fr auto auto;
   gap: 0.55rem;
   align-items: center;
   padding: 0.6rem 0.7rem;

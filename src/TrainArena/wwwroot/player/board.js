@@ -3,10 +3,12 @@
    * Player screens between questions (#75): the waiting panel, the leaderboard with the
    * "waiting for host" hint and auto-advance countdown, and the final screen with IHK grading.
    */
-  function createBoardView({ $, shared }) {
+  function createBoardView({ $, shared, state }) {
     const waitPanel = $("wait");
     const boardPanel = $("board");
     const boardList = $("board-list");
+    const podium = $("podium");
+    const myPlace = $("my-place");
     const waitHost = $("wait-host");
     const doneEl = $("done");
     const countdown = shared.createAutoAdvanceCountdown($("board-auto-advance"));
@@ -46,11 +48,14 @@
       boardPanel.classList.add("hidden");
     }
 
-    function showBoard(entries, done, hasMore) {
+    /** @param {boolean} [animate] rows move from the previous order (not after a reload) */
+    function showBoard(entries, done, hasMore, animate = false) {
       countdown.clear();
       waitPanel.classList.add("hidden");
-      boardPanel.classList.remove("hidden");
-      shared.renderBoardList(boardList, entries);
+      podium.classList.add("hidden");
+      myPlace.classList.add("hidden");
+      boardPanel.classList.remove("hidden", "is-ranking-secret");
+      shared.renderBoardList(boardList, entries, { animate, me: state.nickname });
       doneEl.classList.toggle("hidden", !done);
       waitingForHost = !done;
       if (done) {
@@ -63,9 +68,23 @@
       }
     }
 
+    /** After the last question the ranking stays secret until the podium. */
+    function showBeforePodium() {
+      showBoard([], false, false);
+      boardPanel.classList.add("is-ranking-secret");
+      waitHost.textContent = "Gleich kommt die Siegerehrung…";
+    }
+
     function showFinished(msg, wasRace) {
       resetWaitHint();
-      showBoard(msg.entries || [], true, false);
+      const entries = msg.entries || [];
+      showBoard(entries, true, false);
+      // An exam ends with grades, not with winners.
+      if (!msg.examMode && shared.renderPodium(podium, entries, { me: state.nickname })) {
+        const place = entries.findIndex((e) => shared.isSameNickname(e.nickname, state.nickname)) + 1;
+        myPlace.textContent = `Dein Platz: ${place} von ${entries.length}`;
+        myPlace.classList.toggle("hidden", place === 0);
+      }
       shared.renderIhkResults($("ihk-results"), msg.examMode ? msg.ihkResults : null);
       doneEl.textContent = msg.examMode
         ? "Prüfung beendet — siehe IHK-Ergebnis."
@@ -93,6 +112,7 @@
       showRaceFinishedWait,
       hideForQuestion,
       showBoard,
+      showBeforePodium,
       showFinished,
       onAutoAdvanceScheduled,
       onAutoAdvanceCancelled,

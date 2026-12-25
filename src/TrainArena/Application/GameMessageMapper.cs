@@ -79,16 +79,19 @@ public static class GameMessageMapper
     public static LeaderboardMessage ToLeaderboard(GameSession session)
     {
         var progress = session.GetRoundProgress();
+        var entries = ToLeaderboardEntries(session);
+        var podiumFollows = !progress.HasMoreQuestions && !session.ExamMode && entries.Any(e => e.Score > 0);
         return new LeaderboardMessage(
-            ToLeaderboardEntries(session),
+            entries,
             progress.QuestionIndex,
             progress.QuestionCount,
-            progress.HasMoreQuestions);
+            progress.HasMoreQuestions,
+            ShowRanking: !podiumFollows);
     }
 
     private static List<LeaderboardEntryDto> ToLeaderboardEntries(GameSession session) =>
         session.GetLeaderboard()
-            .Select(e => new LeaderboardEntryDto(e.Nickname, e.Score))
+            .Select(e => new LeaderboardEntryDto(e.Nickname, e.Score, e.Round?.Points ?? 0, ToWire(e.Round?.Outcome)))
             .ToList();
 
     public static IReadOnlyList<AsyncScoreboardEntryDto> ToRaceScoreboard(GameSession session) =>
@@ -156,6 +159,16 @@ public static class GameMessageMapper
                 kv => PowerUpIdParser.ToWire(kv.Key),
                 kv => kv.Value),
             state.Streak);
+
+    private static string? ToWire(AnswerOutcome? outcome) => outcome switch
+    {
+        null => null,
+        AnswerOutcome.Correct => AnswerOutcomes.Correct,
+        AnswerOutcome.Wrong => AnswerOutcomes.Wrong,
+        AnswerOutcome.Disrupted => AnswerOutcomes.Disrupted,
+        AnswerOutcome.Missed => AnswerOutcomes.Missed,
+        _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Ergebnis ohne Namen im Protokoll."),
+    };
 
     private static string ToWire(QuestionKind kind) => kind switch
     {

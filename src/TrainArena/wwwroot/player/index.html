@@ -53,6 +53,7 @@
       <div id="q-text" class="q-text" role="heading" aria-level="2"></div>
       <img id="q-image" class="q-image hidden" alt="" />
       <div id="powerups" class="powerups hidden" aria-label="Power-Ups"></div>
+      <p id="verdict" class="verdict hidden" role="status"></p>
       <p id="q-hint" class="q-hint hidden"></p>
       <div id="answers" class="answers"></div>
       <button type="button" id="btn-submit-choices" class="submit-choices hidden" disabled>Abgeben</button>
@@ -61,10 +62,12 @@
     </section>
 
     <section id="board" class="panel hidden board">
+      <div id="podium" class="podium hidden" role="list" aria-label="Siegerpodest"></div>
       <h2>Rangliste</h2>
       <ol id="board-list"></ol>
       <p id="wait-host" class="muted hidden">Warte auf den Host (nächste Frage)…</p>
       <p id="board-auto-advance" class="timer hidden" aria-live="polite"></p>
+      <p id="my-place" class="my-place hidden"></p>
       <p id="done" class="hidden">Runde beendet — danke!</p>
       <div id="ihk-results" class="ihk-results hidden" aria-live="polite"></div>
     </section>

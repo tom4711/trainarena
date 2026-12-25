@@ -215,7 +215,7 @@ public sealed partial class GameCoordinator
         var caller = _notifier.Client(connectionId);
         if (!_sessions.TryGetByConnection(connectionId, out var session))
         {
-            await caller.AnswerAccepted(new AnswerAcceptedMessage(false, GameErrorMessages.For(GameError.NotInRoom), 0));
+            await caller.AnswerAccepted(new AnswerAcceptedMessage(false, GameErrorMessages.For(GameError.NotInRoom), null));
             return;
         }
 
@@ -229,11 +229,11 @@ public sealed partial class GameCoordinator
         var submitted = session.SubmitAnswer(connectionId, answer, now, questionIndex);
         if (submitted.Error is { } error)
         {
-            await caller.AnswerAccepted(new AnswerAcceptedMessage(false, GameErrorMessages.For(error), 0));
+            await caller.AnswerAccepted(new AnswerAcceptedMessage(false, GameErrorMessages.For(error), null));
             return;
         }
 
-        await caller.AnswerAccepted(new AnswerAcceptedMessage(true, null, submitted.Value));
+        await caller.AnswerAccepted(new AnswerAcceptedMessage(true, null, Points: null));
 
         var closed = session.CloseQuestionIfDue(now);
         if (closed is not null)

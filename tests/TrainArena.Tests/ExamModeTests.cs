@@ -128,7 +128,7 @@ public class ExamModeHubTests : IClassFixture<TrainArenaWebAppFactory>
         Assert.True((await a1).Ok);
         var ended = await end1;
         Assert.Null(ended.Explanation); // exam: no mid-round explanation
-        await board1;
+        Assert.True((await board1).ShowRanking); // no podium in an exam
 
         var finished = player.WaitFor<GameFinishedMessage>("GameFinished");
         await host.InvokeAsync("NextQuestion");

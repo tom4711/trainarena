@@ -35,7 +35,7 @@ Alles liegt in einem Projekt. Welcher Ordner welchen kennen darf, prüft `Archit
 1. `GameHub` nimmt den Aufruf an und gibt ihn an `GameCoordinator` weiter. Der prüft, ob der Aufrufer das darf.
 2. `RoundFlow` startet die Frage: `GameSession.StartQuestion` ändert den Zustand, `RoomScheduler` stellt den Timer, `RoomNotifier` schickt `QuestionStarted`.
 3. Antworten gehen an `GameSession.SubmitAnswer`. Haben alle geantwortet oder läuft der Timer ab, schließt die Session die Frage. Das gelingt nur einmal, auch wenn beides gleichzeitig passiert.
-4. `RoundFlow.PublishQuestionClosedAsync` schickt Auflösung und Rangliste. Danach geht es mit „Weiter“ oder Auto-Weiter zur nächsten Frage.
+4. `RoundFlow.PublishQuestionClosedAsync` schickt Auflösung und Rangliste. Erst die Rangliste sagt jedem Spieler, ob seine Antwort richtig war; `AnswerAccepted` bestätigt nur den Eingang. Die Seiten zeigen die Rangliste zwei Sekunden nach der Lösung (`createRevealBeat` in `shared.js`, `RoundFlow.RevealBeat`). Danach geht es mit „Weiter“ oder Auto-Weiter zur nächsten Frage.
 5. `GameFinisher` schickt das Endergebnis und lässt den Raum noch eine Weile bestehen, damit Neuladen funktioniert.
 
 Beim Async-Rennen übernimmt `RaceFlow` die Schritte 2 bis 4 für jeden Spieler einzeln. Nach einem Neuladen schickt `ReconnectSync` den aktuellen Stand.

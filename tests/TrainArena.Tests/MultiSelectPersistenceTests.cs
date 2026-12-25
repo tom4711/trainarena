@@ -220,13 +220,14 @@ public class MultiSelectHubTests : IClassFixture<TrainArenaWebAppFactory>
         var started = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
         var accepted = player.WaitFor<AnswerAcceptedMessage>("AnswerAccepted");
         var ended = host.WaitFor<QuestionEndedMessage>("QuestionEnded");
+        var board = player.WaitFor<LeaderboardMessage>("Leaderboard");
         await host.InvokeAsync("StartGame");
         Assert.Equal("multi", (await started).Kind);
 
         await player.InvokeAsync("SubmitChoices", new[] { 2, 0 }, null);
         var ack = await accepted;
         Assert.True(ack.Ok, ack.Error);
-        Assert.True(ack.Points > 0);
+        Assert.Equal(AnswerOutcomes.Correct, Assert.Single((await board).Entries).Outcome);
         var end = await ended;
         Assert.Equal(new[] { 0, 2 }, end.CorrectIndexes);
     }

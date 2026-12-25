@@ -10,6 +10,7 @@
     const qProgress = $("q-progress");
     const explanationEl = $("question-explanation");
     const hintEl = $("q-hint");
+    const verdictEl = $("verdict");
     const submitChoicesBtn = $("btn-submit-choices");
     let multi = false;
     let order = false;
@@ -179,6 +180,8 @@
         qImage.classList.add("hidden");
       }
       status.set("muted", "");
+      verdictEl.classList.add("hidden");
+      answers.classList.remove("is-revealed");
       shared.renderExplanation(explanationEl, null);
       shared.renderIhkResults($("ihk-results"), null);
       answers.innerHTML = "";
@@ -248,6 +251,11 @@
       state.answered = true;
       disableAnswers();
       powerUps.refresh();
+      // Normal round: right or wrong comes with the reveal, for everybody at the same moment.
+      if (typeof msg.points !== "number") {
+        status.set("status-ok", "Gesendet — gleich kommt die Auflösung");
+        return;
+      }
       status.set("status-ok", msg.points > 0 ? `Gesendet (+${msg.points} Punkte)` : "Gesendet");
       // Polls and word clouds have no right answer: no right/wrong sound.
       if (shared.isUnscoredKind(kind)) return;
@@ -269,6 +277,35 @@
         hintEl.classList.remove("hidden");
       }
       shared.renderExplanation(explanationEl, msg?.explanation);
+    }
+
+    /** Single and multiple choice: mark the right tiles and the player's wrong ones. */
+    function markSolution(msg) {
+      if (kind !== "single" && kind !== "multi") return;
+      const correct = shared.correctIndexesOf(msg);
+      answers.classList.add("is-revealed");
+      answerButtons().forEach((b) => {
+        const isCorrect = correct.includes(Number(b.dataset.slot));
+        b.classList.toggle("is-correct", isCorrect);
+        b.classList.toggle("is-wrong", !isCorrect && b.classList.contains("is-selected"));
+      });
+    }
+
+    /** The player's own result, sent with the leaderboard. Unscored questions have none. */
+    function showVerdict(entry) {
+      const verdict = {
+        correct: { text: `✓ Richtig! +${entry?.roundPoints} Punkte`, sound: "correct" },
+        wrong: { text: "✗ Leider falsch", sound: "wrong" },
+        disrupted: { text: "Gestört — diese Antwort zählt nicht", sound: "wrong" },
+        missed: { text: "Keine Antwort abgegeben" },
+      }[entry?.outcome];
+      if (!verdict) return;
+      status.set("muted", "");
+      verdictEl.textContent = verdict.text;
+      verdictEl.className = `verdict is-${entry.outcome}`;
+      // Long questions: the player may still be scrolled down to the last tile.
+      verdictEl.scrollIntoView({ block: "nearest" });
+      if (verdict.sound) audio.playSfx(verdict.sound);
     }
 
     /** Host paused: lock answers and freeze the clock. */
@@ -306,6 +343,8 @@
       show,
       end,
       onAnswerAccepted,
+      markSolution,
+      showVerdict,
       extendDeadline,
       onPaused,
       onResumed,

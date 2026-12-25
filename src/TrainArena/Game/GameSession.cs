@@ -572,7 +572,8 @@ public sealed class GameSession
             }
 
             // Disrupted answers never score and do not count for streak.
-            var countsAsCorrect = correct && !_powerUps.IsDisrupted(player.Nickname);
+            var disrupted = _powerUps.IsDisrupted(player.Nickname);
+            var countsAsCorrect = correct && !disrupted;
             _round.RecordAnswer(player.Nickname, answer, countsAsCorrect);
             var points = ScoreAnswer(
                 player.Nickname,
@@ -582,6 +583,8 @@ public sealed class GameSession
                 _round.ScoreLimit);
 
             player.Score += points;
+            var outcome = disrupted ? AnswerOutcome.Disrupted : correct ? AnswerOutcome.Correct : AnswerOutcome.Wrong;
+            _round.RecordResult(player.Nickname, new RoundResult(outcome, points));
             return points;
         }
     }
@@ -722,7 +725,12 @@ public sealed class GameSession
             return _players
                 .OrderByDescending(p => p.Score)
                 .ThenBy(p => p.Nickname, StringComparer.OrdinalIgnoreCase)
-                .Select(p => new LeaderboardEntry { Nickname = p.Nickname, Score = p.Score })
+                .Select(p => new LeaderboardEntry
+                {
+                    Nickname = p.Nickname,
+                    Score = p.Score,
+                    Round = _phase == GamePhase.Leaderboard ? _round.ResultOf(p.Nickname) : null,
+                })
                 .ToList();
         }
     }
