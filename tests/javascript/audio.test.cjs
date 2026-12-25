@@ -75,6 +75,7 @@ async function loadPlayer() {
       setAttribute() {},
       removeAttribute() {},
       appendChild() {},
+      scrollIntoView() {},
       addEventListener: (event, handler) => events.set(`${id}:${event}`, handler),
     });
     return elements.get(id);

@@ -303,6 +303,8 @@
       status.set("muted", "");
       verdictEl.textContent = verdict.text;
       verdictEl.className = `verdict is-${entry.outcome}`;
+      // Long questions: the player may still be scrolled down to the last tile.
+      verdictEl.scrollIntoView({ block: "nearest" });
       if (verdict.sound) audio.playSfx(verdict.sound);
     }
 

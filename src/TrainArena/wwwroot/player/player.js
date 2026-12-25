@@ -142,6 +142,8 @@
 
   hub.on(HubEvents.Leaderboard, (msg) => {
     state.raceMode = false;
+    // A phone that was offline when the question closed gets only this message.
+    state.questionOpen = false;
     expectNextQuestionWithoutLeaderboard = false;
     const entries = msg.entries || [];
     // Solution first, leaderboard after a beat; at once when a reload lands on the leaderboard.
