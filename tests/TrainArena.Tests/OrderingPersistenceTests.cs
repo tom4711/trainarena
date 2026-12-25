@@ -135,6 +135,7 @@ public class OrderingEditorAndHubTests : IClassFixture<TrainArenaWebAppFactory>
         var started = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
         var accepted = player.WaitFor<AnswerAcceptedMessage>("AnswerAccepted");
         var ended = host.WaitFor<QuestionEndedMessage>("QuestionEnded");
+        var board = player.WaitFor<LeaderboardMessage>("Leaderboard");
         await host.InvokeAsync("StartGame");
         var q = await started;
         Assert.Equal("order", q.Kind);
@@ -144,7 +145,7 @@ public class OrderingEditorAndHubTests : IClassFixture<TrainArenaWebAppFactory>
         await player.InvokeAsync("SubmitChoices", sequence, null);
         var ack = await accepted;
         Assert.True(ack.Ok, ack.Error);
-        Assert.True(ack.Points > 0);
+        Assert.Equal(AnswerOutcomes.Correct, Assert.Single((await board).Entries).Outcome);
         var end = await ended;
         Assert.Equal(sequence, end.CorrectIndexes);
     }

@@ -63,6 +63,11 @@
   --overlay: rgba(2, 6, 23, 0.6);
   --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
 
+  --medal-1: #fbbf24;
+  --medal-2: #cbd5e1;
+  --medal-3: #d9925a;
+  --medal-ink: #1a1203;
+
   /* Answer slots: colour + ink. Dark = filled tiles. */
   --tile-mix: 100%;
   --ans-1: #22d3ee; --ans-1-ink: #06121f;
@@ -255,6 +260,93 @@ h1, h2, .q-text, .fx-title, .code, .timer {
   width: 1.3rem;
   height: 1.3rem;
   display: block;
+}
+
+/* —— Reveal, leaderboard and podium (host + player) —— */
+:is(.answers, .options).is-revealed .ans-tile.is-correct {
+  animation: reveal-pop 520ms ease-out;
+}
+@keyframes reveal-pop {
+  40% { transform: scale(1.05); }
+}
+
+.board li.is-me { border-color: var(--accent); }
+.board .gain {
+  font-size: 0.85em;
+  font-weight: 700;
+  color: var(--ok);
+  font-variant-numeric: tabular-nums;
+}
+
+.podium {
+  margin: 1.25rem 0 1.5rem;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+.podium-place {
+  flex: 0 1 14rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  --rise-delay: 0ms;
+}
+/* Reading order is 1, 2, 3; on the stage the winner stands in the middle and comes last. */
+.podium-place.is-place-1 { order: 2; --medal: var(--medal-1); --step: 9rem; --rise-delay: 1400ms; }
+.podium-place.is-place-2 { order: 1; --medal: var(--medal-2); --step: 6.25rem; --rise-delay: 700ms; }
+.podium-place.is-place-3 { order: 3; --medal: var(--medal-3); --step: 4.25rem; }
+.podium-name {
+  max-width: 100%;
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 2.6vw, 1.7rem);
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.podium-place.is-me .podium-name { color: var(--accent); }
+.podium-score {
+  margin: 0.1rem 0 0.45rem;
+  color: var(--muted);
+  font-size: clamp(0.8rem, 1.6vw, 1.05rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.podium-step {
+  width: 100%;
+  height: var(--step);
+  display: flex;
+  justify-content: center;
+  padding-top: 0.6rem;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--medal);
+  color: var(--medal-ink);
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+  transform-origin: bottom;
+  animation: podium-rise 600ms cubic-bezier(0.2, 0.9, 0.3, 1.1) var(--rise-delay) backwards;
+}
+.podium-name,
+.podium-score {
+  animation: podium-name-in 300ms ease-out calc(var(--rise-delay) + 450ms) backwards;
+}
+@keyframes podium-rise {
+  from { transform: scaleY(0); }
+}
+@keyframes podium-name-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ans-tile.is-correct,
+  .podium-step,
+  .podium-name,
+  .podium-score {
+    animation: none !important;
+  }
 }
 
 /* Code blocks: theme-aware syntax colours (overrides prism-tomorrow). */

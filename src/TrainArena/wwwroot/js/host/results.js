@@ -6,6 +6,8 @@
   function createResultsView({ $, shared, hub }) {
     const board = $("board");
     const boardList = $("board-list");
+    const livePanel = $("live");
+    const podium = $("podium");
     const boardHint = $("board-hint");
     const btnNext = $("btn-next");
     const finishedEl = $("finished");
@@ -131,6 +133,8 @@
     /** A new question starts: hide everything from the previous round. */
     function reset() {
       countdown.clear();
+      livePanel.classList.remove("is-finale");
+      podium.classList.add("hidden");
       board.classList.add("hidden");
       boardHint.classList.add("hidden");
       btnNext.classList.add("hidden");
@@ -140,10 +144,11 @@
       clearReview();
     }
 
-    function showLeaderboard(msg) {
+    /** @param {boolean} animate rows move from the previous order (not after a reload) */
+    function showLeaderboard(msg, animate) {
       countdown.clear();
-      shared.renderBoardList(boardList, msg.entries);
       board.classList.remove("hidden");
+      shared.renderBoardList(boardList, msg.entries, { animate });
       boardHint.classList.remove("hidden");
       btnNext.classList.remove("hidden");
       btnNext.textContent = msg.hasMoreQuestions ? "Nächste Frage" : "Abschluss zeigen";
@@ -180,6 +185,9 @@
         finishedEl.textContent = "Prüfung beendet — IHK-Bewertung unten.";
       }
       shared.renderIhkResults(ihkBox(), msg.examMode ? msg.ihkResults : null);
+      // An exam ends with grades, not with winners.
+      const hasPodium = !msg.examMode && shared.renderPodium(podium, msg.entries);
+      livePanel.classList.toggle("is-finale", hasPodium);
       renderReview(msg.review);
     }
 

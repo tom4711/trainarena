@@ -6,6 +6,12 @@ namespace TrainArena.Application;
 /// <summary>A normal round: question, reveal, leaderboard, next question, end; including its timers.</summary>
 public sealed partial class RoundFlow
 {
+    /// <summary>
+    /// The pages show the solution this long before the leaderboard (REVEAL_BEAT_MS in shared.js).
+    /// Auto-advance waits for it, so the chosen delay still counts from the leaderboard.
+    /// </summary>
+    public static readonly TimeSpan RevealBeat = TimeSpan.FromSeconds(2);
+
     private readonly GameSessionStore _sessions;
     private readonly RoomNotifier _notifier;
     private readonly RoomScheduler _scheduler;
@@ -152,7 +158,7 @@ public sealed partial class RoundFlow
         var code = session.Code;
         await CancelAutoAdvanceAsync(session, announce: false);
 
-        var delay = TimeSpan.FromSeconds(session.AutoAdvance.DelaySeconds);
+        var delay = RevealBeat + TimeSpan.FromSeconds(session.AutoAdvance.DelaySeconds);
         _scheduler.ScheduleAutoAdvance(code, delay, async _ =>
         {
             if (_sessions.TryGet(code, out var live))

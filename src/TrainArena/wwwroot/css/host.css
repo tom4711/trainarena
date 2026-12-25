@@ -440,7 +440,7 @@ button.secondary {
 }
 .board li {
   display: grid;
-  grid-template-columns: 2rem 1fr auto;
+  grid-template-columns: 2rem 1fr auto auto;
   gap: 0.65rem;
   align-items: center;
   padding: 0.55rem 0.7rem;
@@ -1358,6 +1358,10 @@ button.danger:hover:not(:disabled) {
 }
 #live .timer {
   font-size: clamp(1.8rem, 5vw, 2.6rem);
+}
+/* The podium takes the stage of the last question. */
+#live.is-finale :is(#question-text, #question-image, #options, #timer, #reveal, #reveal-extra, #question-explanation) {
+  display: none;
 }
 #room-code {
   font-family: var(--font-mono);

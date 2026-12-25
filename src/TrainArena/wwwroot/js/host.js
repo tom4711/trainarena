@@ -26,6 +26,9 @@
 
   let roomCode = lobby.storedRoom();
   let raceMode = false;
+  const beat = shared.createRevealBeat();
+  /** A question is on screen whose solution has not been shown yet. */
+  let awaitingReveal = false;
 
   function showLive() {
     setupPanel.classList.add("hidden");
@@ -95,6 +98,8 @@
 
   hub.on(HubEvents.QuestionStarted, (msg) => {
     if (raceMode) return;
+    beat.cancel();
+    awaitingReveal = true;
     // Layout first: leaving race layout unhides the board, which reset() hides again.
     setRaceLayout(false);
     results.reset();
@@ -107,7 +112,11 @@
   hub.on(HubEvents.Leaderboard, (msg) => {
     if (raceMode) return;
     question.setArenaVisible(false);
-    results.showLeaderboard(msg);
+    // Solution first, leaderboard after a beat; at once when a reload lands on the leaderboard.
+    const animate = awaitingReveal;
+    if (awaitingReveal) beat.begin();
+    awaitingReveal = false;
+    beat.run(() => results.showLeaderboard(msg, animate));
   });
 
   hub.on(HubEvents.RaceScoreboard, (msg) => {
@@ -122,8 +131,8 @@
     question.setProgress("Async-Rennen läuft");
   });
 
-  hub.on(HubEvents.AutoAdvanceScheduled, (msg) => results.onAutoAdvanceScheduled(msg));
-  hub.on(HubEvents.AutoAdvanceCancelled, () => results.onAutoAdvanceCancelled());
+  hub.on(HubEvents.AutoAdvanceScheduled, (msg) => beat.run(() => results.onAutoAdvanceScheduled(msg)));
+  hub.on(HubEvents.AutoAdvanceCancelled, () => beat.run(() => results.onAutoAdvanceCancelled()));
 
   // Results export: GameFinished (everyone) + HostResults (host only, per-player detail).
   const btnExportResults = $("btn-export-results");
@@ -142,6 +151,8 @@
   });
 
   hub.on(HubEvents.GameFinished, (msg) => {
+    beat.cancel();
+    awaitingReveal = false;
     lastFinished = msg;
     updateExportButton();
     showLive();

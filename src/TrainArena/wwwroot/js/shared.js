@@ -28,19 +28,121 @@
     }
   }
 
-  function renderBoardList(boardListEl, entries) {
+  /** How long the solution stands alone before the leaderboard follows (RoundFlow.RevealBeat on the server). */
+  const REVEAL_BEAT_MS = 2000;
+  const BOARD_MOVE_MS = 900;
+
+  const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const isSameNickname = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+
+  /**
+   * Holds back what follows the solution. While a beat runs, `run` queues its callbacks in order;
+   * otherwise it calls them at once.
+   */
+  function createRevealBeat(ms = REVEAL_BEAT_MS) {
+    let queue = null;
+    let handle = null;
+
+    function cancel() {
+      if (handle) clearTimeout(handle);
+      handle = null;
+      queue = null;
+    }
+
+    return {
+      begin() {
+        cancel();
+        queue = [];
+        handle = setTimeout(() => {
+          const due = queue;
+          cancel();
+          due.forEach((fn) => fn());
+        }, ms);
+      },
+      run(fn) {
+        if (queue) queue.push(fn);
+        else fn();
+      },
+      cancel,
+      isRunning: () => queue !== null,
+    };
+  }
+
+  /**
+   * Leaderboard rows. With `animate`, rows start at the order and scores before this question,
+   * then move to their new place while the score counts up.
+   * @param {{ animate?: boolean, me?: string }} [options] me: nickname whose row is highlighted
+   */
+  function renderBoardList(boardListEl, entries, { animate = false, me = "" } = {}) {
     if (!boardListEl) return;
     boardListEl.innerHTML = "";
-    (entries || []).forEach((e, i) => {
+    const rows = (entries || []).map((e, i) => {
       const li = document.createElement("li");
       li.innerHTML =
         `<span class="rank">${i + 1}.</span>` +
         `<span class="nick"></span>` +
+        `<span class="gain"></span>` +
         `<span class="score"></span>`;
       li.querySelector(".nick").textContent = e.nickname;
       li.querySelector(".score").textContent = String(e.score);
+      if (e.roundPoints > 0) li.querySelector(".gain").textContent = `+${e.roundPoints}`;
+      li.classList.toggle("is-me", isSameNickname(e.nickname, me));
       boardListEl.appendChild(li);
+      return { li, score: e.score, before: e.score - (e.roundPoints || 0), nickname: e.nickname };
     });
+    if (animate && !prefersReducedMotion()) animateBoard(boardListEl, rows);
+  }
+
+  function animateBoard(boardListEl, rows) {
+    const newTops = rows.map((r) => r.li.offsetTop);
+    const previous = [...rows].sort(
+      (a, b) => b.before - a.before || a.nickname.localeCompare(b.nickname),
+    );
+    // Measure the old order in the real list, then put the new order back before anything is painted.
+    previous.forEach((r) => boardListEl.appendChild(r.li));
+    const oldTops = new Map(previous.map((r) => [r, r.li.offsetTop]));
+    rows.forEach((r) => boardListEl.appendChild(r.li));
+
+    const options = { duration: BOARD_MOVE_MS, delay: 350, easing: "cubic-bezier(0.3, 0, 0.2, 1)", fill: "backwards" };
+    rows.forEach((r, i) => {
+      const shift = oldTops.get(r) - newTops[i];
+      if (shift) {
+        r.li.animate([{ transform: `translateY(${shift}px)` }, { transform: "none" }], options);
+      }
+      if (r.score !== r.before) countUp(r.li.querySelector(".score"), r.before, r.score, options);
+    });
+  }
+
+  function countUp(el, from, to, { duration, delay }) {
+    const startAt = performance.now() + delay;
+    el.textContent = String(from);
+    const step = (now) => {
+      const done = Math.min(1, Math.max(0, (now - startAt) / duration));
+      el.textContent = String(Math.round(from + (to - from) * done));
+      if (done < 1 && el.isConnected) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  /** Winners' podium for up to three players with points; hidden when nobody scored. */
+  function renderPodium(box, entries, { me = "" } = {}) {
+    if (!box) return false;
+    const winners = (entries || []).slice(0, 3).filter((e) => e.score > 0);
+    box.innerHTML = "";
+    box.classList.toggle("hidden", winners.length === 0);
+    winners.forEach((e, i) => {
+      const place = document.createElement("div");
+      place.setAttribute("role", "listitem");
+      place.className = `podium-place is-place-${i + 1}`;
+      place.classList.toggle("is-me", isSameNickname(e.nickname, me));
+      place.innerHTML =
+        `<span class="podium-name"></span><span class="podium-score"></span>` +
+        `<span class="podium-step"><span class="visually-hidden">Platz </span>${i + 1}</span>`;
+      place.querySelector(".podium-name").textContent = e.nickname;
+      place.querySelector(".podium-score").textContent = `${e.score} Punkte`;
+      box.appendChild(place);
+    });
+    return winners.length > 0;
   }
 
   function createFxController({ overlay, titleEl, subEl }) {
@@ -248,6 +350,7 @@
         stop();
         timerEl.textContent = "0s";
         timerEl.classList.remove("is-urgent", "is-critical", "is-paused", ...extraClasses);
+        setTrack("0%", null);
       },
       /** Host paused the question: freeze and show the time that is left. */
       pause(remainingMs) {
@@ -344,7 +447,10 @@
     renderTypedAnswers,
     escapeHtml,
     setTimerUrgency,
+    createRevealBeat,
+    isSameNickname,
     renderBoardList,
+    renderPodium,
     createFxController,
     answerShape,
     flashClass,

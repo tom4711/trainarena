@@ -94,14 +94,21 @@ test("normale Runde: Neuladen, Rangliste und CSV-Export", async ({ newPage }) =>
     }
 
     await answer(ada, true);
+    await expect(ada.locator("#answer-status")).toContainText("Gesendet");
+    await expect(ada.locator("#verdict")).toBeHidden();
     await answer(bob, false);
+    await expect(ada.locator("#verdict")).toContainText("Richtig! +");
+    await expect(bob.locator("#verdict")).toContainText("Leider falsch");
     await expect(host.locator("#board-list li")).toHaveCount(2);
+    await expect(ada.locator("#board")).toBeVisible();
     await host.click("#btn-next");
   }
 
   await expect(host.locator("#finished")).toBeVisible();
   await expect(host.locator("#board-list li").first()).toContainText("Ada");
+  await expect(host.locator("#podium .podium-name")).toHaveText(["Ada"]);
   await expect(ada.locator("#done")).toBeVisible();
+  await expect(bob.locator("#my-place")).toHaveText("Dein Platz: 2 von 2");
   await expect(host.locator("#review-list > *")).toHaveCount(QUESTION_COUNT);
 
   const downloading = host.waitForEvent("download");

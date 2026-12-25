@@ -62,14 +62,14 @@ public sealed partial class RaceFlow
         var player = session.FindPlayerByConnection(connectionId);
         if (player is null)
         {
-            await caller.AnswerAccepted(new AnswerAcceptedMessage(false, GameErrorMessages.For(GameError.NotAPlayer), 0));
+            await caller.AnswerAccepted(new AnswerAcceptedMessage(false, GameErrorMessages.For(GameError.NotAPlayer), null));
             return;
         }
 
         var submitted = session.SubmitRaceAnswer(player.Nickname, answer, now, questionIndex);
         if (submitted.Error is { } error)
         {
-            await caller.AnswerAccepted(new AnswerAcceptedMessage(false, GameErrorMessages.For(error), 0));
+            await caller.AnswerAccepted(new AnswerAcceptedMessage(false, GameErrorMessages.For(error), null));
             return;
         }
 

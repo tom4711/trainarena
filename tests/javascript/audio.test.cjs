@@ -67,10 +67,14 @@ async function loadPlayer() {
   function element(id) {
     if (!elements.has(id)) elements.set(id, {
       value: id === "code" ? "ABCD" : id === "nickname" ? "Tester" : "",
-      classList: { add() {}, remove() {}, toggle() {} },
-      querySelector: () => null,
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      dataset: {},
+      style: { setProperty() {} },
+      querySelector: () => element(`${id} child`),
       querySelectorAll: () => [],
       setAttribute() {},
+      removeAttribute() {},
+      appendChild() {},
       addEventListener: (event, handler) => events.set(`${id}:${event}`, handler),
     });
     return elements.get(id);
@@ -83,7 +87,14 @@ async function loadPlayer() {
     invoke: async (...args) => { calls.push(args); },
   };
   Object.assign(env.context, {
-    document: { getElementById: (id) => id === "app-version" ? null : element(id) },
+    document: {
+      getElementById: (id) => id === "app-version" ? null : element(id),
+      createElement: () => element(`created ${elements.size}`),
+    },
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
     location: { search: "" },
     URLSearchParams,
     sessionStorage: {
@@ -124,6 +135,7 @@ for (const gesture of ["click", "Enter"]) {
 
     assert.equal(calls[0]?.[0], "JoinRoom");
     assert.deepEqual(Array.from(calls[0]), ["JoinRoom", "ABCD", "Tester"]);
+    // Race: the server sends the points with the answer.
     messages.get("AnswerAccepted")({ ok: true, error: null, points: 100 });
     assert.deepEqual(plays, [{ src: "/audio/sfx-correct.ogg", volume: 0.55 }]);
   });
@@ -137,3 +149,21 @@ test("player: rejoin after reconnect sends the token from Joined", async () => {
   await reconnected();
   assert.deepEqual(Array.from(calls[0]), ["RejoinRoom", "ABCD", "Tester", "tok-123"]);
 });
+
+for (const [outcome, expected] of [["correct", "/audio/sfx-correct.ogg"], ["wrong", "/audio/sfx-wrong.ogg"]]) {
+  test(`player: ${outcome} answer in a round is silent until the reveal`, async () => {
+    const { events, messages, plays } = await loadPlayer();
+    await events.get("btn-join:click")();
+    messages.get("QuestionStarted")({ index: 0, totalQuestions: 1, text: "Q?", options: [], kind: "single" });
+    messages.get("AnswerAccepted")({ ok: true, error: null, points: null });
+    assert.deepEqual(plays, []);
+
+    messages.get("QuestionEnded")({ index: 0, totalQuestions: 1, correctIndex: 0, kind: "single" });
+    messages.get("Leaderboard")({
+      entries: [{ nickname: "tester", score: 0, roundPoints: 0, outcome }],
+      hasMoreQuestions: false,
+    });
+    assert.deepEqual(plays.map((p) => p.src), [expected]);
+    messages.get("GameFinished")({ entries: [], review: [] });
+  });
+}

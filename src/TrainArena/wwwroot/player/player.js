@@ -37,7 +37,10 @@
   const join = createJoin({ $, hub, audio, state });
   const powerUps = createPowerUps({ $, shared, hub, audio, state, status });
   const question = createQuestionView({ $, shared, hub, audio, state, status, powerUps });
-  const board = createBoardView({ $, shared });
+  const board = createBoardView({ $, shared, state });
+  const beat = shared.createRevealBeat();
+  /** A question is on screen whose solution has not been shown yet. */
+  let awaitingReveal = false;
 
   // Race mode has no leaderboard between questions. A QuestionEnded that is followed directly by
   // the next QuestionStarted means a race; the player then gets a short beat to read the
@@ -48,6 +51,8 @@
   let pendingQuestionStartedTimer = null;
 
   function applyQuestionStarted(msg) {
+    beat.cancel();
+    awaitingReveal = true;
     state.questionIndex = msg.index ?? 0;
     if (expectNextQuestionWithoutLeaderboard) {
       state.raceMode = true;
@@ -95,7 +100,7 @@
       .filter((p) => p && p.isConnected !== false)
       .map((p) => p.nickname)
       .filter(Boolean);
-    if (state.raceMode || state.questionOpen) {
+    if (state.raceMode || state.questionOpen || beat.isRunning()) {
       return;
     }
     expectNextQuestionWithoutLeaderboard = false;
@@ -118,6 +123,7 @@
     state.questionOpen = false;
     state.optionCount = 0;
     question.end(msg);
+    question.markSolution(msg);
     const idx = msg?.index ?? 0;
     const total = msg?.totalQuestions ?? 0;
     if (state.raceMode && total > 0 && idx + 1 >= total) {
@@ -137,11 +143,24 @@
   hub.on(HubEvents.Leaderboard, (msg) => {
     state.raceMode = false;
     expectNextQuestionWithoutLeaderboard = false;
-    leaveQuestionScreens();
-    board.showBoard(msg.entries || [], false, msg.hasMoreQuestions);
+    const entries = msg.entries || [];
+    // Solution first, leaderboard after a beat; at once when a reload lands on the leaderboard.
+    const animate = awaitingReveal;
+    if (awaitingReveal) {
+      question.showVerdict(entries.find((e) => shared.isSameNickname(e.nickname, state.nickname)));
+      powerUps.hideTargetPicker();
+      beat.begin();
+    }
+    awaitingReveal = false;
+    beat.run(() => {
+      leaveQuestionScreens();
+      board.showBoard(entries, false, msg.hasMoreQuestions, animate);
+    });
   });
 
   hub.on(HubEvents.GameFinished, (msg) => {
+    beat.cancel();
+    awaitingReveal = false;
     const wasRace = state.raceMode;
     state.raceMode = false;
     expectNextQuestionWithoutLeaderboard = false;
@@ -149,8 +168,8 @@
     board.showFinished(msg, wasRace);
   });
 
-  hub.on(HubEvents.AutoAdvanceScheduled, (msg) => board.onAutoAdvanceScheduled(msg));
-  hub.on(HubEvents.AutoAdvanceCancelled, () => board.onAutoAdvanceCancelled());
+  hub.on(HubEvents.AutoAdvanceScheduled, (msg) => beat.run(() => board.onAutoAdvanceScheduled(msg)));
+  hub.on(HubEvents.AutoAdvanceCancelled, () => beat.run(() => board.onAutoAdvanceCancelled()));
 
   hub.on(HubEvents.InventoryUpdate, (msg) => powerUps.onInventory(msg));
 

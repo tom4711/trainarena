@@ -301,14 +301,14 @@ public class NewQuestionTypesHubTests : IClassFixture<TrainArenaWebAppFactory>
 
         var started = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
         var ended = player.WaitFor<QuestionEndedMessage>("QuestionEnded");
-        var accepted = player.WaitFor<AnswerAcceptedMessage>("AnswerAccepted");
+        var board = player.WaitFor<LeaderboardMessage>("Leaderboard");
         await host.InvokeAsync("StartGame");
         var question = await started;
         Assert.Equal("text", question.Kind);
         Assert.Empty(question.Options);
 
         await player.InvokeAsync("SubmitText", "True", null);
-        Assert.True((await accepted).Points > 0);
+        Assert.Equal(AnswerOutcomes.Correct, Assert.Single((await board).Entries).Outcome);
         var reveal = await ended;
         Assert.Equal("text", reveal.Kind);
         Assert.Equal(["True"], reveal.AcceptedAnswers);

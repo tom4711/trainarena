@@ -9,6 +9,7 @@ internal sealed class SyncRound
 {
     private readonly Dictionary<string, PlayerAnswer> _answers = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, bool> _countsAsCorrect = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, RoundResult> _results = new(StringComparer.OrdinalIgnoreCase);
     private bool _extraTimeUsed;
 
     public QuizQuestion? Question { get; private set; }
@@ -35,6 +36,7 @@ internal sealed class SyncRound
         EndsAtUtc = nowUtc + limit;
         _answers.Clear();
         _countsAsCorrect.Clear();
+        _results.Clear();
         _extraTimeUsed = false;
         PausedAtUtc = null;
     }
@@ -46,6 +48,15 @@ internal sealed class SyncRound
         _answers[nickname] = answer;
         _countsAsCorrect[nickname] = countsAsCorrect;
     }
+
+    /// <summary>Keep what the answer was worth until the reveal; the player must not learn it earlier.</summary>
+    public void RecordResult(string nickname, RoundResult result) => _results[nickname] = result;
+
+    /// <summary>The player's result of a scored question; null for polls and word clouds.</summary>
+    public RoundResult? ResultOf(string nickname) =>
+        Question is not { IsScored: true }
+            ? null
+            : _results.GetValueOrDefault(nickname, new RoundResult(AnswerOutcome.Missed, 0));
 
     /// <summary>True when the player answered correctly and the answer counted (not disrupted).</summary>
     public bool AnsweredCorrectly(string nickname) =>

@@ -217,6 +217,7 @@ Stoppen: `docker compose down` (Volumes bleiben). Volumes mit löschen: `docker 
 - CSV- / Kahoot-ähnlicher Import sowie JSON-Quiz-Pack (inkl. Erklärung/Tags/Punkte)
 - Host-Raum + Code/QR-Join, Live-Runde, Server-Timer, Rangliste; nach dem Finale zeigt der Host ein **Fragen-Review** (Anteil richtig, Antwortverteilung, Erklärung/Tags); **Ergebnisse als CSV** (Rang, Punkte, im Prüfungsmodus IHK-Punkte/Note, richtig/falsch je Frage) für die Ausbildungsdokumentation — Excel-tauglich mit `;`
 - **Pause:** während einer laufenden Frage hält der Host mit **⏸ Pause** die Uhr an (z. B. um etwas zu erklären); Antworten und Power-Ups (auch die Arena-Events des Hosts) sind dann gesperrt. **▶ Fortsetzen** läuft mit der Restzeit weiter, der Speed-Bonus zählt die Pause nicht mit. (Nicht im Async-Rennen.)
+- **Gemeinsame Auflösung:** Handys zeigen nach dem Antworten nur „Gesendet“; Lösung, eigenes Ergebnis und Punkte erscheinen für alle gleichzeitig, zwei Sekunden später folgt die Rangliste mit Bewegung. Am Ende steht ein **Siegerpodest** (nicht im Prüfungsmodus)
 - **Auto-Advance:** optional beim Raumerstellen — nach der Rangliste automatisch weiter (3/5/10 s; Host kann weiterhin manuell **Weiter** drücken)
 - **Async-Rennen:** optional beim Raumerstellen — jeder Spieler bekommt die Fragen in **eigener Reihenfolge** (Shuffle) und mit **eigenem Timer**; der Host sieht Live-Punkte und Fortschritt **x/n** (ohne Fragetext). **Nicht kombinierbar** mit Prüfungsmodus oder Auto-Advance. Power-Ups inkl. Störimpuls gelten wie im Sync-Modus; das Rennen endet automatisch, wenn **alle** fertig sind → Abschluss-Rangliste und dasselbe **Fragen-Review** wie im Sync-Modus (Quiz-Reihenfolge, Timeouts zählen nicht als Antwort).
 - **Prüfungsmodus (IHK):** optional beim Raumerstellen — ohne Power-Ups, optionale Themen-Filter (ODER), Punkte/Note nach IHK-Schema (100-Punkte-Skala); Erklärungen erst im Review, nicht live während der Frage
@@ -300,7 +301,7 @@ Das Cursor-Environment ist dashboard-managed. `install` führt
 Optional, lokal unter `wwwroot/audio/` (kein CDN):
 
 - **Host:** leise Hintergrundmusik (Loop) nach „Raum erstellen“; Mute + Lautstärke im Footer (Persistenz in `localStorage`)
-- **Spieler:** kurze SFX für Antwort (Punkte > 0 / = 0) und Power-Ups (Activate / Hit / Block); Mute auf der Join-Seite
+- **Spieler:** kurze SFX für richtig/falsch (in der Runde erst mit der Auflösung) und Power-Ups (Activate / Hit / Block); Mute auf der Join-Seite
 
 Quellen und Lizenzen: [`docs/ATTRIBUTION.md`](docs/ATTRIBUTION.md).
 

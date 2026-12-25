@@ -72,4 +72,20 @@ public sealed class LeaderboardEntry
 {
     public required string Nickname { get; init; }
     public required int Score { get; init; }
+
+    /// <summary>Result of the question that was just revealed; null outside the leaderboard phase and for unscored questions.</summary>
+    public RoundResult? Round { get; init; }
+}
+
+/// <summary>What one question brought a player.</summary>
+public readonly record struct RoundResult(AnswerOutcome Outcome, int Points);
+
+public enum AnswerOutcome
+{
+    /// <summary>No answer in time.</summary>
+    Missed,
+    Wrong,
+    /// <summary>Hit by a Störimpuls: the answer did not count, right or wrong.</summary>
+    Disrupted,
+    Correct
 }
