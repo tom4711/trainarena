@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(id);
   const shared = window.TrainArenaShared;
   const { HubEvents, createHubClient } = window.TrainArenaHub;
-  const { createLobby, createSetup, createQuestionView, createResultsView } = window.TrainArenaHost;
+  const { createLobby, createSetup, createQuestionView, createResultsView, createStage } = window.TrainArenaHost;
 
   const hub = createHubClient();
   const audio = window.TrainArenaAudio.createAudioController({ role: "host" });
@@ -19,6 +19,7 @@
   const setup = createSetup({ $, lobby });
   const question = createQuestionView({ $, shared, hub });
   const results = createResultsView({ $, shared, hub });
+  const stage = createStage({ $ });
 
   const setupPanel = $("setup");
   const livePanel = $("live");
@@ -66,6 +67,7 @@
 
   hub.on(HubEvents.RoomCreated, (msg) => {
     rejoining = false;
+    lobby.rememberQuiz(setup.selectedQuizTitle());
     lastFinished = null;
     lastHostResults = null;
     updateExportButton();
@@ -105,9 +107,13 @@
     results.reset();
     showLive();
     question.show(msg);
+    stage.showQuestion();
   });
 
-  hub.on(HubEvents.QuestionEnded, (msg) => question.reveal(msg));
+  hub.on(HubEvents.QuestionEnded, (msg) => {
+    question.reveal(msg);
+    stage.fit();
+  });
 
   hub.on(HubEvents.Leaderboard, (msg) => {
     if (raceMode) return;
@@ -116,7 +122,11 @@
     const animate = awaitingReveal;
     if (awaitingReveal) beat.begin();
     awaitingReveal = false;
-    beat.run(() => results.showLeaderboard(msg, animate));
+    beat.run(() => {
+      stage.showLeaderboard(msg.showRanking);
+      results.showLeaderboard(msg, animate);
+      stage.fit();
+    });
   });
 
   hub.on(HubEvents.RaceScoreboard, (msg) => {
@@ -124,6 +134,7 @@
     raceMode = true;
     showLive();
     btnStart.classList.add("hidden");
+    stage.leave();
     question.setArenaVisible(false);
     question.hideReveal();
     results.showRaceScoreboard(msg);
@@ -157,6 +168,7 @@
     updateExportButton();
     showLive();
     btnStart.classList.add("hidden");
+    stage.leave();
     question.setArenaVisible(false);
     results.showFinished(msg, raceMode);
     question.setProgress(msg.examMode ? "Prüfung beendet" : raceMode ? "Rennen beendet" : "Finale");
@@ -198,6 +210,7 @@
   setup.bind();
   question.bind();
   results.bind();
+  stage.bind();
 
   hub.onReconnected(async () => {
     if (!roomCode) return;

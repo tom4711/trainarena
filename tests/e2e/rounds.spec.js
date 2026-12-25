@@ -161,3 +161,46 @@ test("Prüfungsmodus: IHK-Ergebnis am Ende", async ({ newPage }) => {
   await expect(ada.locator("#ihk-results")).toContainText("100");
   await expect(host.locator("#finished")).toBeVisible();
 });
+
+/** Everything a room has to read from the beamer lies inside the window, without scrolling. */
+async function expectInView(page, ...selectors) {
+  for (const selector of selectors) {
+    await expect(page.locator(selector), selector).toBeInViewport({ ratio: 1 });
+  }
+}
+
+for (const viewport of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }]) {
+  test(`Beamer ${viewport.width}×${viewport.height}: Lobby und Frage passen ohne Scrollen`, async ({ newPage }) => {
+    const [host, ada] = [await newPage("Host"), await newPage("Ada")];
+    await host.setViewportSize(viewport);
+    const code = await createRoom(host);
+    await join(ada, code, "Ada");
+    await expect(host.locator("#player-list li")).toHaveCount(1);
+    await expectInView(host, "#qr-canvas", "#join-url", "#room-code", "#btn-start");
+    await expect(host.locator("#room-quiz")).toContainText("Ausbildung Basics");
+    await host.reload();
+    await expect(host.locator("#player-list li")).toHaveCount(1);
+    await expectInView(host, "#qr-canvas", "#btn-start");
+    await expect(host.locator("#room-quiz")).toContainText("Ausbildung Basics");
+    const qr = await host.locator("#qr-canvas").boundingBox();
+    expect(qr.height).toBeGreaterThan(viewport.height * 0.4);
+
+    await host.click("#btn-start");
+    for (let number = 1; number <= QUESTION_COUNT; number++) {
+      await onQuestion(ada, number);
+      await expect(host.locator("#progress")).toContainText(`Frage ${number} von`);
+      await expectInView(host, "#question-text", "#options", "#btn-pause", "#btn-audio-mute");
+      const { fontSize, height } = await host.locator("#options").evaluate((el) => ({
+        fontSize: parseFloat(getComputedStyle(el.querySelector("li")).fontSize),
+        height: el.closest("#live").offsetHeight,
+      }));
+      expect(fontSize).toBeGreaterThan(viewport.height * 0.035);
+      expect(height).toBeGreaterThan(viewport.height * 0.7);
+      await answer(ada, true);
+      await expect(host.locator("#btn-next")).toBeVisible();
+      await expectInView(host, "#options", "#reveal", "#btn-next");
+      await host.click("#btn-next");
+    }
+    await expect(host.locator("#finished")).toBeVisible();
+  });
+}
