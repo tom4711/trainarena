@@ -99,8 +99,11 @@ test("normale Runde: Neuladen, Rangliste und CSV-Export", async ({ newPage }) =>
     await answer(bob, false);
     await expect(ada.locator("#verdict")).toContainText("Richtig! +");
     await expect(bob.locator("#verdict")).toContainText("Leider falsch");
-    await expect(host.locator("#board-list li")).toHaveCount(2);
     await expect(ada.locator("#board")).toBeVisible();
+    // After the last question only the podium tells who won.
+    const last = number === QUESTION_COUNT;
+    await expect(host.locator("#board-list li")).toHaveCount(last ? 0 : 2);
+    if (last) await expect(ada.locator("#wait-host")).toHaveText("Gleich kommt die Siegerehrung…");
     await host.click("#btn-next");
   }
 

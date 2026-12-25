@@ -54,7 +54,7 @@
       waitPanel.classList.add("hidden");
       podium.classList.add("hidden");
       myPlace.classList.add("hidden");
-      boardPanel.classList.remove("hidden");
+      boardPanel.classList.remove("hidden", "is-ranking-secret");
       shared.renderBoardList(boardList, entries, { animate, me: state.nickname });
       doneEl.classList.toggle("hidden", !done);
       waitingForHost = !done;
@@ -66,6 +66,13 @@
           : "Warte auf den Host (Abschluss)…";
         waitHost.classList.remove("hidden");
       }
+    }
+
+    /** After the last question the ranking stays secret until the podium. */
+    function showBeforePodium() {
+      showBoard([], false, false);
+      boardPanel.classList.add("is-ranking-secret");
+      waitHost.textContent = "Gleich kommt die Siegerehrung…";
     }
 
     function showFinished(msg, wasRace) {
@@ -105,6 +112,7 @@
       showRaceFinishedWait,
       hideForQuestion,
       showBoard,
+      showBeforePodium,
       showFinished,
       onAutoAdvanceScheduled,
       onAutoAdvanceCancelled,

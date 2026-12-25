@@ -148,10 +148,15 @@
     function showLeaderboard(msg, animate) {
       countdown.clear();
       board.classList.remove("hidden");
-      shared.renderBoardList(boardList, msg.entries, { animate });
+      board.classList.toggle("is-ranking-secret", !msg.showRanking);
+      shared.renderBoardList(boardList, msg.showRanking ? msg.entries : [], { animate });
       boardHint.classList.remove("hidden");
       btnNext.classList.remove("hidden");
-      btnNext.textContent = msg.hasMoreQuestions ? "Nächste Frage" : "Abschluss zeigen";
+      btnNext.textContent = msg.hasMoreQuestions
+        ? "Nächste Frage"
+        : msg.showRanking
+          ? "Abschluss zeigen"
+          : "Zur Siegerehrung";
     }
 
     function isFinished() {
@@ -175,6 +180,7 @@
 
     function showFinished(msg, wasRace) {
       countdown.clear();
+      board.classList.remove("is-ranking-secret");
       if (wasRace) raceBoard?.classList.add("hidden");
       shared.renderBoardList(boardList, msg.entries);
       board.classList.remove("hidden");

@@ -48,6 +48,7 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
         await end1;
         var lb1 = await board1;
         Assert.True(lb1.HasMoreQuestions);
+        Assert.True(lb1.ShowRanking);
 
         var q2 = player.WaitFor<QuestionStartedMessage>("QuestionStarted");
         var a2 = player.WaitFor<AnswerAcceptedMessage>("AnswerAccepted");
@@ -64,6 +65,7 @@ public class FullRoundTests : IClassFixture<TrainArenaWebAppFactory>
         await end2;
         var lb2 = await board2;
         Assert.False(lb2.HasMoreQuestions);
+        Assert.False(lb2.ShowRanking);
 
         var hostResults = host.WaitFor<HostResultsMessage>("HostResults");
         await host.InvokeAsync("NextQuestion");

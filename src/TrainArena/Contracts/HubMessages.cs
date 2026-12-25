@@ -54,11 +54,13 @@ public sealed record TextAnswerDto(string Text, int Count, bool Correct);
 /// <param name="Outcome">One of <see cref="AnswerOutcomes"/>; null for unscored questions and in the final result.</param>
 public sealed record LeaderboardEntryDto(string Nickname, int Score, int RoundPoints = 0, string? Outcome = null);
 
+/// <param name="ShowRanking">False after the last question, when the podium reveals the winner (none in exams or without any points).</param>
 public sealed record LeaderboardMessage(
     IReadOnlyList<LeaderboardEntryDto> Entries,
     int QuestionIndex,
     int TotalQuestions,
-    bool HasMoreQuestions);
+    bool HasMoreQuestions,
+    bool ShowRanking = true);
 
 public sealed record QuestionReviewDto(
     int Index,

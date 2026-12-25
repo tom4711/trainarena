@@ -154,7 +154,8 @@
     awaitingReveal = false;
     beat.run(() => {
       leaveQuestionScreens();
-      board.showBoard(entries, false, msg.hasMoreQuestions, animate);
+      if (msg.showRanking) board.showBoard(entries, false, msg.hasMoreQuestions, animate);
+      else board.showBeforePodium();
     });
   });
 

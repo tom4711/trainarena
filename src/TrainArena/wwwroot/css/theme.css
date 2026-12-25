@@ -278,6 +278,12 @@ h1, h2, .q-text, .fx-title, .code, .timer {
   font-variant-numeric: tabular-nums;
 }
 
+.board.is-ranking-secret :is(h2, h3, ol) { display: none; }
+/* The list below would give the winner away: it follows when the podium stands. */
+.podium:not(.hidden) ~ :is(.board, h2, #board-list, #my-place) {
+  animation: podium-name-in 400ms ease-out 2300ms backwards;
+}
+
 .podium {
   margin: 1.25rem 0 1.5rem;
   display: flex;
@@ -344,7 +350,8 @@ h1, h2, .q-text, .fx-title, .code, .timer {
   .ans-tile.is-correct,
   .podium-step,
   .podium-name,
-  .podium-score {
+  .podium-score,
+  .podium ~ * {
     animation: none !important;
   }
 }

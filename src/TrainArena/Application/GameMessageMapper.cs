@@ -79,11 +79,14 @@ public static class GameMessageMapper
     public static LeaderboardMessage ToLeaderboard(GameSession session)
     {
         var progress = session.GetRoundProgress();
+        var entries = ToLeaderboardEntries(session);
+        var podiumFollows = !progress.HasMoreQuestions && !session.ExamMode && entries.Any(e => e.Score > 0);
         return new LeaderboardMessage(
-            ToLeaderboardEntries(session),
+            entries,
             progress.QuestionIndex,
             progress.QuestionCount,
-            progress.HasMoreQuestions);
+            progress.HasMoreQuestions,
+            ShowRanking: !podiumFollows);
     }
 
     private static List<LeaderboardEntryDto> ToLeaderboardEntries(GameSession session) =>
