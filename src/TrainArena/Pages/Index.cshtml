@@ -64,6 +64,7 @@
         </div>
     </fieldset>
     <button id="btn-create" type="button" disabled>Raum erstellen</button>
+    <p id="room-quiz" class="hidden"></p>
     <p id="room-code" class="code hidden" aria-live="polite"></p>
     <div id="qr-wrap" class="hidden">
         <canvas id="qr-canvas" width="180" height="180" aria-label="QR-Code zum Beitreten"></canvas>
@@ -83,12 +84,12 @@
     </div>
     <div id="question-text" class="q-text" role="heading" aria-level="2"></div>
     <img id="question-image" class="q-image hidden" alt="" />
+    <ol id="options" class="options"></ol>
     <div id="arena-actions" class="button-row hidden" aria-label="Arena-Power-Ups">
         <button id="btn-boost" type="button">Team-Boost</button>
         <button id="btn-time-plus" type="button">Zeit +5</button>
     </div>
     <p id="arena-status" class="hidden" aria-live="polite"></p>
-    <ol id="options" class="options"></ol>
     <p id="reveal" class="reveal hidden"></p>
     <div id="question-explanation" class="explanation hidden" aria-live="polite"></div>
     <div id="async-scoreboard" class="board async-scoreboard hidden" aria-live="polite">
@@ -145,6 +146,7 @@
     <script src="/js/host/lobby.js"></script>
     <script src="/js/host/setup.js"></script>
     <script src="/js/host/question.js"></script>
+    <script src="/js/host/stage.js"></script>
     <script src="/js/host/results.js"></script>
     <script src="/js/host/results-csv.js"></script>
     <script src="/js/host.js"></script>

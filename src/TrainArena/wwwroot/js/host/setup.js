@@ -49,6 +49,10 @@
       return { enabled: !!$("async-race-enabled")?.checked };
     }
 
+    function selectedQuizTitle() {
+      return quizSelect.selectedOptions[0]?.textContent ?? "";
+    }
+
     /** Everything CreateRoom needs. A race excludes exam and auto-advance; an exam excludes power-ups. */
     function readRoomConfig() {
       const race = readRaceConfig();
@@ -210,6 +214,7 @@
       bind,
       loadQuizzes,
       readRoomConfig,
+      selectedQuizTitle,
       lock,
       updateStartButtonLabel,
     };

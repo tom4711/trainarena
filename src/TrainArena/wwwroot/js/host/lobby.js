@@ -2,10 +2,15 @@
   const STORAGE_ROOM = "trainarena.host.room";
   // Proves host ownership on rejoin; the room code alone is visible to everyone.
   const STORAGE_TOKEN = "trainarena.host.token";
+  const STORAGE_QUIZ = "trainarena.host.quiz";
+  /** Drawn large and scaled down by CSS, so it stays sharp on the beamer. */
+  const QR_PIXELS = 720;
 
   /** Host lobby (#75): status line, room code with join link and QR, player list, start button. */
   function createLobby({ $ }) {
+    const setupPanel = $("setup");
     const lobbyStatus = $("lobby-status");
+    const roomQuizEl = $("room-quiz");
     const roomCodeEl = $("room-code");
     const qrWrap = $("qr-wrap");
     const qrCanvas = $("qr-canvas");
@@ -30,9 +35,20 @@
     function forgetRoom() {
       sessionStorage.removeItem(STORAGE_ROOM);
       sessionStorage.removeItem(STORAGE_TOKEN);
+      sessionStorage.removeItem(STORAGE_QUIZ);
     }
 
+    /** The quiz of a new room; after a reload the form no longer knows it. */
+    function rememberQuiz(title) {
+      sessionStorage.setItem(STORAGE_QUIZ, title);
+    }
+
+    /** The room is open: its settings are fixed, so the panel only shows how to join. */
     function showRoom(code, hostToken) {
+      setupPanel.classList.add("is-lobby");
+      const quiz = sessionStorage.getItem(STORAGE_QUIZ) || "";
+      roomQuizEl.textContent = quiz;
+      roomQuizEl.classList.toggle("hidden", !quiz);
       sessionStorage.setItem(STORAGE_ROOM, code);
       if (hostToken) sessionStorage.setItem(STORAGE_TOKEN, hostToken);
       roomCodeEl.textContent = code;
@@ -48,8 +64,10 @@
       if (ctx) {
         ctx.clearRect(0, 0, qrCanvas.width, qrCanvas.height);
       }
-      QRCode.toCanvas(qrCanvas, url, { width: 180, margin: 1 }, (err) => {
+      QRCode.toCanvas(qrCanvas, url, { width: QR_PIXELS, margin: 1 }, (err) => {
         if (err) console.error(err);
+        // The library pins the pixel size as inline style; host.css decides the size on screen.
+        qrCanvas.removeAttribute("style");
       });
     }
 
@@ -69,7 +87,7 @@
       btnStart.disabled = count < 1;
     }
 
-    return { btnStart, setStatus, storedRoom, storedToken, forgetRoom, showRoom, renderPlayers };
+    return { btnStart, setStatus, storedRoom, storedToken, forgetRoom, rememberQuiz, showRoom, renderPlayers };
   }
 
   window.TrainArenaHost = Object.assign(window.TrainArenaHost || {}, { createLobby });

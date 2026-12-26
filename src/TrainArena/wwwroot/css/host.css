@@ -345,9 +345,14 @@ button.secondary {
   font-size: clamp(1.1rem, 2.4vw, 1.45rem);
   font-weight: 650;
   line-height: 1.25;
-  overflow-wrap: anywhere;
   transition: opacity 200ms ease, transform 200ms ease;
 }
+/* Long German words get a hyphen; only a word without a break point is cut to stay inside its tile. */
+.options li {
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+.options .opt-text { min-width: 0; }
 .options .opt-index {
   flex: 0 0 auto;
   width: 1.6rem;
@@ -1345,6 +1350,49 @@ button.danger:hover:not(:disabled) {
   }
 }
 
+/* —— Lobby: the settings are fixed, the room only needs the way in —— */
+#setup.is-lobby > :is(label, fieldset, #btn-create) { display: none; }
+#room-quiz {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-align: center;
+}
+#qr-canvas { width: min(100%, 18rem); }
+@media (min-width: 900px) {
+  .host:has(#setup.is-lobby:not(.hidden)) {
+    max-width: min(100rem, 96vw);
+    padding-block: 1rem;
+  }
+  #setup.is-lobby {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: repeat(5, auto) 1fr;
+    column-gap: clamp(1.5rem, 4vw, 4rem);
+    padding: clamp(1rem, 3vh, 2.5rem) clamp(1.25rem, 3vw, 3rem);
+  }
+  #setup.is-lobby > * { grid-column: 2; }
+  #setup.is-lobby #qr-wrap {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    align-self: start;
+    width: min(42vw, 62vh);
+    margin: 0;
+  }
+  #setup.is-lobby #qr-canvas { width: 100%; }
+  #setup.is-lobby #join-url {
+    margin: 0;
+    font-size: clamp(0.95rem, 2vh, 1.35rem);
+  }
+  #setup.is-lobby #room-quiz { font-size: clamp(1.25rem, 3.2vh, 2.2rem); text-align: left; }
+  #setup.is-lobby #room-code { font-size: clamp(3rem, min(8vw, 13vh), 9rem); line-height: 1.1; }
+  #setup.is-lobby #lobby-status { font-size: clamp(1rem, 2.4vh, 1.6rem); }
+  #setup.is-lobby #player-list { flex-flow: row wrap; }
+  #setup.is-lobby #player-list li { font-size: clamp(1rem, 2.2vh, 1.4rem); }
+  #setup.is-lobby #btn-start { min-height: clamp(3rem, 7vh, 4.5rem); font-size: clamp(1rem, 2.4vh, 1.5rem); }
+}
+
 /* —— Live view: bigger stage for the projector —— */
 @media (min-width: 900px) {
   .host:has(#live:not(.hidden)) {
@@ -1358,6 +1406,125 @@ button.danger:hover:not(:disabled) {
 }
 #live .timer {
   font-size: clamp(1.8rem, 5vw, 2.6rem);
+}
+/*
+ * Question on the beamer: fills the window. js/host/stage.js lowers --fit (1 → 0.45) until long
+ * questions, code and answers fit without scrolling.
+ */
+@media (min-width: 900px) {
+  .host:has(#live.is-stage) {
+    max-width: min(120rem, 97vw);
+    min-height: 100vh;
+    padding-block: 0.75rem;
+    display: flex;
+    flex-direction: column;
+  }
+  .host:has(#live.is-stage, #setup.is-lobby:not(.hidden)) .host-footer {
+    flex-direction: row;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 0.75rem;
+  }
+  #live.is-stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    margin-top: 0.5rem;
+    padding: clamp(0.75rem, 2vh, 1.75rem) clamp(1rem, 2.2vw, 2.75rem);
+  }
+  #live.is-stage .live-meta { align-items: center; }
+  #live.is-stage #progress { font-size: clamp(1rem, 2.4vh, 1.6rem); }
+  #live.is-stage .timer {
+    font-size: calc(var(--fit, 1) * clamp(2.4rem, 8vh, 6rem));
+    line-height: 1.1;
+  }
+  #live.is-stage .q-text {
+    margin: 0.4em 0 0.5em;
+    font-size: max(1.35rem, var(--fit, 1) * clamp(2rem, min(4vw, 7vh), 5.5rem));
+  }
+  #live.is-stage .q-text .q-code {
+    margin: 0.5em 0 0;
+    font-size: max(0.95rem, var(--fit, 1) * clamp(1.4rem, min(2.1vw, 3.6vh), 2.8rem));
+  }
+  /* Prism brings its own font size; the block above decides. */
+  #live.is-stage .q-code code {
+    font-size: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  #live.is-stage .q-image {
+    max-height: calc(var(--fit, 1) * 42vh);
+    margin: 0 auto 0.75rem;
+  }
+  #live.is-stage .options {
+    flex: 1;
+    margin-top: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    gap: clamp(0.5rem, 1.4vh, 1.1rem);
+  }
+  #live.is-stage .options:empty { display: none; }
+  #live.is-stage .options li {
+    min-height: 0;
+    padding: 0.4em 0.7em;
+    gap: 0.6em;
+    font-size: max(1.25rem, var(--fit, 1) * clamp(1.6rem, min(3vw, 5vh), 4rem));
+    line-height: 1.15;
+  }
+  #live.is-stage .options .typed-placeholder { grid-column: 1 / -1; justify-content: center; text-align: center; }
+  #live.is-stage .ans-badge { width: 1.5em; height: 1.5em; border-radius: 0.25em; }
+  #live.is-stage .ans-badge svg { width: 0.9em; height: 0.9em; }
+  #live.is-stage .opt-rank { width: 1.5em; height: 1.5em; }
+  #live.is-stage :is(.reveal, .explanation, #arena-status, .typed-answers) {
+    font-size: max(1rem, var(--fit, 1) * clamp(1.15rem, 2.8vh, 2rem));
+  }
+  #live.is-stage .word-cloud { zoom: calc(var(--fit, 1) * 1.8); }
+  #live.is-stage #arena-actions { justify-content: center; margin-bottom: 0; }
+  #live.is-stage #arena-actions button { flex: 0 1 14rem; }
+  /* While measuring, a word or code line that would have to break counts as too wide. */
+  #live.is-measuring .opt-text { hyphens: manual; overflow-wrap: normal; }
+  #live.is-measuring .q-code code { white-space: pre; }
+
+  /* Code or an image needs the height: answers stand beside it instead of below. */
+  #live.is-stage.is-side:not(.is-ranking) {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: clamp(1rem, 2vw, 2.5rem);
+  }
+  #live.is-side:not(.is-ranking) > * { grid-column: 1 / -1; }
+  #live.is-side:not(.is-ranking) #question-text { grid-area: 2 / 1; }
+  #live.is-side:not(.is-ranking) #question-image { grid-area: 3 / 1; max-height: calc(var(--fit, 1) * 58vh); }
+  #live.is-side:not(.is-ranking) #options {
+    grid-area: 2 / 2 / span 2;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+  }
+
+  /* Leaderboard beside the solution, and "Weiter" under it: reachable however many people play. */
+  #live.is-stage.is-ranking {
+    display: grid;
+    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+    grid-template-rows: repeat(12, auto) 1fr;
+    column-gap: clamp(1.25rem, 2.5vw, 3rem);
+    align-items: start;
+  }
+  #live.is-ranking > * { grid-column: 1; }
+  #live.is-ranking .live-meta { grid-column: 1 / -1; }
+  #live.is-ranking #board {
+    grid-column: 2;
+    grid-row: 2 / -1;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    border: 0;
+  }
+  #live.is-stage.is-ranking .q-text { font-size: max(1.25rem, var(--fit, 1) * clamp(1.6rem, min(2.6vw, 4.6vh), 3.6rem)); }
+  #live.is-stage.is-ranking .options { grid-template-columns: minmax(0, 1fr); }
+  #live.is-stage.is-ranking .options li {
+    font-size: max(1.15rem, var(--fit, 1) * clamp(1.4rem, min(1.9vw, 3.4vh), 2.6rem));
+  }
+  #live.is-ranking .board li { font-size: clamp(1.1rem, 2.5vh, 1.8rem); }
+  #live.is-ranking .board li { grid-template-columns: 2.2em minmax(0, 1fr) auto auto; }
 }
 /* The podium takes the stage of the last question. */
 #live.is-finale :is(#question-text, #question-image, #options, #timer, #reveal, #reveal-extra, #question-explanation) {
@@ -1398,12 +1565,6 @@ button.danger:hover:not(:disabled) {
   background: var(--ok);
   color: var(--ok-ink);
   font-weight: 800;
-}
-/* The rank badge narrows the tile; hyphenate long German words instead of cutting them anywhere. */
-.options li:has(.opt-rank) .opt-text {
-  hyphens: auto;
-  overflow-wrap: break-word;
-  min-width: 0;
 }
 
 /* Admin sign-in for other devices (/admin/login) */
