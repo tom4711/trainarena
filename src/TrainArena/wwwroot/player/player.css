@@ -10,9 +10,9 @@ body {
 }
 
 .player {
-  max-width: 28rem;
+  max-width: 32rem;
   margin: 0 auto;
-  padding: 1.25rem 1rem 2.75rem;
+  padding: 0 1rem 2.75rem;
   padding-bottom: max(2.75rem, env(safe-area-inset-bottom));
 }
 
@@ -41,7 +41,7 @@ body {
 
 h1 {
   margin: 0;
-  font-size: clamp(1.65rem, 6vw, 2rem);
+  font-size: clamp(1.05rem, 5vw, 1.55rem);
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
@@ -54,12 +54,6 @@ h2,
   font-weight: 700;
   letter-spacing: -0.015em;
   color: var(--text);
-}
-
-.tagline {
-  color: var(--muted);
-  margin: 0.3rem 0 0;
-  font-size: 0.95rem;
 }
 
 .panel {
@@ -96,9 +90,8 @@ input {
   color: var(--text);
   font: inherit;
   font-size: 1.1rem;
-  text-transform: uppercase;
 }
-#nickname { text-transform: none; }
+#code { text-transform: uppercase; letter-spacing: .15em; font-weight: 700; }
 
 input:focus,
 button:focus-visible {
@@ -162,7 +155,7 @@ button:active:not(:disabled),
 .answers button.hidden { display: none !important; }
 .answers button.is-selected {
   opacity: 1;
-  box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--text);
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--text);
 }
 .answers button.is-selected:disabled { opacity: 1; }
 
@@ -192,7 +185,11 @@ button:active:not(:disabled),
 .verdict.is-wrong { --verdict: var(--danger); }
 .verdict.is-disrupted { --verdict: var(--warn); }
 .my-place {
-  margin: 0.85rem 0 0;
+  margin: 0.85rem 0 1.2rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: var(--radius-sm);
+  padding: 0.8rem;
   text-align: center;
   font-weight: 700;
 }
@@ -290,22 +287,6 @@ button:active:not(:disabled),
 
 .hidden { display: none !important; }
 
-#wait {
-  text-align: center;
-  padding-top: 1.35rem;
-  padding-bottom: 1.45rem;
-}
-.wait-dot {
-  width: 0.7rem;
-  height: 0.7rem;
-  margin: 0 auto 0.85rem;
-  border-radius: 50%;
-  background: var(--accent);
-  animation: pulse 1.1s ease-in-out infinite;
-}
-#wait p { margin: 0; color: var(--muted); }
-#wait strong { color: var(--text); }
-
 #answer-status {
   margin: 0.75rem 0 0;
   min-height: 1.35rem;
@@ -375,38 +356,20 @@ button:active:not(:disabled),
   color: var(--accent);
   font-weight: 650;
 }
-.ihk-results {
-  margin: 1rem 0 0;
-  padding: 0.75rem 0.85rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--panel-2);
-}
-.ihk-results h3 {
-  margin: 0 0 0.45rem;
-  font-size: 1.05rem;
-  text-align: center;
-}
-.ihk-results ol {
-  margin: 0;
-  padding-left: 1.25rem;
-}
-.ihk-results li {
-  margin: 0.3rem 0;
-}
-
 .powerups {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  margin: 0.65rem 0 0.45rem;
+  margin: 1.15rem 0 0;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
 }
 .powerups button {
   width: auto;
   flex: 0 1 auto;
   margin-top: 0;
-  min-height: 2.6rem;
-  padding: 0.45rem 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.6rem;
   font-size: 0.88rem;
   font-weight: 650;
   background: var(--panel-2);
@@ -419,6 +382,7 @@ button:active:not(:disabled),
   align-items: center;
   gap: 0.4rem;
 }
+.powerups button[hidden] { display: none; }
 .powerups button:disabled { opacity: 0.35; }
 .powerups button .pu-label { line-height: 1.2; }
 .powerups button .count {
@@ -538,10 +502,11 @@ button.secondary {
 
 .audio-mute {
   width: auto;
-  min-width: 6rem;
-  margin-top: 0.75rem;
-  min-height: var(--touch, 2.75rem);
-  font-size: 0.9rem;
+  margin: 0 0 0 auto;
+  padding: 0.6rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+  background: none;
 }
 
 .target-picker {
@@ -662,17 +627,16 @@ button.secondary {
 .brand-row {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  margin: 0 0 0.25rem;
+  gap: 0.4rem;
+  min-height: 4.3rem;
+  border-bottom: 1px solid var(--line);
 }
 
-.brand-row h1 {
-  margin: 0;
-}
+.player .brand-row .theme-toggle { margin-left: 0 !important; }
 
 .brand-mark {
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.25rem;
+  height: 2.25rem;
   object-fit: contain;
   flex-shrink: 0;
   display: block;
@@ -782,4 +746,63 @@ button.secondary {
   color: var(--accent);
   overflow-wrap: anywhere;
   font-weight: 650;
+}
+
+/* Lobby and join card */
+#join, #wait {
+  max-width: 27rem;
+  margin: clamp(1rem, 4vh, 3rem) auto 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 23px;
+}
+#join .arena-art { height: clamp(7rem, 21vh, 12rem); }
+.join-fields { padding: clamp(1.1rem, 5vw, 1.85rem); }
+.join-fields h2 { margin: 0 0 1rem; font-size: 2rem; letter-spacing: -0.04em; }
+.join-fields label { font-weight: 600; }
+.join-fields .hint { margin: 1rem 0 0; text-align: center; }
+#join-error:empty, #answer-status:empty { display: none; }
+#wait { padding: 2.5rem 1rem; text-align: center; }
+#wait-avatar .avatar {
+  font-size: 2.25rem;
+  margin: 0.5rem auto 1rem;
+  box-shadow: 0 0 0 5px var(--panel), 0 0 0 7px var(--accent), 0 0 3rem var(--bg-glow);
+}
+#me { font-size: 1.85rem; overflow-wrap: anywhere; }
+.wait-info { margin: 0; color: var(--muted); }
+#wait-code { letter-spacing: 0.09em; color: var(--text); }
+#wait .hint { margin: 1.75rem 0 0; font-size: 1rem; }
+#wait .hint::before {
+  content: "";
+  display: inline-block;
+  margin-right: 0.5em;
+  width: 0.6em;
+  height: 0.6em;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: pulse 1.1s ease-in-out infinite;
+}
+
+/* Phone controls stay in reading order, including for multi-select and sorting. */
+#question { background: none; border: 0; padding: 0.15rem 0.25rem; }
+#q-text { margin: 1.1rem 0; font-size: clamp(1.38rem, 5.5vw, 1.9rem); }
+#q-text, .ans-text, #q-hint, #question-explanation, .estimate-input { overflow-wrap: anywhere; min-width: 0; }
+#q-timer { font-size: 1.65rem; }
+#q-hint { margin-bottom: 0.85rem; font-size: 0.95rem; }
+.answers { gap: 0.9rem; }
+.answers button.ans-tile { min-height: clamp(4rem, 8.5vh, 5.2rem); border-radius: 16px; }
+.answers .ans-badge { background: color-mix(in srgb, var(--ans-ink) 12%, var(--ans)); }
+
+.typed-answer { grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
+.estimate-input input { min-height: 4.25rem; font: 700 1.45rem var(--font-display); }
+#answer-status.status-ok { text-align: center; padding: .65rem; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+#another-room { margin-top: 1.35rem; }
+@media (max-width: 380px) {
+  .player { padding-inline: 0.7rem; }
+  .board li { padding: .5rem; gap: .35rem; grid-template-columns: 1.25rem minmax(0,1fr) auto auto; }
+  .board .nick { gap: .35rem; }
+  .board .avatar { font-size: .75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel, #wait .hint::before { animation: none; }
 }

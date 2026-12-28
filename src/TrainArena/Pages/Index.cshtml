@@ -116,6 +116,18 @@
         <h3>Live-Rennen</h3>
         <ol id="async-scoreboard-list"></ol>
     </div>
+    <header id="finished" class="hidden">
+        <div>
+            <p class="overline" id="result-mode"></p>
+            <h2 id="result-title"></h2>
+            <p class="muted" id="result-stats"></p>
+        </div>
+        <div class="result-actions">
+            <button id="btn-export-results" type="button" class="secondary hidden">CSV herunterladen</button>
+            <button id="new-round" type="button">Neue Runde</button>
+        </div>
+    </header>
+    <div id="ihk-results" class="ihk-results hidden"></div>
     <div id="podium" class="podium hidden" role="list" aria-label="Siegerpodest"></div>
     <div id="board" class="board hidden">
         <h3>Rangliste</h3>
@@ -124,11 +136,8 @@
         <p id="board-auto-advance" class="hint hidden" aria-live="polite"></p>
     </div>
     <button id="btn-next" type="button" class="hidden">Nächste Frage</button>
-    <button id="new-round" type="button" class="hidden">Neue Runde</button>
-    <p id="finished" class="hidden">Runde beendet. Danke!</p>
-    <button id="btn-export-results" type="button" class="secondary hidden">Ergebnisse als CSV herunterladen</button>
     <section id="review" class="review hidden" aria-label="Fragen-Review">
-        <h3>Fragen-Review</h3>
+        <h3>Fragen im Überblick</h3>
         <div id="review-list"></div>
     </section>
 </section>

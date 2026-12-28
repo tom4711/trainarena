@@ -166,6 +166,8 @@
           btnCreate.disabled = true;
           return;
         }
+        const requested = new URLSearchParams(location.search).get("quiz");
+        if (requested && quizzes.some((q) => q.id === requested)) quizSelect.value = requested;
         quizSelect.disabled = false;
         btnCreate.disabled = false;
         syncRules();

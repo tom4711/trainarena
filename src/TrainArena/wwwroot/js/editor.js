@@ -121,6 +121,27 @@
     refreshCorrectSelect();
   }
 
+  const search = document.getElementById('quiz-search');
+  if (search) {
+    const rows = Array.from(document.querySelectorAll('.quiz-row'), (row) => ({
+      row,
+      terms: Array.from(row.querySelectorAll('.quiz-row-title, .tag-chip'), (el) => el.textContent)
+        .join(' ').toLocaleLowerCase('de'),
+    }));
+    const filter = () => {
+      const term = search.value.trim().toLocaleLowerCase('de');
+      let count = 0;
+      for (const { row, terms } of rows) {
+        row.hidden = !terms.includes(term);
+        if (!row.hidden) count++;
+      }
+      document.getElementById('quiz-count').textContent = String(count);
+      document.getElementById('no-quizzes').hidden = count !== 0;
+    };
+    search.addEventListener('input', filter);
+    filter();
+  }
+
   document.querySelectorAll('[data-confirm]').forEach(function (form) {
     form.addEventListener('submit', function (event) {
       if (!window.confirm(form.dataset.confirm)) {

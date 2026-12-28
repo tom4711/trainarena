@@ -201,7 +201,7 @@
 
     function syncUi() {
       muteBtn.setAttribute("aria-pressed", audio.muted ? "true" : "false");
-      muteBtn.textContent = audio.muted ? "SFX aus" : "SFX an";
+      muteBtn.textContent = audio.muted ? "Ton aus" : "Ton an";
     }
 
     muteBtn.addEventListener("click", () => {

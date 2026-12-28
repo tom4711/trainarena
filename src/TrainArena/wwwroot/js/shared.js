@@ -243,28 +243,26 @@
   }
 
   /** IHK grading table at the end of an exam; hides the box without results. */
-  function renderIhkResults(box, results) {
+  function renderIhkResults(box, results, me = "") {
     if (!box) return;
-    if (!results || !results.length) {
-      box.classList.add("hidden");
-      box.innerHTML = "";
-      return;
-    }
-    box.classList.remove("hidden");
-    box.innerHTML =
-      "<h3>IHK-Ergebnis</h3><ol>" +
-      results
-        .map(
-          (r) =>
-            `<li><strong></strong> — ${r.points}/100 · Note ${r.grade} · ${
-              r.passed ? "bestanden" : "nicht bestanden"
-            }</li>`,
-        )
-        .join("") +
-      "</ol>";
-    [...box.querySelectorAll("li strong")].forEach((el, i) => {
-      el.textContent = results[i].nickname;
+    box.replaceChildren();
+    box.classList.toggle("hidden", !results?.length);
+    if (!results?.length) return;
+    const heading = document.createElement("h3");
+    heading.textContent = "IHK-Ergebnis";
+    const list = document.createElement("ol");
+    results.forEach((r) => {
+      const row = document.createElement("li");
+      row.classList.toggle("is-me", isSameNickname(r.nickname, me));
+      row.innerHTML = '<strong></strong><span class="grade"></span><span class="outcome"></span>';
+      row.querySelector("strong").textContent = r.nickname;
+      row.querySelector(".grade").textContent = `${r.points}/100 · Note ${r.grade}`;
+      const outcome = row.querySelector(".outcome");
+      outcome.classList.toggle("passed", r.passed);
+      outcome.textContent = r.passed ? "Bestanden" : "Nicht bestanden";
+      list.append(row);
     });
+    box.append(heading, list);
   }
 
   /** "Automatisch in Ns" countdown until the next question. */

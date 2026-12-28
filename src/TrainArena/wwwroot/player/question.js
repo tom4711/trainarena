@@ -213,6 +213,7 @@
     /** Render a new question; the caller has already reset the page state for it. */
     function show(msg) {
       panel.classList.remove("hidden");
+      window.scrollTo(0, 0);
       qProgress.textContent = `Frage ${(msg.index ?? 0) + 1} von ${msg.totalQuestions ?? "?"}`;
       shared.renderRichText($("q-text"), msg.text);
       const qImage = $("q-image");

@@ -69,3 +69,16 @@ test("deleting a quiz asks first", async ({ page }) => {
   await row.locator('button:has-text("Löschen")').click();
   await expect(row).toHaveCount(0);
 });
+
+test("Quizsammlung: Suchen und Runde vorbereiten", async ({ page }) => {
+  await page.goto("/Editor");
+  const search = page.locator("#quiz-search");
+  await search.fill("gibt-es-nicht-458645");
+  await expect(page.locator("#no-quizzes")).toBeVisible();
+  await search.fill("AUSBILDUNG");
+  await expect(page.locator("#no-quizzes")).toBeHidden();
+  const row = page.locator(".quiz-row", { hasText: "Ausbildung Basics" });
+  await row.locator(".prepare-quiz").click();
+  await expect(page.locator("#summary-title")).toHaveText("Ausbildung Basics");
+  await expect(page.locator("#btn-create")).toBeEnabled();
+});

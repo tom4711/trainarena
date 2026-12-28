@@ -113,6 +113,10 @@ test("normale Runde: Neuladen, Rangliste und CSV-Export", async ({ newPage }) =>
   await expect(ada.locator("#done")).toBeVisible();
   await expect(bob.locator("#my-place")).toHaveText("Dein Platz: 2 von 2");
   await expect(host.locator("#review-list > *")).toHaveCount(QUESTION_COUNT);
+  const firstReview = host.locator("#review-list details").first();
+  await expect(firstReview.locator(".review-rate")).toHaveText("50 % richtig");
+  await firstReview.locator("summary").click();
+  await expect(firstReview.locator(".review-options")).toBeVisible();
 
   const downloading = host.waitForEvent("download");
   await host.click("#btn-export-results");
@@ -239,6 +243,7 @@ test("Schätzen: Vorschau, mobile Eingabe, Auflösung und Review", async ({ newP
   await player.setViewportSize({ width: 390, height: 844 });
   await join(player, code, "Mia");
   await host.click("#btn-start");
+  await expect(player.locator('[data-powerup="fifty_fifty"]')).toBeHidden();
   await player.fill(".estimate-input input", "42,4");
   await expect(player.locator(".estimate-input span")).toHaveText("km");
   await expect(host.locator("#live")).not.toContainText(/42[.,]195/);
@@ -249,6 +254,11 @@ test("Schätzen: Vorschau, mobile Eingabe, Auflösung und Review", async ({ newP
   await host.click("#btn-next");
   await expect(host.locator("#review-list")).toContainText("100 % richtig");
   await expect(host.locator("#review-list")).toContainText("42,4 km");
+  await expect(host.locator(".estimate-review")).toBeVisible();
+  await expect(player.locator("#my-place")).toContainText("1 von 1");
+  await player.click("#another-room");
+  await expect(player.locator("#code")).toHaveValue("");
+  await expect(player.locator("#nickname")).toHaveValue("Mia");
   await host.click("#new-round");
   await expect(host.locator("#btn-create")).toBeEnabled();
 });

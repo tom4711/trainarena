@@ -22,6 +22,10 @@
             {
                 <a class="open-editor" href="/Editor">Quiz-Editor</a>
             }
+            else if (ViewData["MainClass"] as string == "catalog")
+            {
+                <a class="open-host" href="/">Neue Runde</a>
+            }
             @if (ViewData["HideThemeToggle"] is not true)
             {
                 <button type="button" class="theme-toggle" data-theme-toggle aria-label="Design wechseln" aria-pressed="false">

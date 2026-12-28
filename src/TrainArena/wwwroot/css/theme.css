@@ -433,3 +433,89 @@ pre.q-code[class*="language-"] {
   white-space: nowrap;
   border: 0;
 }
+
+/* Arena stage shared by the host, quiz collection and join screen. */
+.arena-art {
+  height: clamp(150px, 22vh, 216px);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at center bottom, #2385ff 0%, transparent 55%),
+    linear-gradient(123deg, #091a40, #082459 48%, #051630);
+  display: grid;
+  place-items: center;
+}
+.arena-art:before,
+.arena-art:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.arena-art:before {
+  background:
+    repeating-conic-gradient(from 6deg at 50% 95%, #68d7ff21 0deg 1deg, transparent 1deg 13deg),
+    linear-gradient(
+      122deg,
+      transparent 16%,
+      #65eaff38 16%,
+      transparent 25%,
+      #78ecff22 25%,
+      transparent 27%,
+      transparent 70%,
+      #60dbff36 70%,
+      transparent 81%
+    );
+  mask-image: linear-gradient(black, transparent 97%);
+}
+.arena-art:after {
+  background: radial-gradient(#85e6ff99 1px, transparent 1.4px) 50% 50% / 11px 11px;
+  mask-image: linear-gradient(transparent 35%, black 98%);
+  transform: perspective(220px) rotateX(38deg) scale(1.5);
+}
+.arena-art img {
+  height: 88%;
+  position: absolute;
+  top: 0;
+  filter: drop-shadow(0 10px 10px #021440ad) drop-shadow(0 0 22px #00d9ff77);
+}
+.arena-art span {
+  position: absolute;
+  width: 72%;
+  height: 22%;
+  bottom: 3%;
+  border: 2px solid #61f3ff;
+  border-radius: 100%;
+  box-shadow:
+    0 0 13px #57d9ff,
+    inset 0 0 16px #2aaaff,
+    0 0 0 8px #229dff5e,
+    0 0 0 9px #57e8ff99,
+    0 0 0 25px #0f39a299,
+    0 0 0 27px #398bff,
+    0 0 0 44px #071451b0,
+    0 0 0 46px #3a91ff;
+  transform: translateY(17%);
+  background: radial-gradient(#8bfbff, #1367f8 39%, #0d2570 75%);
+}
+
+/* Shared exam grades, separate from game rankings. */
+.ihk-results { margin-top:1.3rem; }
+.ihk-results h3 { margin:0 0 .65rem; }
+.ihk-results ol { margin:0; padding:0; list-style:none; }
+.ihk-results ol li {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:.25rem .7rem;
+  margin-top:.5rem;
+  padding:.75rem;
+  background:var(--panel-2);
+  border:1px solid var(--line);
+  border-radius:var(--radius-sm);
+  overflow-wrap:anywhere;
+}
+.ihk-results .grade { grid-area:2/1/3/-1; font-variant-numeric:tabular-nums; }
+.ihk-results .outcome { color:var(--danger); font-size:.9rem; font-weight:650; }
+.ihk-results .passed { color:var(--ok); }
+.ihk-results .is-me { border-color:var(--accent); }

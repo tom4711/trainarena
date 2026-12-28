@@ -217,70 +217,6 @@
   position: sticky;
   top: 1rem;
 }
-.arena-art {
-  height: clamp(150px, 22vh, 216px);
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse at center bottom, #2385ff 0%, transparent 55%),
-    linear-gradient(123deg, #091a40, #082459 48%, #051630);
-  display: grid;
-  place-items: center;
-}
-.arena-art:before,
-.arena-art:after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-}
-.arena-art:before {
-  background:
-    repeating-conic-gradient(from 6deg at 50% 95%, #68d7ff21 0deg 1deg, transparent 1deg 13deg),
-    linear-gradient(
-      122deg,
-      transparent 16%,
-      #65eaff38 16%,
-      transparent 25%,
-      #78ecff22 25%,
-      transparent 27%,
-      transparent 70%,
-      #60dbff36 70%,
-      transparent 81%
-    );
-  mask-image: linear-gradient(black, transparent 97%);
-}
-.arena-art:after {
-  background: radial-gradient(#85e6ff99 1px, transparent 1.4px) 50% 50% / 11px 11px;
-  mask-image: linear-gradient(transparent 35%, black 98%);
-  transform: perspective(220px) rotateX(38deg) scale(1.5);
-}
-.arena-art img {
-  height: 88%;
-  position: absolute;
-  top: 0;
-  filter: drop-shadow(0 10px 10px #021440ad) drop-shadow(0 0 22px #00d9ff77);
-}
-.arena-art span {
-  position: absolute;
-  width: 72%;
-  height: 22%;
-  bottom: 3%;
-  border: 2px solid #61f3ff;
-  border-radius: 100%;
-  box-shadow:
-    0 0 13px #57d9ff,
-    inset 0 0 16px #2aaaff,
-    0 0 0 8px #229dff5e,
-    0 0 0 9px #57e8ff99,
-    0 0 0 25px #0f39a299,
-    0 0 0 27px #398bff,
-    0 0 0 44px #071451b0,
-    0 0 0 46px #3a91ff;
-  transform: translateY(17%);
-  background: radial-gradient(#8bfbff, #1367f8 39%, #0d2570 75%);
-}
 .summary-body,
 .roster {
   padding: clamp(20px, 2.4vw, 32px);
@@ -407,10 +343,6 @@
   margin-top: auto;
   font-size: 1.15rem;
 }
-#new-round {
-  width: 100%;
-  margin-block: 1rem;
-}
 #live .typed-placeholder {
   background: var(--accent-soft);
   color: var(--accent);
@@ -490,4 +422,95 @@
       border-color 0.15s,
       background 0.15s;
   }
+}
+
+/* Finale. The podium and rankings remain siblings so the winner stays hidden until the reveal. */
+#live.is-finale {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.4rem;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+#live.is-finale .live-meta { display: none; }
+#finished {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1.4rem;
+}
+#result-title { font-size: clamp(1.7rem, 3.2vw, 2.6rem); letter-spacing: -.04em; margin: 0; overflow-wrap: anywhere; }
+#result-stats { margin: .35rem 0 0; }
+.result-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.is-finale :is(#board, #podium, #ihk-results, .review-item) {
+  min-width: 0;
+  margin: 0;
+  padding: 1.25rem;
+  background-color: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+}
+.is-finale #podium {
+  padding: 4rem 1rem 0;
+  background-image: radial-gradient(ellipse at bottom, var(--bg-glow), transparent 80%);
+}
+.is-finale h3 {
+  font: 700 1.35rem var(--font-display);
+  letter-spacing: -.02em;
+  color: var(--text);
+  text-transform: none;
+  margin: 0 0 .9rem;
+}
+.is-finale #board-list { margin: 0; }
+.is-finale #board-list li { grid-template-columns: 1.5rem minmax(0,1fr) auto; }
+.is-finale #board-list .gain { display:none; }
+#review-list { display:grid; grid-template-columns:minmax(0,1fr); gap:.7rem; }
+#review-list .review-item { padding:0; overflow-wrap:anywhere; }
+.review-item summary {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto auto;
+  align-items:center;
+  gap:1rem;
+  padding:1.05rem 1.2rem;
+  list-style:none;
+  cursor:pointer;
+  border-radius:var(--radius);
+}
+.review-item summary::-webkit-details-marker { display:none; }
+.review-item summary:hover { background:var(--accent-soft); }
+.review-item summary::after {
+  content:"";
+  width:.5rem;
+  height:.5rem;
+  border:solid var(--muted);
+  border-width:0 2px 2px 0;
+  transform:rotate(45deg);
+}
+.review-item[open] summary::after { transform:rotate(225deg); }
+.review-num { display:grid; place-items:center; width:2.2rem; height:2.2rem; background:var(--panel-2); color:var(--accent); border-radius:10px; font-weight:700; }
+.review-question { min-width:0; }
+.review-meta { display:block; font-size:.86rem; margin-top:.3rem; }
+.review-rate { min-width:9rem; font-size:.9rem; font-weight:650; font-variant-numeric:tabular-nums; --bar:var(--ok); }
+.review-rate.unscored { --bar:var(--accent); }
+.review-rate::after { content:""; display:block; height:6px; margin-top:.45rem; border-radius:6px; background:linear-gradient(to right, var(--bar) var(--rate,0%), var(--panel-border) var(--rate,0%)); }
+.review-body { padding:0 1.2rem 1rem; }
+.review-body .opt-text { overflow-wrap:anywhere; }
+.estimate-review { background:var(--accent-soft); color:var(--accent); padding:1rem; font-weight:650; border-radius:var(--radius-sm); margin:0; }
+@media (min-width: 900px) {
+  #live.is-finale:has(:is(#podium,#ihk-results):not(.hidden)) { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); }
+  .is-finale :is(#review,#finished) { grid-column:1/-1; }
+  .is-finale #board { max-height:max(24rem,54vh); overflow:auto; }
+}
+@media (max-width: 640px) {
+  .result-actions { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); width:100%; }
+  .result-actions button { padding:.6rem; font-size:.85rem; }
+  .review-item summary { grid-template-columns:auto minmax(0,1fr) auto; gap:.7rem; padding:.9rem; }
+  .review-rate { grid-column:2; min-width:0; }
+  .review-item summary::after { grid-area:1/3; }
+  .review-body { padding:0 .9rem .9rem; }
 }
