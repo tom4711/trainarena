@@ -32,7 +32,7 @@
             <li class="quiz-row">
                 <div class="quiz-row-main">
                     <a class="quiz-row-title" asp-page="Edit" asp-route-id="@quiz.Id">@quiz.Title</a>
-                    <span class="muted quiz-row-meta">@quiz.QuestionCount Fragen</span>
+                    <span class="muted quiz-row-meta">@quiz.QuestionCount @(quiz.QuestionCount == 1 ? "Frage" : "Fragen")</span>
                     @if (quiz.Tags.Count > 0)
                     {
                         <div class="tag-row">

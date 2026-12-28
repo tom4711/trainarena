@@ -76,6 +76,6 @@ public sealed class QuestionFormModel
         Text, DisplayKind, Options, CorrectIndex, TimeLimitSeconds, Explanation, Tags, Points, CorrectIndexes, IgnoreCase,
         EstimateTarget, EstimateTolerance, EstimateUnit);
 
-    private static string? FormatEstimate(double? value) =>
-        value is { } n ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+    public static string? FormatEstimate(double? value) =>
+        value is { } n ? n.ToString(System.Globalization.CultureInfo.GetCultureInfo("de-DE")) : null;
 }

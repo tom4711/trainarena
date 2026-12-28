@@ -18,6 +18,10 @@
         <div class="brand-row">
             <img class="brand-mark" src="/assets/brand/logo-icon.png?v=20261008" width="64" height="64" alt="TrainArena" />
             <h1>@ViewData["Heading"]</h1>
+            @if (ViewData["MainClass"] as string == "arena")
+            {
+                <a class="open-editor" href="/Editor">Quiz-Editor</a>
+            }
             @if (ViewData["HideThemeToggle"] is not true)
             {
                 <button type="button" class="theme-toggle" data-theme-toggle aria-label="Design wechseln" aria-pressed="false">

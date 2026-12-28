@@ -38,16 +38,16 @@
   --space: 1rem;
 
   /* Arena Night (dark) */
-  --bg: #070b1a;
+  --bg: #080f20;
   --bg-deep: #050816;
   --bg-glow: rgba(47, 107, 255, 0.22);
-  --panel: #0f1730;
-  --panel-2: #16203f;
-  --panel-border: #26345f;
-  --line: #1c2748;
+  --panel: #10192e;
+  --panel-2: #18243f;
+  --panel-border: #2a3956;
+  --line: #22304b;
   --text: #eef2ff;
-  --muted: #9aa6c8;
-  --accent: #5ee7f2;
+  --muted: #a3b2cc;
+  --accent: #5de7f5;
   --accent-ink: #06121f;
   --accent-soft: rgba(94, 231, 242, 0.12);
   --brand-from: #2f6bff;
@@ -82,7 +82,7 @@
   --code-keyword: #c4b5fd;
   --code-string: #86efac;
   --code-number: #fdba74;
-  --code-function: #5ee7f2;
+  --code-function: #5de7f5;
   --code-comment: #7c89ad;
   --code-class: #fcd34d;
 }
@@ -284,7 +284,44 @@ h1, h2, .q-text, .fx-title, .code, .timer {
   animation: podium-name-in 400ms ease-out 2300ms backwards;
 }
 
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2em;
+  height: 2em;
+  border-radius: 50%;
+  font: 700 1em var(--font-display);
+  color: var(--ans-ink);
+  background: var(--ans);
+}
+.board .nick {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  min-width: 0;
+}
+.board .nick .avatar { font-size: 0.82em; }
+.podium-place .avatar {
+  position: relative;
+  margin-bottom: 0.55em;
+  font-size: clamp(1.25rem, 3.2vw, 2rem);
+  border: 0.1em solid var(--panel);
+  outline: 0.1em solid var(--medal);
+  box-shadow: 0 0 1.3em color-mix(in srgb, var(--medal) 35%, transparent);
+}
+.podium-place.is-place-1 .avatar::before {
+  content: "";
+  position: absolute;
+  width: 1.12em;
+  height: 0.7em;
+  bottom: calc(100% + 0.36em);
+  background: var(--medal);
+  clip-path: polygon(0 10%, 28% 45%, 50% 0, 72% 45%, 100% 10%, 88% 100%, 12% 100%);
+}
 .podium {
+  padding-top: 2.5rem;
+  background: radial-gradient(ellipse at bottom, var(--bg-glow), transparent 70%);
   margin: 1.25rem 0 1.5rem;
   display: flex;
   justify-content: center;
@@ -327,7 +364,7 @@ h1, h2, .q-text, .fx-title, .code, .timer {
   justify-content: center;
   padding-top: 0.6rem;
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  background: var(--medal);
+  background: linear-gradient(var(--medal), color-mix(in srgb, var(--medal) 72%, var(--panel)));
   color: var(--medal-ink);
   font-family: var(--font-display);
   font-size: 2rem;
@@ -336,6 +373,7 @@ h1, h2, .q-text, .fx-title, .code, .timer {
   transform-origin: bottom;
   animation: podium-rise 600ms cubic-bezier(0.2, 0.9, 0.3, 1.1) var(--rise-delay) backwards;
 }
+.podium-place .avatar,
 .podium-name,
 .podium-score {
   animation: podium-name-in 300ms ease-out calc(var(--rise-delay) + 450ms) backwards;
@@ -348,6 +386,7 @@ h1, h2, .q-text, .fx-title, .code, .timer {
 }
 @media (prefers-reduced-motion: reduce) {
   .ans-tile.is-correct,
+  .podium-place .avatar,
   .podium-step,
   .podium-name,
   .podium-score,

@@ -2,6 +2,7 @@
   const STORAGE_ROOM = "trainarena.host.room";
   // Proves host ownership on rejoin; the room code alone is visible to everyone.
   const STORAGE_TOKEN = "trainarena.host.token";
+  const STORAGE_START_LABEL = "trainarena.host.startLabel";
   const STORAGE_QUIZ = "trainarena.host.quiz";
   /** Drawn large and scaled down by CSS, so it stays sharp on the beamer. */
   const QR_PIXELS = 720;
@@ -9,7 +10,6 @@
   /** Host lobby (#75): status line, room code with join link and QR, player list, start button. */
   function createLobby({ $ }) {
     const setupPanel = $("setup");
-    const lobbyStatus = $("lobby-status");
     const roomQuizEl = $("room-quiz");
     const roomCodeEl = $("room-code");
     const qrWrap = $("qr-wrap");
@@ -19,6 +19,7 @@
     const btnStart = $("btn-start");
 
     function setStatus(text, kind) {
+      const lobbyStatus = setupPanel.classList.contains("is-lobby") ? $("lobby-status") : $("setup-status");
       lobbyStatus.textContent = text;
       lobbyStatus.classList.remove("is-loading", "is-error", "is-ok");
       if (kind) lobbyStatus.classList.add(kind);
@@ -36,17 +37,21 @@
       sessionStorage.removeItem(STORAGE_ROOM);
       sessionStorage.removeItem(STORAGE_TOKEN);
       sessionStorage.removeItem(STORAGE_QUIZ);
+      sessionStorage.removeItem(STORAGE_START_LABEL);
     }
 
     /** The quiz of a new room; after a reload the form no longer knows it. */
-    function rememberQuiz(title) {
+    function rememberQuiz(title, startLabel) {
+      sessionStorage.setItem(STORAGE_START_LABEL, startLabel);
       sessionStorage.setItem(STORAGE_QUIZ, title);
     }
 
     /** The room is open: its settings are fixed, so the panel only shows how to join. */
     function showRoom(code, hostToken) {
       setupPanel.classList.add("is-lobby");
+      window.scrollTo(0, 0);
       const quiz = sessionStorage.getItem(STORAGE_QUIZ) || "";
+      btnStart.textContent = sessionStorage.getItem(STORAGE_START_LABEL) || "Quiz starten";
       roomQuizEl.textContent = quiz;
       roomQuizEl.classList.toggle("hidden", !quiz);
       sessionStorage.setItem(STORAGE_ROOM, code);
@@ -64,9 +69,9 @@
       if (ctx) {
         ctx.clearRect(0, 0, qrCanvas.width, qrCanvas.height);
       }
-      QRCode.toCanvas(qrCanvas, url, { width: QR_PIXELS, margin: 1 }, (err) => {
+      QRCode.toCanvas(qrCanvas, url, { width: QR_PIXELS, margin: 4 }, (err) => {
         if (err) console.error(err);
-        // The library pins the pixel size as inline style; host.css decides the size on screen.
+        // The library pins the pixel size as inline style; arena.css decides the size on screen.
         qrCanvas.removeAttribute("style");
       });
     }
@@ -75,7 +80,9 @@
       playerList.innerHTML = "";
       (msg.players || []).forEach((p) => {
         const li = document.createElement("li");
-        li.textContent = p.nickname + (p.isConnected === false ? " (getrennt)" : "");
+        const name = document.createElement("span");
+        name.textContent = p.nickname + (p.isConnected === false ? " (getrennt)" : "");
+        li.append(window.TrainArenaShared.avatar(p.nickname), name);
         if (p.isConnected === false) li.classList.add("offline");
         playerList.appendChild(li);
       });

@@ -1,0 +1,193 @@
+/* One selected question, with a persistent preview on wide screens. */
+.editor summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.quiz-tools summary {
+  font: 700 1.3rem var(--font-display);
+}
+.quiz-tools summary span {
+  font: 500 0.9rem var(--font);
+  color: var(--accent);
+  display: inline-block;
+  margin-left: 1rem;
+}
+.workbench,
+.editor .q-form {
+  display: grid;
+  align-items: start;
+  gap: 1.2rem;
+}
+.workbench {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 1.2rem 0;
+}
+.workbench .panel,
+.workbench .q-form,
+#compose {
+  margin: 0;
+  min-width: 0;
+}
+#compose {
+  border: 0;
+  background: none;
+  padding: 0;
+  scroll-margin-top: 1rem;
+}
+.editor .question-list {
+  padding: 1rem;
+  max-height: 42vh;
+  overflow: auto;
+}
+.add-link {
+  display: block;
+  text-align: center;
+  padding: 0.7rem;
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  text-decoration: none;
+  margin: 0.8rem 0;
+}
+.editor .q-card.active {
+  border-color: var(--accent);
+}
+.editor .q-card-preview.q-text {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.question-list details {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.question-list summary {
+  color: var(--muted);
+  padding: 0.5rem 0;
+}
+.editor .q-card-actions {
+  gap: 0.4rem;
+  margin: 0;
+  justify-content: space-between;
+}
+.editor .q-card-actions :is(a, button) {
+  padding: 0.45rem;
+  font-size: 0.81rem;
+}
+.editor .q-form-meta {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.editor .q-form-meta label,
+.editor .q-estimate label {
+  margin: 0;
+  min-width: 0;
+}
+.editor .q-form input,
+.editor .q-form select {
+  min-width: 0;
+  max-width: 100%;
+}
+.editor .q-form textarea {
+  line-height: 1.45;
+}
+.editor .q-form-extra {
+  grid-template-columns: minmax(0, 1fr);
+}
+.editor .q-form-extra > div {
+  min-width: 0;
+}
+.editor .q-estimate {
+  gap: 0.6rem;
+}
+.q-estimate p {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.editor .question-preview-panel {
+  min-width: 0;
+  border-radius: 26px;
+  background: var(--input-bg);
+  padding: 1.15rem;
+  overflow-wrap: anywhere;
+  box-shadow: inset 0 0 0 4px var(--panel);
+}
+.editor .question-preview-label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 1.4rem;
+}
+.js-preview-time {
+  font-weight: 700;
+  color: var(--accent);
+  text-transform: none;
+}
+.js-preview-image {
+  max-width: 100%;
+  max-height: 12rem;
+  border-radius: 0.5rem;
+  margin-top: 0.85rem;
+}
+.js-preview-answers {
+  display: grid;
+  gap: 0.65rem;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 1.5rem;
+}
+.js-preview-answers > div {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3.5rem;
+  border-radius: var(--radius-sm);
+  font-weight: 650;
+  padding: 0.6rem;
+}
+.preview-input {
+  justify-content: space-between;
+  background: var(--panel-2);
+  color: var(--muted);
+}
+.preview-input span {
+  color: var(--accent);
+}
+.preview-submit {
+  justify-content: center;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+@media (min-width: 600px) {
+  .editor .q-form-meta,
+  .editor .q-estimate {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 900px) {
+  .workbench {
+    grid-template-columns: minmax(17rem, 23%) minmax(0, 1fr);
+  }
+  .editor .question-list,
+  .editor .question-preview-panel {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow: auto;
+  }
+}
+@media (min-width: 1200px) {
+  .editor .q-form {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 31%);
+  }
+  .editor .question-preview-panel {
+    min-height: min(28rem, 90vh);
+  }
+}
+@media (max-width: 599px) {
+  .editor .panel {
+    padding: 0.9rem;
+  }
+  .editor .q-form {
+    gap: 0.85rem;
+  }
+}

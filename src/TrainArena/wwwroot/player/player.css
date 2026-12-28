@@ -757,3 +757,29 @@ button.secondary {
   background: var(--accent);
   color: var(--accent-ink);
 }
+
+.estimate-input {
+  display: flex;
+  align-items: center;
+  background: var(--panel-2);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+}
+.estimate-input:focus-within { border-color: var(--accent); }
+.estimate-input input {
+  margin-top: 0;
+  text-transform: none;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+.estimate-input span {
+  flex: none;
+  max-width: 45%;
+  padding: 0.6rem 0.9rem;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}

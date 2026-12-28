@@ -1,7 +1,9 @@
 @page "{id:guid}"
+@using TrainArena.Pages.Editor
 @model TrainArena.Pages.Editor.EditModel
 @{
     var quiz = Model.Quiz!;
+    var current = quiz.Questions.FirstOrDefault(q => q.Id == Model.EditingQuestionId);
     ViewData["Title"] = $"Quiz bearbeiten — {quiz.Title}";
     ViewData["Heading"] = "Quiz bearbeiten";
     ViewData["MainClass"] = "editor";
@@ -17,7 +19,8 @@
     <p class="flash flash-ok" role="status">@Model.InfoMessage</p>
 }
 
-<section class="panel">
+<details class="panel quiz-tools">
+    <summary>@quiz.Title <span>Titel ändern · Import CSV / JSON</span></summary>
     <form method="post" asp-page-handler="SaveTitle" class="title-form">
         <input type="hidden" name="id" value="@quiz.Id" />
         <label>Titel
@@ -25,9 +28,6 @@
         </label>
         <button type="submit">Titel speichern</button>
     </form>
-</section>
-
-<section class="panel">
     <h2>Import CSV / JSON</h2>
     <p class="muted">TrainArena-CSV, Kahoot-CSV oder JSON-Quiz-Pack. Ungültige Einträge werden übersprungen. JSON kann Fragetypen, Code-Fences und eingebettete Bilder (Base64) enthalten — siehe <code>docs/quizzes/</code>.</p>
     <form method="post" asp-page-handler="Import" enctype="multipart/form-data" class="import-zone">
@@ -37,47 +37,42 @@
         </label>
         <button type="submit">Importieren</button>
     </form>
-</section>
+</details>
 
-<section class="panel">
+<div class="workbench">
+<section class="panel question-list">
     <h2>Fragen (@quiz.Questions.Count)</h2>
     @if (quiz.Questions.Count == 0)
     {
-        <p class="muted editor-empty">Noch keine Fragen — Import nutzen oder unten anlegen.</p>
+        <p class="muted editor-empty">Hier erscheinen deine gespeicherten Fragen.</p>
     }
-    <div class="questions-grid">
+    <a class="add-link" asp-page="/Editor/Edit" asp-route-id="@quiz.Id" asp-fragment="compose">+ Frage hinzufügen</a>
     @foreach (var q in quiz.Questions.OrderBy(x => x.SortOrder))
     {
         var filled = QuizRules.GetFilledOptions(q);
-        var isEditing = Model.EditingQuestionId == q.Id;
         var qTags = QuestionTags.Parse(q.Tags);
-        <div class="q-card@(isEditing ? " is-editing" : "")">
-            @if (isEditing)
+        var type = QuestionTypes.For(q.DisplayKind);
+        // Every item belongs to the ordering solution.
+        var cardCorrect = q.DisplayKind == QuestionDisplayKind.Ordering ? [] : QuizRules.CorrectOptions(q);
+        <div class="q-card@(current?.Id == q.Id ? " active" : "")">
+            <div class="q-card-head">
+                <span class="q-card-num">@(q.SortOrder + 1).</span>
+                <textarea id="q-preview-src-@q.Id" class="js-q-source" hidden readonly>@q.Text</textarea>
+                <div class="q-text q-card-preview" data-q-preview-for="q-preview-src-@q.Id"></div>
+            </div>
+            @if (type.CardLabel is not null)
             {
-                <partial name="_QuestionForm" model="Model.FormFor(q)" />
+                <span class="badge-tf">@type.CardLabel@(type.HasIgnoreCase ? (q.IgnoreCase ? " · Groß/Klein egal" : " · exakt") : "")</span>
             }
-            else
-            {
-                <div class="q-card-head">
-                    <span class="q-card-num">@(q.SortOrder + 1).</span>
-                    <textarea id="q-preview-src-@q.Id" class="js-q-source" hidden readonly>@q.Text</textarea>
-                    <div class="q-text q-card-preview" data-q-preview-for="q-preview-src-@q.Id"></div>
-                </div>
-                var type = QuestionTypes.For(q.DisplayKind);
-                @if (type.CardLabel is not null)
-                {
-                    <span class="badge-tf">@type.CardLabel@(type.HasIgnoreCase ? (q.IgnoreCase ? " · Groß/Klein egal" : " · exakt") : "")</span>
-                }
-                // Ordering: every line belongs to the solution, so none is highlighted.
-                var cardCorrect = q.DisplayKind == QuestionDisplayKind.Ordering ? [] : QuizRules.CorrectOptions(q);
-                var estimateType = q.DisplayKind == QuestionDisplayKind.Estimate;
+            <details>
+                <summary>Details</summary>
                 @if (!string.IsNullOrEmpty(q.ImagePath))
                 {
                     <img class="q-thumb" src="@q.ImagePath" alt="" />
                 }
-                @if (estimateType)
+                @if (q.DisplayKind == QuestionDisplayKind.Estimate)
                 {
-                    <p class="q-estimate-card">Zielwert: <strong>@q.EstimateTarget</strong> ± @q.EstimateTolerance@(string.IsNullOrWhiteSpace(q.EstimateUnit) ? "" : $" {q.EstimateUnit}")</p>
+                    <p class="q-estimate-card">Zielwert: <strong>@QuestionFormModel.FormatEstimate(q.EstimateTarget)</strong> ± @QuestionFormModel.FormatEstimate(q.EstimateTolerance)@(string.IsNullOrWhiteSpace(q.EstimateUnit) ? "" : $" {q.EstimateUnit}")</p>
                 }
                 else
                 {
@@ -102,28 +97,27 @@
                     <p class="explanation"><strong>Erklärung:</strong> @q.Explanation</p>
                 }
                 <p class="muted">Zeit: @q.TimeLimitSeconds s@(q.Points > 0 ? $" · IHK-Gewicht: {q.Points}" : "")</p>
-                <div class="q-card-actions">
-                    <a class="secondary" asp-page="/Editor/Edit" asp-route-id="@quiz.Id" asp-route-edit="@q.Id">Bearbeiten</a>
-                    <form method="post" asp-page-handler="DeleteQuestion">
-                        <input type="hidden" name="id" value="@quiz.Id" />
-                        <input type="hidden" name="questionId" value="@q.Id" />
-                        <button type="submit" class="danger">Frage löschen</button>
-                    </form>
-                </div>
-            }
+            </details>
+            <div class="q-card-actions">
+                <a class="secondary" asp-page="/Editor/Edit" asp-route-id="@quiz.Id" asp-route-edit="@q.Id" asp-fragment="compose">Bearbeiten</a>
+                <form method="post" asp-page-handler="DeleteQuestion" data-confirm="Frage löschen?">
+                    <input type="hidden" name="id" value="@quiz.Id" />
+                    <input type="hidden" name="questionId" value="@q.Id" />
+                    <button type="submit" class="danger">Frage löschen</button>
+                </form>
+            </div>
         </div>
     }
-    </div>
 </section>
-
-<section class="panel">
-    <h2>Frage hinzufügen</h2>
-    <partial name="_QuestionForm" model="Model.NewQuestion" />
+<section id="compose" class="@(current is null ? "new-question" : "q-card is-editing")">
+    <partial name="_QuestionForm" model="@(current is null ? Model.NewQuestion : Model.FormFor(current))" />
 </section>
+</div>
 
 <p class="app-version" aria-label="App-Version">v@(AppVersion.Display)</p>
 
 @section Styles {
+    <link rel="stylesheet" href="/css/editor.css" />
     <link rel="stylesheet" href="/lib/prism/prism-tomorrow.min.css" />
 }
 
@@ -131,6 +125,7 @@
     <script src="/lib/prism/prism.min.js"></script>
     <script src="/lib/prism/prism-csharp.min.js"></script>
     <script src="/js/question-format.js"></script>
+    <script src="/js/shared.js"></script>
     <script src="/js/editor-preview.js"></script>
     <script src="/js/editor.js"></script>
 }

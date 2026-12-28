@@ -178,7 +178,8 @@
       } else if (kind === "estimate") {
         field.type = "text";
         field.inputMode = "decimal";
-        field.placeholder = estimateUnit ? `Zahl in ${estimateUnit}` : "Zahl eintippen, Komma erlaubt";
+        field.placeholder = "Deine Schätzung";
+        if (estimateUnit) field.setAttribute("aria-label", `Deine Schätzung in ${estimateUnit}`);
         field.setAttribute("enterkeyhint", "send");
       } else {
         field.type = "text";
@@ -188,7 +189,19 @@
       const send = document.createElement("button");
       send.type = "submit";
       send.textContent = "Abgeben";
-      form.append(field, send);
+      if (kind === "estimate") {
+        const row = document.createElement("div");
+        row.className = "estimate-input";
+        row.appendChild(field);
+        if (estimateUnit) {
+          const unit = document.createElement("span");
+          unit.textContent = estimateUnit;
+          row.appendChild(unit);
+        }
+        form.append(row, send);
+      } else {
+        form.append(field, send);
+      }
       form.addEventListener("submit", (ev) => {
         ev.preventDefault();
         submitTyped();

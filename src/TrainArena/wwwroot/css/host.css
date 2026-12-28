@@ -1084,46 +1084,6 @@ button.danger:hover:not(:disabled) {
   margin: 0.35rem 0 0;
 }
 
-.editor .questions-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
-@media (min-width: 1100px) {
-  .editor .questions-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
-  }
-
-  .editor .questions-grid .q-card {
-    margin-top: 0;
-  }
-
-  /* The question being edited gets the full row instead of half a column. */
-  .editor .questions-grid .q-card.is-editing {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (min-width: 1500px) {
-  .editor .questions-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.editor .question-text-field {
-  display: block;
-}
-
-.editor .question-compose {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-  margin-top: 0.4rem;
-}
-
 .editor .question-preview-panel {
   border: 1px solid var(--panel-border);
   border-radius: var(--radius-sm);
@@ -1161,39 +1121,6 @@ button.danger:hover:not(:disabled) {
 .editor .q-card-preview {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-.editor .question-compose textarea {
-  min-height: 11rem;
-  line-height: 1.5;
-}
-
-@media (min-width: 900px) {
-  .editor .question-compose {
-    display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    gap: 0.85rem 1.25rem;
-    align-items: stretch;
-  }
-
-  .editor .question-compose textarea {
-    min-height: 14rem;
-    height: 100%;
-  }
-}
-
-/* —— Question form (add + edit) —— */
-.editor .q-card.is-editing {
-  padding: 1.1rem 1.25rem 1.25rem;
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--panel-border));
-  background: var(--panel);
-}
-
-.editor .q-form-title {
-  margin: 0 0 0.25rem;
-  font-weight: 700;
-  font-size: 1.1rem;
-  color: var(--text);
 }
 
 .editor .q-form-meta {
@@ -1363,49 +1290,6 @@ button.danger:hover:not(:disabled) {
   }
 }
 
-/* —— Lobby: the settings are fixed, the room only needs the way in —— */
-#setup.is-lobby > :is(label, fieldset, #btn-create) { display: none; }
-#room-quiz {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 700;
-  text-align: center;
-}
-#qr-canvas { width: min(100%, 18rem); }
-@media (min-width: 900px) {
-  .host:has(#setup.is-lobby:not(.hidden)) {
-    max-width: min(100rem, 96vw);
-    padding-block: 1rem;
-  }
-  #setup.is-lobby {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: repeat(5, auto) 1fr;
-    column-gap: clamp(1.5rem, 4vw, 4rem);
-    padding: clamp(1rem, 3vh, 2.5rem) clamp(1.25rem, 3vw, 3rem);
-  }
-  #setup.is-lobby > * { grid-column: 2; }
-  #setup.is-lobby #qr-wrap {
-    grid-column: 1;
-    grid-row: 1 / -1;
-    align-self: start;
-    width: min(42vw, 62vh);
-    margin: 0;
-  }
-  #setup.is-lobby #qr-canvas { width: 100%; }
-  #setup.is-lobby #join-url {
-    margin: 0;
-    font-size: clamp(0.95rem, 2vh, 1.35rem);
-  }
-  #setup.is-lobby #room-quiz { font-size: clamp(1.25rem, 3.2vh, 2.2rem); text-align: left; }
-  #setup.is-lobby #room-code { font-size: clamp(3rem, min(8vw, 13vh), 9rem); line-height: 1.1; }
-  #setup.is-lobby #lobby-status { font-size: clamp(1rem, 2.4vh, 1.6rem); }
-  #setup.is-lobby #player-list { flex-flow: row wrap; }
-  #setup.is-lobby #player-list li { font-size: clamp(1rem, 2.2vh, 1.4rem); }
-  #setup.is-lobby #btn-start { min-height: clamp(3rem, 7vh, 4.5rem); font-size: clamp(1rem, 2.4vh, 1.5rem); }
-}
-
 /* —— Live view: bigger stage for the projector —— */
 @media (min-width: 900px) {
   .host:has(#live:not(.hidden)) {
@@ -1543,14 +1427,6 @@ button.danger:hover:not(:disabled) {
 #live.is-finale :is(#question-text, #question-image, #options, #timer, #reveal, #reveal-extra, #question-explanation) {
   display: none;
 }
-#room-code {
-  font-family: var(--font-mono);
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius-sm);
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-}
-
 .editor .q-multi-correct {
   border: 0;
   margin: 0.35rem 0 0;

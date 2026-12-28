@@ -168,6 +168,7 @@
 
     /** Code output, word cloud and poll: no tile is "correct" in the usual sense. */
     function revealNewKinds(msg) {
+      optionsEl.querySelector(".typed-placeholder")?.remove();
       if (questionKind === "text") {
         const accepted = msg.acceptedAnswers || [];
         revealEl.textContent = (accepted.length > 1 ? "Richtige Antworten: " : "Richtige Antwort: ") + accepted.join(" · ");
@@ -177,7 +178,7 @@
       } else if (questionKind === "estimate") {
         revealEl.textContent = shared.estimateRevealText(msg);
         revealEl.classList.remove("hidden");
-        shared.renderTypedAnswers(revealExtra, msg.textAnswers);
+        shared.renderTypedAnswers(revealExtra, msg.textAnswers, msg.unit || "");
         revealExtra.classList.toggle("hidden", !(msg.textAnswers || []).length);
       } else if (questionKind === "wordcloud") {
         optionsEl.innerHTML = "";
