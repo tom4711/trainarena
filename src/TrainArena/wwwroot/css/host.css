@@ -1305,6 +1305,19 @@ button.danger:hover:not(:disabled) {
   min-height: 6.5rem;
 }
 
+.editor .q-estimate {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+.editor .q-estimate label {
+  display: grid;
+  gap: 0.25rem;
+}
+.editor .q-estimate-card {
+  margin: 0.4rem 0 0.6rem;
+}
+
 .editor .q-inline-check {
   display: flex;
   align-items: center;

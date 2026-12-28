@@ -9,7 +9,7 @@ namespace TrainArena.Tests;
 public sealed class SchemaMigrationTests : IDisposable
 {
     private const string InitialCreate = "20261201205851_InitialCreate";
-    private static readonly string[] AllMigrations = [InitialCreate, "20261212221224_AddMultiSelect", "20261219181829_AddTypedAndPollQuestions"];
+    private static readonly string[] AllMigrations = [InitialCreate, "20261212221224_AddMultiSelect", "20261219181829_AddTypedAndPollQuestions", "20261228161006_AddEstimateQuestions"];
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"ta-mig-{Guid.NewGuid():N}.db");
 
     public void Dispose()
@@ -41,6 +41,9 @@ public sealed class SchemaMigrationTests : IDisposable
             // file looks like a real pre-#74 database (InitialCreate schema only).
             await db.Database.ExecuteSqlRawAsync("ALTER TABLE Questions DROP COLUMN CorrectIndexes;");
             await db.Database.ExecuteSqlRawAsync("ALTER TABLE Questions DROP COLUMN IgnoreCase;");
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE Questions DROP COLUMN EstimateTarget;");
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE Questions DROP COLUMN EstimateTolerance;");
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE Questions DROP COLUMN EstimateUnit;");
             db.Quizzes.Add(new Quiz { Id = quizId, Title = "Alt" });
             await db.SaveChangesAsync();
         }

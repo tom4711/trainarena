@@ -77,7 +77,10 @@ public class QuestionTypesTests
     private static Question Example(QuestionDisplayKind kind)
     {
         var input = new QuestionInput(
-            "Frage?", kind.ToString(), ["a", "b", "c", "d"], 1, 45, "Weil.", "sql, join", 3, [3, 1], IgnoreCase: true);
+            "Frage?", kind.ToString(), ["a", "b", "c", "d"], 1, 45, "Weil.", "sql, join", 3, [3, 1], IgnoreCase: true,
+            EstimateTarget: kind == QuestionDisplayKind.Estimate ? "62" : null,
+            EstimateTolerance: kind == QuestionDisplayKind.Estimate ? "2" : null,
+            EstimateUnit: kind == QuestionDisplayKind.Estimate ? "Hosts" : null);
         Assert.True(QuestionDraft.TryCreate(input, out var draft, out var error), error);
         var question = new Question();
         draft.ApplyTo(question);

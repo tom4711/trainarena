@@ -122,13 +122,19 @@ public static class QuizImport
                 continue;
             }
 
+            var estimateTarget = FirstNonEmpty(Get(cells, map.Target), type.Solution == SolutionKind.Number ? Get(cells, map.Options[0]) : "");
+            var estimateTolerance = FirstNonEmpty(Get(cells, map.Tolerance), type.Solution == SolutionKind.Number && map.Options.Count > 1 ? Get(cells, map.Options[1]) : "");
+            var estimateUnit = FirstNonEmpty(Get(cells, map.Unit), type.Solution == SolutionKind.Number && map.Options.Count > 2 ? Get(cells, map.Options[2]) : "");
             var input = new QuestionInput(
                 text,
                 type.JsonName,
                 options,
                 correct.FirstOrDefault(),
                 ParseSeconds(Get(cells, map.TimeLimit)),
-                CorrectIndexes: correct);
+                CorrectIndexes: correct,
+                EstimateTarget: estimateTarget,
+                EstimateTolerance: estimateTolerance,
+                EstimateUnit: estimateUnit);
             if (!QuestionDraft.TryCreate(input, out var draft, out var error))
             {
                 errors.Add($"Zeile {rowNumber}: {error} — übersprungen.");
@@ -153,7 +159,10 @@ public static class QuizImport
         int Correct,
         int TimeLimit,
         int Type,
-        bool CorrectIsOneBased);
+        bool CorrectIsOneBased,
+        int Target,
+        int Tolerance,
+        int Unit);
 
     private static ColumnMap? BuildColumnMap(IReadOnlyList<string> header)
     {
@@ -167,7 +176,10 @@ public static class QuizImport
                 IndexOfAny(norm, "correct", "correctindex", "richtig", "richtigeantwort"),
                 IndexOfAny(norm, "timelimitseconds", "timelimit", "zeit", "zeitlimit"),
                 IndexOfAny(norm, "typ", "type", "fragetyp", "displaykind"),
-                correctIsOneBased: false)
+                correctIsOneBased: false,
+                IndexOfAny(norm, "zielwert", "target", "sollwert"),
+                IndexOfAny(norm, "toleranz", "tolerance"),
+                IndexOfAny(norm, "einheit", "unit"))
             // Kahoot-like: Question, Answer 1..4, Correct answer(s), Time limit
             ?? Map(
                 IndexOfAny(norm, "question"),
@@ -175,11 +187,14 @@ public static class QuizImport
                 IndexOfAny(norm, "correctanswers", "correctanswer"),
                 IndexOfAny(norm, "timelimit"),
                 type: -1,
-                correctIsOneBased: true);
+                correctIsOneBased: true,
+                target: -1,
+                tolerance: -1,
+                unit: -1);
 
-        static ColumnMap? Map(int question, int[] options, int correct, int timeLimit, int type, bool correctIsOneBased) =>
+        static ColumnMap? Map(int question, int[] options, int correct, int timeLimit, int type, bool correctIsOneBased, int target, int tolerance, int unit) =>
             question >= 0 && correct >= 0 && options.Take(RequiredOptionColumns).All(column => column >= 0)
-                ? new ColumnMap(question, options, correct, timeLimit, type, correctIsOneBased)
+                ? new ColumnMap(question, options, correct, timeLimit, type, correctIsOneBased, target, tolerance, unit)
                 : null;
     }
 
@@ -215,6 +230,9 @@ public static class QuizImport
 
     private static string Get(IReadOnlyList<string> cells, int index) =>
         index >= 0 && index < cells.Count ? cells[index] : "";
+
+    private static string FirstNonEmpty(string first, string second) =>
+        string.IsNullOrWhiteSpace(first) ? second : first;
 
     private static int? ParseSeconds(string raw) =>
         int.TryParse(raw.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds) ? seconds : null;

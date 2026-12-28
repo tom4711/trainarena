@@ -70,16 +70,24 @@
                 }
                 // Ordering: every line belongs to the solution, so none is highlighted.
                 var cardCorrect = q.DisplayKind == QuestionDisplayKind.Ordering ? [] : QuizRules.CorrectOptions(q);
+                var estimateType = q.DisplayKind == QuestionDisplayKind.Estimate;
                 @if (!string.IsNullOrEmpty(q.ImagePath))
                 {
                     <img class="q-thumb" src="@q.ImagePath" alt="" />
                 }
-                <ol>
-                    @for (var i = 0; i < filled.Count; i++)
-                    {
-                        <li class="@(cardCorrect.Contains(i) ? "reveal" : null)">@filled[i]</li>
-                    }
-                </ol>
+                @if (estimateType)
+                {
+                    <p class="q-estimate-card">Zielwert: <strong>@q.EstimateTarget</strong> ± @q.EstimateTolerance@(string.IsNullOrWhiteSpace(q.EstimateUnit) ? "" : $" {q.EstimateUnit}")</p>
+                }
+                else
+                {
+                    <ol>
+                        @for (var i = 0; i < filled.Count; i++)
+                        {
+                            <li class="@(cardCorrect.Contains(i) ? "reveal" : null)">@filled[i]</li>
+                        }
+                    </ol>
+                }
                 @if (qTags.Count > 0)
                 {
                     <div class="tag-row">

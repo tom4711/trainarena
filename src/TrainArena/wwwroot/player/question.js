@@ -17,6 +17,7 @@
     let kind = "single";
     /** Typed questions: the text field (input or textarea), else null. */
     let typedInput = null;
+    let estimateUnit = "";
     /** Ordering: option indexes in the order the player tapped them. */
     let sequence = [];
     const timer = shared.createQuestionTimer({
@@ -118,6 +119,10 @@
 
     function submitTyped() {
       if (state.answered || !state.questionOpen || !typedInput) return;
+      if (kind === "estimate") {
+        submitEstimate();
+        return;
+      }
       const text = typedInput.value.trim();
       if (!text) {
         status.set("error", "Bitte eine Antwort eintippen.");
@@ -135,6 +140,24 @@
       });
     }
 
+    function submitEstimate() {
+      const value = shared.parseEstimate(typedInput.value);
+      if (value === null) {
+        status.set("error", "Bitte eine Zahl eintippen.");
+        return;
+      }
+      state.answered = true;
+      disableAnswers();
+      powerUps.refresh();
+      status.set("muted", "Sende…");
+      hub.submitEstimate(value, state.questionIndex).catch((err) => {
+        state.answered = false;
+        reopenAnswers();
+        powerUps.refresh();
+        status.set("error", `Senden fehlgeschlagen: ${err}`);
+      });
+    }
+
     /** Code output / word cloud: one text field and a send button instead of tiles. */
     function renderTypedAnswer() {
       const form = document.createElement("form");
@@ -145,10 +168,18 @@
       field.setAttribute("autocapitalize", "off");
       field.setAttribute("autocorrect", "off");
       field.spellcheck = false;
-      field.setAttribute("aria-label", kind === "text" ? "Deine Antwort (Ausgabe)" : "Dein Wort");
+      field.setAttribute(
+        "aria-label",
+        kind === "text" ? "Deine Antwort (Ausgabe)" : kind === "estimate" ? "Deine Schätzung" : "Dein Wort",
+      );
       if (kind === "text") {
         field.rows = 2;
         field.placeholder = "Ausgabe genau so eintippen, wie sie erscheint";
+      } else if (kind === "estimate") {
+        field.type = "text";
+        field.inputMode = "decimal";
+        field.placeholder = estimateUnit ? `Zahl in ${estimateUnit}` : "Zahl eintippen, Komma erlaubt";
+        field.setAttribute("enterkeyhint", "send");
       } else {
         field.type = "text";
         field.placeholder = "Ein Wort oder Begriff";
@@ -189,6 +220,7 @@
       multi = kind === "multi";
       order = kind === "order";
       typedInput = null;
+      estimateUnit = msg.unit || "";
       sequence = [];
       answers.classList.toggle("is-multi", multi);
       answers.classList.toggle("is-order", order);
@@ -231,7 +263,7 @@
         }
         answers.appendChild(btn);
       });
-      if (shared.isTypedKind(kind)) renderTypedAnswer();
+      if (shared.isTypedKind(kind) || kind === "estimate") renderTypedAnswer();
       timer.begin(msg.startedAtUtc, msg.endsAtUtc);
       powerUps.ensureButtons();
       powerUps.refresh();
@@ -274,6 +306,10 @@
       }
       if (kind === "text" && msg?.acceptedAnswers?.length) {
         hintEl.textContent = `Richtig: ${msg.acceptedAnswers.join(" · ")}`;
+        hintEl.classList.remove("hidden");
+      }
+      if (kind === "estimate" && msg?.target !== undefined && msg?.target !== null) {
+        hintEl.textContent = shared.estimateRevealText(msg);
         hintEl.classList.remove("hidden");
       }
       shared.renderExplanation(explanationEl, msg?.explanation);

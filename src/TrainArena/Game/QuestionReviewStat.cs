@@ -18,4 +18,11 @@ public sealed class QuestionReviewStat
 
     /// <summary>Typed questions: the most frequent answers (word cloud, wrong code outputs).</summary>
     public IReadOnlyList<TextAnswerCount> TextAnswers { get; init; } = [];
+
+    public double? EstimateTarget { get; init; }
+    public double? EstimateTolerance { get; init; }
+    public string? EstimateUnit { get; init; }
+
+    /// <summary>Estimate: who came closest to the target.</summary>
+    public IReadOnlyList<ClosestGuess> Closest { get; init; } = [];
 }

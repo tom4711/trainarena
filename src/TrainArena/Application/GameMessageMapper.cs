@@ -36,7 +36,8 @@ public static class GameMessageMapper
             startedAtUtc,
             endsAtUtc,
             question.ImageUrl,
-            ToWire(question.Kind));
+            ToWire(question.Kind),
+            question.Kind == QuestionKind.Estimate ? question.EstimateUnit : null);
 
     public static QuestionEndedMessage ToQuestionEnded(QuestionClosed closed) =>
         new(
@@ -48,7 +49,11 @@ public static class GameMessageMapper
             ToWire(closed.Kind),
             closed.AcceptedAnswers,
             closed.Counts?.ToArray(),
-            ToTextAnswers(closed.TextAnswers));
+            ToTextAnswers(closed.TextAnswers),
+            closed.EstimateTarget,
+            closed.EstimateTolerance,
+            closed.EstimateUnit,
+            ToClosest(closed.Closest));
 
     /// <summary>Race: the question the player just answered (or ran out of time on).</summary>
     public static QuestionEndedMessage ToQuestionEnded(RaceSubmitResult result) =>
@@ -66,7 +71,10 @@ public static class GameMessageMapper
             question.Explanation,
             question.CorrectIndexes.ToArray(),
             ToWire(question.Kind),
-            question.Kind == QuestionKind.Text ? question.Options : null);
+            question.Kind == QuestionKind.Text ? question.Options : null,
+            Target: question.Kind == QuestionKind.Estimate ? question.EstimateTarget : null,
+            Tolerance: question.Kind == QuestionKind.Estimate ? question.EstimateTolerance : null,
+            Unit: question.Kind == QuestionKind.Estimate ? question.EstimateUnit : null);
 
     public static LobbyStateMessage ToLobbyState(GameSession session)
     {
@@ -114,7 +122,16 @@ public static class GameMessageMapper
             r.IhkPoints,
             ToWire(r.Kind),
             r.CorrectIndexes.ToArray(),
-            ToTextAnswers(r.TextAnswers))).ToList();
+            ToTextAnswers(r.TextAnswers),
+            r.EstimateTarget,
+            r.EstimateTolerance,
+            r.EstimateUnit,
+            ToClosest(r.Closest))).ToList();
+
+    private static IReadOnlyList<ClosestGuessDto>? ToClosest(IReadOnlyList<ClosestGuess>? closest) =>
+        closest is null || closest.Count == 0
+            ? null
+            : closest.Select(c => new ClosestGuessDto(c.Nickname, c.Value)).ToList();
 
     private static IReadOnlyList<TextAnswerDto>? ToTextAnswers(IReadOnlyList<TextAnswerCount>? answers) =>
         answers is null || answers.Count == 0
@@ -178,6 +195,7 @@ public static class GameMessageMapper
         QuestionKind.Text => QuestionKinds.Text,
         QuestionKind.Poll => QuestionKinds.Poll,
         QuestionKind.WordCloud => QuestionKinds.WordCloud,
+        QuestionKind.Estimate => QuestionKinds.Estimate,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Fragetyp ohne Namen im Protokoll."),
     };
 }

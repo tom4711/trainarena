@@ -16,6 +16,9 @@ public enum SolutionKind
 
     /// <summary>No right answer, no points.</summary>
     None,
+
+    /// <summary>A target number and a tolerance, stored on the question itself.</summary>
+    Number,
 }
 
 /// <summary>
@@ -135,6 +138,17 @@ public static class QuestionTypes
             JsonName = "wordcloud",
             Aliases = ["word_cloud", "wortwolke"],
             Solution = SolutionKind.None,
+            MinOptions = 0,
+            MaxOptions = 0,
+        },
+        new()
+        {
+            Kind = QuestionDisplayKind.Estimate,
+            DisplayName = "Schätzen",
+            CardLabel = "Schätzen · Zahl mit Toleranz",
+            JsonName = "estimate",
+            Aliases = ["schaetzen", "schätzen", "schaetzung", "schätzung", "estimation"],
+            Solution = SolutionKind.Number,
             MinOptions = 0,
             MaxOptions = 0,
         },

@@ -382,7 +382,37 @@
     if (kind === "text") return "Code-Output · Antwort eintippen";
     if (kind === "poll") return "Umfrage · keine richtige Antwort, keine Punkte";
     if (kind === "wordcloud") return "Wortwolke · ein Wort oder Begriff, keine Punkte";
+    if (kind === "estimate") return "Schätzen · eine Zahl eintippen";
     return "";
+  }
+
+  /** Estimate numbers in German classrooms: comma as decimal mark. */
+  function formatEstimate(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return "";
+    return n.toLocaleString("de-DE", { maximumFractionDigits: 10 });
+  }
+
+  /** Reads a typed estimate; comma or point is the decimal mark. */
+  function parseEstimate(raw) {
+    const text = String(raw ?? "").trim().replace(/\s+/g, "").replace(",", ".");
+    if (!text || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) return null;
+    const n = Number(text);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function estimateRevealText(msg) {
+    const unit = msg?.unit ? ` ${msg.unit}` : "";
+    const target = formatEstimate(msg?.target);
+    const band = formatEstimate(msg?.tolerance);
+    let text = `Zielwert: ${target}${unit}`;
+    if (band) text += ` (± ${band}${unit})`;
+    const closest = msg?.closest || [];
+    if (closest.length) {
+      const names = closest.map((c) => `${c.nickname} (${formatEstimate(c.value)}${unit})`).join(", ");
+      text += closest.length === 1 ? ` · Am nächsten: ${names}` : ` · Am nächsten: ${names}`;
+    }
+    return text;
   }
 
   /** Polls and word clouds have no right answer and give no points. */
@@ -443,6 +473,9 @@
     kindLabel,
     isUnscoredKind,
     isTypedKind,
+    formatEstimate,
+    parseEstimate,
+    estimateRevealText,
     renderWordCloud,
     renderTypedAnswers,
     escapeHtml,

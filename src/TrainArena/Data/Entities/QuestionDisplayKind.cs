@@ -16,5 +16,8 @@ public enum QuestionDisplayKind
     Poll = 5,
 
     /// <summary>Word cloud: typed words, no right answer, no points.</summary>
-    WordCloud = 6
+    WordCloud = 6,
+
+    /// <summary>Numeric estimate: right when the guess stays within the tolerance of the target.</summary>
+    Estimate = 7
 }

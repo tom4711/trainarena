@@ -66,6 +66,8 @@
         connection.invoke("SubmitChoices", optionIndexes, questionIndex),
       /** Code output / word cloud: the typed text. */
       submitText: (text, questionIndex) => connection.invoke("SubmitText", text, questionIndex),
+      /** Estimate: the typed number. */
+      submitEstimate: (value, questionIndex) => connection.invoke("SubmitEstimate", value, questionIndex),
       usePowerUp: (powerUpId, targetNickname) =>
         connection.invoke("UsePowerUp", powerUpId, targetNickname),
       listRaceDisruptTargets: () => connection.invoke("ListAsyncDisruptTargets"),

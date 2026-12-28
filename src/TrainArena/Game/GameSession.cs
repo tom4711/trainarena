@@ -476,7 +476,16 @@ public sealed class GameSession
             return GameError.OptionsRange;
         }
 
-        if (question.IsScored && question.CorrectIndexes.Count == 0
+        if (question.Kind == QuestionKind.Estimate)
+        {
+            if (!double.IsFinite(question.EstimateTarget)
+                || !double.IsFinite(question.EstimateTolerance)
+                || question.EstimateTolerance < 0)
+            {
+                return GameError.InvalidCorrectIndex;
+            }
+        }
+        else if (question.IsScored && question.CorrectIndexes.Count == 0
             || question.CorrectIndexes.Any(i => i < 0 || i >= n)
             || (question.IsScored && (question.CorrectIndex < 0 || question.CorrectIndex >= n)))
         {
@@ -696,7 +705,11 @@ public sealed class GameSession
             question.Kind,
             question.Kind == QuestionKind.Text ? question.Options : null,
             question.IsScored ? null : stat?.Counts,
-            question.IsTyped ? stat?.TextAnswers : null);
+            question.IsTyped || question.Kind == QuestionKind.Estimate ? stat?.TextAnswers : null,
+            question.Kind == QuestionKind.Estimate ? question.EstimateTarget : null,
+            question.Kind == QuestionKind.Estimate ? question.EstimateTolerance : null,
+            question.Kind == QuestionKind.Estimate ? question.EstimateUnit : null,
+            question.Kind == QuestionKind.Estimate ? stat?.Closest : null);
     }
 
     public Result TryFinish()

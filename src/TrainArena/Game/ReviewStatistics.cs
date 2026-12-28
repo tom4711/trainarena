@@ -14,6 +14,7 @@ internal sealed class ReviewStatistics
     private int[]? _raceCorrect;
     private int _racePlayers;
     private Dictionary<string, int>[]? _raceTexts;
+    private Dictionary<string, PlayerAnswer>[]? _raceEstimates;
     public const int MaxTextAnswers = 30;
 
     // nickname → question index (quiz order in races, play order otherwise) → answered correctly
@@ -74,7 +75,11 @@ internal sealed class ReviewStatistics
             CorrectIndexes = question.CorrectIndexes.ToArray(),
             Kind = question.Kind,
             Counts = counts,
-            TextAnswers = TopTexts(question, texts),
+            TextAnswers = question.Kind == QuestionKind.Estimate ? EstimateAnswers(question, answersByPlayer) : TopTexts(question, texts),
+            EstimateTarget = question.Kind == QuestionKind.Estimate ? question.EstimateTarget : null,
+            EstimateTolerance = question.Kind == QuestionKind.Estimate ? question.EstimateTolerance : null,
+            EstimateUnit = question.Kind == QuestionKind.Estimate ? question.EstimateUnit : null,
+            Closest = AnswerGrading.Closest(question, answersByPlayer),
             AnsweredCount = answersByPlayer.Count,
             PlayerCount = Math.Max(connectedPlayers, answersByPlayer.Count),
             CorrectCount = correct,
@@ -93,9 +98,11 @@ internal sealed class ReviewStatistics
         _raceAnswered = new int[questions.Count];
         _raceCorrect = new int[questions.Count];
         _raceTexts = new Dictionary<string, int>[questions.Count];
+        _raceEstimates = new Dictionary<string, PlayerAnswer>[questions.Count];
         for (var i = 0; i < questions.Count; i++)
         {
             _raceTexts[i] = new Dictionary<string, int>(TextKeyComparer(questions[i]));
+            _raceEstimates[i] = new Dictionary<string, PlayerAnswer>(StringComparer.OrdinalIgnoreCase);
             _raceOptionCounts[i] = new int[questions[i].Options.Length];
         }
     }
@@ -129,6 +136,11 @@ internal sealed class ReviewStatistics
             Tally(question, answer, _raceTexts[index]);
         }
 
+        if (_raceEstimates is not null && question.Kind == QuestionKind.Estimate)
+        {
+            _raceEstimates[index][nickname] = answer;
+        }
+
         if (question.IsScored)
         {
             RecordPlayer(nickname, index, right);
@@ -159,7 +171,13 @@ internal sealed class ReviewStatistics
                 CorrectIndexes = question.CorrectIndexes.ToArray(),
                 Kind = question.Kind,
                 Counts = _raceOptionCounts[i].ToArray(),
-                TextAnswers = _raceTexts is null ? [] : TopTexts(question, _raceTexts[i]),
+                TextAnswers = question.Kind == QuestionKind.Estimate
+                    ? EstimateAnswers(question, _raceEstimates?[i] ?? new Dictionary<string, PlayerAnswer>())
+                    : _raceTexts is null ? [] : TopTexts(question, _raceTexts[i]),
+                EstimateTarget = question.Kind == QuestionKind.Estimate ? question.EstimateTarget : null,
+                EstimateTolerance = question.Kind == QuestionKind.Estimate ? question.EstimateTolerance : null,
+                EstimateUnit = question.Kind == QuestionKind.Estimate ? question.EstimateUnit : null,
+                Closest = AnswerGrading.Closest(question, _raceEstimates?[i] ?? new Dictionary<string, PlayerAnswer>()),
                 AnsweredCount = _raceAnswered[i],
                 PlayerCount = Math.Max(_racePlayers, _raceAnswered[i]),
                 CorrectCount = _raceCorrect[i],
@@ -174,6 +192,11 @@ internal sealed class ReviewStatistics
     private static bool Count(QuizQuestion question, PlayerAnswer answer, int[] counts)
     {
         var graded = AnswerGrading.Grade(question, answer);
+        if (question.Kind == QuestionKind.Estimate)
+        {
+            return graded.IsOk && graded.Value;
+        }
+
         if (question.IsTyped)
         {
             // Code output: count which accepted answer was typed.
@@ -249,4 +272,45 @@ internal sealed class ReviewStatistics
                 kv.Value,
                 question.Kind == QuestionKind.Text && AnswerGrading.MatchingAnswer(question, kv.Key) >= 0))
             .ToList();
+
+    /// <summary>Estimate review: each distinct guess, how often it was typed, and whether it sat in the band.</summary>
+    private static IReadOnlyList<TextAnswerCount> EstimateAnswers(
+        QuizQuestion question,
+        IReadOnlyDictionary<string, PlayerAnswer> answers)
+    {
+        var texts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var answer in answers.Values)
+        {
+            if (answer.Number is not { } value || !double.IsFinite(value))
+            {
+                continue;
+            }
+
+            var key = FormatEstimate(value);
+            texts[key] = texts.TryGetValue(key, out var n) ? n + 1 : 1;
+        }
+
+        return texts
+            .OrderByDescending(kv => kv.Value)
+            .ThenBy(kv => kv.Key, StringComparer.Ordinal)
+            .Take(MaxTextAnswers)
+            .Select(kv => new TextAnswerCount(
+                kv.Key,
+                kv.Value,
+                QuizRulesNumberInBand(question, kv.Key)))
+            .ToList();
+    }
+
+    private static bool QuizRulesNumberInBand(QuizQuestion question, string formatted)
+    {
+        if (!double.TryParse(formatted, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var value))
+        {
+            return false;
+        }
+
+        return Math.Abs(value - question.EstimateTarget) <= question.EstimateTolerance;
+    }
+
+    internal static string FormatEstimate(double value) =>
+        value.ToString("0.##########", System.Globalization.CultureInfo.InvariantCulture);
 }

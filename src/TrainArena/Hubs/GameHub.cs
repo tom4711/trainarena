@@ -72,6 +72,10 @@ public sealed class GameHub : Hub<IGameClient>
     public Task SubmitText(string? text, int? questionIndex) =>
         _game.SubmitAnswerAsync(Context.ConnectionId, PlayerAnswer.Typed(text), questionIndex);
 
+    /// <summary>Numeric estimate. Non-finite values are rejected as invalid.</summary>
+    public Task SubmitEstimate(double value, int? questionIndex) =>
+        _game.SubmitAnswerAsync(Context.ConnectionId, PlayerAnswer.Estimate(value), questionIndex);
+
     /// <summary>Eligible Störimpuls targets during race (open question, not self).</summary>
     public Task<string[]> ListAsyncDisruptTargets() =>
         Task.FromResult(_game.ListRaceDisruptTargets(Context.ConnectionId));

@@ -24,6 +24,9 @@ public static class QuizQuestionMapper
             IgnoreCase = QuestionTypes.For(q.DisplayKind).HasIgnoreCase && q.IgnoreCase,
             Kind = kind,
             CorrectIndexes = correct,
+            EstimateTarget = q.EstimateTarget ?? 0,
+            EstimateTolerance = q.EstimateTolerance ?? 0,
+            EstimateUnit = QuizRules.NormalizeEstimateUnit(q.EstimateUnit),
             TimeLimitSeconds = QuizRules.NormalizeTimeLimit(q.TimeLimitSeconds),
             ImageUrl = string.IsNullOrWhiteSpace(q.ImagePath) ? null : q.ImagePath,
             Explanation = QuizRules.NormalizeExplanation(q.Explanation),
@@ -40,6 +43,7 @@ public static class QuizQuestionMapper
         QuestionDisplayKind.Text => QuestionKind.Text,
         QuestionDisplayKind.Poll => QuestionKind.Poll,
         QuestionDisplayKind.WordCloud => QuestionKind.WordCloud,
+        QuestionDisplayKind.Estimate => QuestionKind.Estimate,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Fragetyp ohne Spielregel."),
     };
 }

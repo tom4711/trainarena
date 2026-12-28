@@ -17,6 +17,7 @@
     const pollHint = root.querySelector('.js-poll-hint');
     const ignoreCase = root.querySelector('.js-ignore-case');
     const wordCloudHint = root.querySelector('.js-wordcloud-hint');
+    const estimateFields = root.querySelector('.js-estimate-fields');
     if (!kindSelect || !mcBlock || !tfBlock) {
       return;
     }
@@ -68,7 +69,8 @@
       const text = kindSelect.value === 'Text';
       const poll = kindSelect.value === 'Poll';
       const cloud = kindSelect.value === 'WordCloud';
-      const noOptions = tf || cloud;
+      const estimate = kindSelect.value === 'Estimate';
+      const noOptions = tf || cloud || estimate;
       mcBlock.hidden = noOptions;
       tfBlock.hidden = !tf;
       mcInputs().forEach(function (inp, i) {
@@ -78,10 +80,10 @@
           : inp.dataset.requiredMc === 'true' || (order && i < 3));
       });
       if (correctSelect) {
-        correctSelect.disabled = tf || multi || order || text || poll || cloud;
+        correctSelect.disabled = tf || multi || order || text || poll || cloud || estimate;
       }
       if (correctLabel) {
-        correctLabel.hidden = multi || order || text || poll;
+        correctLabel.hidden = multi || order || text || poll || estimate;
       }
       if (orderHint) {
         orderHint.hidden = !order;
@@ -89,6 +91,13 @@
       if (textHint) textHint.hidden = !text;
       if (pollHint) pollHint.hidden = !poll;
       if (wordCloudHint) wordCloudHint.hidden = !cloud;
+      if (estimateFields) {
+        estimateFields.hidden = !estimate;
+        estimateFields.querySelectorAll('input').forEach(function (inp) {
+          inp.disabled = !estimate;
+          inp.required = estimate && inp.name !== 'estimateUnit';
+        });
+      }
       if (ignoreCase) {
         ignoreCase.hidden = !text;
         ignoreCase.querySelector('input').disabled = !text;

@@ -67,7 +67,10 @@ public static class QuizJsonExport
             tags.Count > 0 ? tags : null,
             q.Points > 0 ? q.Points : null,
             image is null ? null : new ExportedImage(image.FileName, image.ContentType, Convert.ToBase64String(image.Bytes)),
-            type.HasIgnoreCase && q.IgnoreCase ? true : null);
+            type.HasIgnoreCase && q.IgnoreCase ? true : null,
+            type.Solution == SolutionKind.Number ? q.EstimateTarget : null,
+            type.Solution == SolutionKind.Number ? q.EstimateTolerance : null,
+            type.Solution == SolutionKind.Number ? q.EstimateUnit : null);
     }
 
     private sealed record ExportedQuestion(
@@ -81,7 +84,10 @@ public static class QuizJsonExport
         IReadOnlyList<string>? Tags,
         int? Points,
         ExportedImage? Image,
-        bool? IgnoreCase);
+        bool? IgnoreCase,
+        double? Target,
+        double? Tolerance,
+        string? Unit);
 
     private sealed record ExportedImage(string FileName, string ContentType, string Base64);
 }

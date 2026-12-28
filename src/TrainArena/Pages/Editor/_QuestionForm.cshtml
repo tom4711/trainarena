@@ -89,6 +89,18 @@
             Groß-/Kleinschreibung egal (sonst muss die Antwort exakt passen)
         </label>
         <p class="muted js-wordcloud-hint" hidden>Die Spieler tippen ein Wort oder einen kurzen Begriff. Bei der Auflösung zeigt der Host eine Wortwolke. Keine Punkte.</p>
+        <div class="js-estimate-fields q-estimate" hidden>
+            <p class="muted">Die Spieler tippen eine Zahl. Richtig ist, wer höchstens um die Toleranz vom Zielwert abweicht. Komma oder Punkt sind erlaubt.</p>
+            <label>Zielwert
+                <input name="estimateTarget" inputmode="decimal" autocomplete="off" value="@Model.EstimateTarget" placeholder="z. B. 62" />
+            </label>
+            <label>Toleranz (±)
+                <input name="estimateTolerance" inputmode="decimal" autocomplete="off" value="@Model.EstimateTolerance" placeholder="z. B. 2" />
+            </label>
+            <label>Einheit (optional)
+                <input name="estimateUnit" maxlength="@QuizRules.MaxEstimateUnitLength" value="@Model.EstimateUnit" placeholder="z. B. Hosts" />
+            </label>
+        </div>
         <div class="js-tf-options" hidden>
             <p class="muted">Antworten: Wahr und Falsch (fest)</p>
             <div class="tf-row">

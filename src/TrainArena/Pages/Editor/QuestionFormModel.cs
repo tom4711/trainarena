@@ -21,6 +21,9 @@ public sealed class QuestionFormModel
     public int CorrectIndex { get; set; }
     public int[]? CorrectIndexes { get; set; }
     public bool IgnoreCase { get; set; }
+    public string? EstimateTarget { get; set; }
+    public string? EstimateTolerance { get; set; }
+    public string? EstimateUnit { get; set; }
     public int TimeLimitSeconds { get; set; } = QuizRules.DefaultTimeLimitSeconds;
     public int Points { get; set; }
     public string? Explanation { get; set; }
@@ -59,6 +62,9 @@ public sealed class QuestionFormModel
             CorrectIndex = question.CorrectIndex,
             CorrectIndexes = QuizRules.ParseIndexes(question.CorrectIndexes),
             IgnoreCase = question.IgnoreCase,
+            EstimateTarget = FormatEstimate(question.EstimateTarget),
+            EstimateTolerance = FormatEstimate(question.EstimateTolerance),
+            EstimateUnit = question.EstimateUnit,
             TimeLimitSeconds = question.TimeLimitSeconds,
             Points = question.Points,
             Explanation = question.Explanation,
@@ -67,5 +73,9 @@ public sealed class QuestionFormModel
     }
 
     public QuestionInput ToInput() => new(
-        Text, DisplayKind, Options, CorrectIndex, TimeLimitSeconds, Explanation, Tags, Points, CorrectIndexes, IgnoreCase);
+        Text, DisplayKind, Options, CorrectIndex, TimeLimitSeconds, Explanation, Tags, Points, CorrectIndexes, IgnoreCase,
+        EstimateTarget, EstimateTolerance, EstimateUnit);
+
+    private static string? FormatEstimate(double? value) =>
+        value is { } n ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
 }

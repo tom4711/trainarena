@@ -13,15 +13,30 @@ public static class AnswerGrading
         ArgumentNullException.ThrowIfNull(question);
         ArgumentNullException.ThrowIfNull(answer);
 
+        if (question.Kind == QuestionKind.Estimate)
+        {
+            if (answer.Number is not { } guess || !double.IsFinite(guess) || answer.Indexes.Count > 0 || answer.Text is not null)
+            {
+                return GameError.InvalidOption;
+            }
+
+            return Math.Abs(guess - question.EstimateTarget) <= question.EstimateTolerance;
+        }
+
         if (question.IsTyped)
         {
             var typed = NormalizeTyped(answer.Text);
-            if (typed.Length == 0 || typed.Length > PlayerAnswer.MaxTextLength || answer.Indexes.Count > 0)
+            if (typed.Length == 0 || typed.Length > PlayerAnswer.MaxTextLength || answer.Indexes.Count > 0 || answer.Number is not null)
             {
                 return GameError.InvalidOption;
             }
 
             return question.Kind == QuestionKind.Text && MatchingAnswer(question, typed) >= 0;
+        }
+
+        if (answer.Number is not null || answer.Text is not null)
+        {
+            return GameError.InvalidOption;
         }
 
         var chosen = answer.Indexes;
@@ -85,4 +100,44 @@ public static class AnswerGrading
 
         return -1;
     }
+
+    /// <summary>
+    /// Who came closest to the target. Empty when nobody submitted a valid estimate.
+    /// Ties share the mention; names follow ordinal-ignore-case order.
+    /// </summary>
+    public static IReadOnlyList<ClosestGuess> Closest(
+        QuizQuestion question,
+        IReadOnlyDictionary<string, PlayerAnswer> answers)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        ArgumentNullException.ThrowIfNull(answers);
+        if (question.Kind != QuestionKind.Estimate)
+        {
+            return [];
+        }
+
+        var guesses = new List<ClosestGuess>();
+        foreach (var (nickname, answer) in answers)
+        {
+            var graded = Grade(question, answer);
+            if (graded.IsOk && answer.Number is { } value)
+            {
+                guesses.Add(new ClosestGuess(nickname, value, Math.Abs(value - question.EstimateTarget)));
+            }
+        }
+
+        if (guesses.Count == 0)
+        {
+            return [];
+        }
+
+        var best = guesses.Min(g => g.Distance);
+        return guesses
+            .Where(g => g.Distance == best)
+            .OrderBy(g => g.Nickname, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
 }
+
+/// <summary>One player's estimate and how far it was from the target.</summary>
+public sealed record ClosestGuess(string Nickname, double Value, double Distance);

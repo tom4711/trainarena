@@ -38,6 +38,7 @@ public sealed class AppDbContext : DbContext
             e.Property(x => x.ImagePath).HasMaxLength(400);
             e.Property(x => x.Explanation).HasMaxLength(QuizRules.MaxExplanationLength);
             e.Property(x => x.Tags).HasMaxLength(QuizRules.MaxTagsLength);
+            e.Property(x => x.EstimateUnit).HasMaxLength(QuizRules.MaxEstimateUnitLength);
             e.HasIndex(x => new { x.QuizId, x.SortOrder });
         });
     }

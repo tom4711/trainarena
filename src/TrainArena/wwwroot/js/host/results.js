@@ -44,6 +44,10 @@
           reviewList.appendChild(renderUnscoredReview(r));
           return;
         }
+        if (r.kind === "estimate") {
+          reviewList.appendChild(renderEstimateReview(r));
+          return;
+        }
         const pct =
           r.answeredCount > 0 ? Math.round((100 * r.correctCount) / r.answeredCount) + " %" : "—";
         const block = document.createElement("article");
@@ -126,6 +130,33 @@
         expl.innerHTML = "<strong>Erklärung:</strong> <span class=\"explanation-body\"></span>";
         shared.renderRichText(expl.querySelector(".explanation-body"), r.explanation);
         block.appendChild(expl);
+      }
+      return block;
+    }
+
+    function renderEstimateReview(r) {
+      const pct =
+        r.answeredCount > 0 ? Math.round((100 * r.correctCount) / r.answeredCount) + " %" : "—";
+      const block = document.createElement("article");
+      block.className = "review-item";
+      const tags = (r.tags || [])
+        .map((t) => `<span class="tag-chip">${shared.escapeHtml(t)}</span>`)
+        .join("");
+      const expl = r.explanation
+        ? `<div class="explanation"><strong>Erklärung:</strong> <span class="explanation-body"></span></div>`
+        : "";
+      const ihkPts = r.ihkPoints ? `<span class="muted"> · ${r.ihkPoints} IHK-Pkte</span>` : "";
+      block.innerHTML = `
+      <h4><span class="review-num">${r.index + 1}.</span> <span class="review-qtext"></span></h4>
+      <p class="muted">${pct} richtig · ${r.answeredCount} von ${r.playerCount} geantwortet · Schätzen${ihkPts}</p>
+      <p class="estimate-review">${shared.escapeHtml(shared.estimateRevealText(r))}</p>
+      <div class="tag-row">${tags}</div>
+      <div class="review-body"></div>
+      ${expl}`;
+      shared.renderRichText(block.querySelector(".review-qtext"), r.text);
+      shared.renderTypedAnswers(block.querySelector(".review-body"), r.textAnswers);
+      if (r.explanation) {
+        shared.renderRichText(block.querySelector(".explanation-body"), r.explanation);
       }
       return block;
     }

@@ -22,6 +22,11 @@ test("the question form shows the fields of the chosen type", async ({ page }) =
   await expect(form.locator(".js-ignore-case")).toBeVisible();
   await expect(form.locator(".js-correct-select")).toBeHidden();
 
+  await type.selectOption("Estimate");
+  await expect(options).toBeHidden();
+  await expect(form.locator(".js-estimate-fields")).toBeVisible();
+  await expect(form.locator('input[name="estimateTarget"]')).toBeVisible();
+
   await type.selectOption("MultiSelect");
   await form.locator('textarea[name="text"]').fill("Welche sind Werttypen?");
   await form.locator('input[name="option0"]').fill("int");
