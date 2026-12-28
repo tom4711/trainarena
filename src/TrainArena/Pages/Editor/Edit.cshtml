@@ -46,7 +46,7 @@
     {
         <p class="muted editor-empty">Hier erscheinen deine gespeicherten Fragen.</p>
     }
-    <a class="add-link" asp-page="/Editor/Edit" asp-route-id="@quiz.Id" asp-fragment="compose">+ Frage hinzufügen</a>
+    <a class="add-link" href="#add-question-form">+ Frage hinzufügen</a>
     @foreach (var q in quiz.Questions.OrderBy(x => x.SortOrder))
     {
         var filled = QuizRules.GetFilledOptions(q);
@@ -109,8 +109,15 @@
         </div>
     }
 </section>
-<section id="compose" class="@(current is null ? "new-question" : "q-card is-editing")">
-    <partial name="_QuestionForm" model="@(current is null ? Model.NewQuestion : Model.FormFor(current))" />
+<section id="compose">
+    @if (current is not null)
+    {
+        <div class="q-card is-editing">
+            <partial name="_QuestionForm" model="Model.FormFor(current)" />
+        </div>
+        <a class="back-to-edit" href="#compose">← Zurück zu Frage @(current.SortOrder + 1)</a>
+    }
+    <partial name="_QuestionForm" model="Model.NewQuestion" />
 </section>
 </div>
 

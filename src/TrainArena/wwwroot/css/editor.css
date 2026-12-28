@@ -29,7 +29,19 @@
   margin: 0;
   min-width: 0;
 }
-#compose {
+/* Switching forms via the fragment keeps unsaved edits in their own form. */
+#compose .is-editing ~ #add-question-form:not(:target),
+#compose:has(#add-question-form:target) .is-editing,
+#compose:not(:has(#add-question-form:target)) .back-to-edit {
+  display: none;
+}
+.back-to-edit {
+  display: inline-block;
+  margin-bottom: 0.75rem;
+}
+#add-question-form { scroll-margin-top: 3rem; }
+#compose .is-editing {
+  margin: 0;
   border: 0;
   background: none;
   padding: 0;
