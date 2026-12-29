@@ -6,7 +6,6 @@
   function createSetup({ $, lobby }) {
     const quizSelect = $("quiz-select");
     const btnCreate = $("btn-create");
-    const btnStart = $("btn-start");
 
     function readAutoAdvanceConfig() {
       const delay = parseInt($("aa-delay").value, 10);
@@ -62,59 +61,52 @@
       return { quizId: quizSelect.value, powerUps, autoAdvance, exam, race };
     }
 
-    function updateStartButtonLabel() {
-      if (!btnStart || btnStart.classList.contains("hidden")) return;
-      btnStart.textContent = readRaceConfig().enabled ? "Rennen starten" : "Quiz starten";
+    function startButtonLabel() {
+      return readRaceConfig().enabled ? "Rennen starten"
+        : $("exam-enabled").checked ? "Prüfung starten" : "Quiz starten";
     }
 
-    function syncExamUi() {
-      const on = !!$("exam-enabled")?.checked;
-      const pu = $("powerup-setup");
-      if (pu) {
-        pu.classList.toggle("is-disabled", on);
-        pu.querySelectorAll("input").forEach((el) => {
-          el.disabled = on;
-        });
-      }
+    // Only the effective options enter the room. Keep preferences when switching modes.
+    const power = $("pu-enabled");
+    const auto = $("aa-enabled");
+    let preferPower = power.checked;
+    let preferAuto = auto.checked;
+    let expanded = false;
+
+    function syncRules() {
+      const race = readRaceConfig().enabled;
+      const exam = $("exam-enabled").checked;
+      const selected = quizSelect.selectedOptions[0];
+      power.disabled = exam;
+      power.checked = !exam && preferPower;
+      auto.disabled = race;
+      auto.checked = !race && preferAuto;
+      $("aa-delay").hidden = !auto.checked;
+      $("edit-power").hidden = !power.checked;
+      $("powerup-setup").hidden = !power.checked || !expanded;
+      $("edit-power").setAttribute("aria-expanded", String(!$("powerup-setup").hidden));
+      $("edit-power").textContent = expanded ? "Fertig" : "Anpassen";
+      const { starter, streakRewardEvery } = readPowerUpConfig();
+      const stock = Object.values(starter).reduce((a, b) => a + b, 0);
+      const bonus = streakRewardEvery ? `Bonus nach ${streakRewardEvery} in Folge` : "Kein Serienbonus";
+      $("power-note").textContent = exam ? "In der Prüfung ausgeschaltet"
+        : power.checked ? `${stock} zum Start · ${bonus}` : "Ohne zusätzliche Spielhilfen";
+      $("advance-note").textContent = race ? "Jeder spielt im eigenen Tempo"
+        : auto.checked ? "Nach der Rangliste" : "Du startest die nächste Frage";
+      $("summary-title").textContent = selected?.dataset.title || "Quiz wählen";
+      $("summary-count").textContent = selected?.dataset.count || "–";
+      $("summary-mode").textContent = race ? "Rennen" : exam ? "Prüfung" : "Live-Quiz";
+      $("summary-power").textContent = power.checked ? "Aktiv" : "Aus";
+      $("summary-advance").textContent = race ? "Individuell"
+        : auto.checked ? `Nach ${readAutoAdvanceConfig().delaySeconds} s` : "Manuell";
+      $("tag-filter-wrap").hidden = race;
     }
 
-    function syncRaceUi() {
-      const raceCb = $("async-race-enabled");
-      const raceOn = !!raceCb?.checked;
-      const examOn = !!$("exam-enabled")?.checked;
-      const aaOn = !!$("aa-enabled")?.checked;
-
-      if (raceCb) raceCb.disabled = examOn || aaOn;
-      $("exam-setup")?.querySelectorAll("input").forEach((el) => {
-        el.disabled = raceOn;
-      });
-      $("auto-advance-setup")?.querySelectorAll("input, select").forEach((el) => {
-        el.disabled = raceOn;
-      });
-
-      if (raceOn) {
-        const pu = $("powerup-setup");
-        if (pu) {
-          pu.classList.remove("is-disabled");
-          pu.querySelectorAll("input").forEach((el) => {
-            el.disabled = false;
-          });
-        }
-      } else {
-        syncExamUi();
-      }
-      updateStartButtonLabel();
-    }
-
-    /** Once the room exists its options are fixed. */
     function lock() {
       btnCreate.disabled = true;
-      quizSelect.disabled = true;
-      for (const id of ["powerup-setup", "auto-advance-setup", "exam-setup", "async-race-setup"]) {
-        $(id)?.querySelectorAll("input, select").forEach((el) => {
-          el.disabled = true;
-        });
-      }
+      document.querySelectorAll(".room-builder input, .room-builder select, #edit-power").forEach((el) => {
+        el.disabled = true;
+      });
     }
 
     async function loadQuizTags(quizId) {
@@ -122,6 +114,7 @@
       const list = $("tag-filter");
       if (!wrap || !list) return;
       list.innerHTML = "";
+      wrap.classList.add("hidden");
       if (!quizId) {
         wrap.classList.add("hidden");
         return;
@@ -130,6 +123,7 @@
         const res = await fetch(`/api/quizzes/${quizId}/tags`);
         if (!res.ok) throw new Error("tags");
         const data = await res.json();
+        if (quizId !== quizSelect.value) return;
         const tags = data.tags || [];
         if (!tags.length) {
           wrap.classList.add("hidden");
@@ -145,7 +139,7 @@
           list.appendChild(label);
         });
       } catch {
-        wrap.classList.add("hidden");
+        if (quizId === quizSelect.value) wrap.classList.add("hidden");
       }
     }
 
@@ -161,7 +155,9 @@
         quizzes.forEach((q) => {
           const opt = document.createElement("option");
           opt.value = q.id;
-          opt.textContent = `${q.title} (${q.questionCount} Fragen)`;
+          opt.dataset.title = q.title;
+          opt.dataset.count = q.questionCount;
+          opt.textContent = `${q.title} (${q.questionCount} ${q.questionCount === 1 ? "Frage" : "Fragen"})`;
           quizSelect.appendChild(opt);
         });
         if (quizzes.length === 0) {
@@ -170,10 +166,12 @@
           btnCreate.disabled = true;
           return;
         }
+        const requested = new URLSearchParams(location.search).get("quiz");
+        if (requested && quizzes.some((q) => q.id === requested)) quizSelect.value = requested;
         quizSelect.disabled = false;
         btnCreate.disabled = false;
+        syncRules();
         await loadQuizTags(quizSelect.value);
-        syncRaceUi();
       } catch (err) {
         quizSelect.innerHTML = `<option value="">Laden fehlgeschlagen</option>`;
         lobby.setStatus(`Quiz-Liste fehlgeschlagen: ${err}`, "is-error");
@@ -183,29 +181,16 @@
     }
 
     function bind() {
-      quizSelect.addEventListener("change", () => {
-        loadQuizTags(quizSelect.value);
+      power.addEventListener("change", () => { preferPower = power.checked; });
+      auto.addEventListener("change", () => { preferAuto = auto.checked; });
+      $("edit-power").addEventListener("click", () => {
+        expanded = !expanded;
+        syncRules();
       });
-      $("async-race-enabled")?.addEventListener("change", () => {
-        if ($("async-race-enabled")?.checked) {
-          if ($("exam-enabled")) $("exam-enabled").checked = false;
-          if ($("aa-enabled")) $("aa-enabled").checked = false;
-        }
-        syncRaceUi();
-      });
-      $("exam-enabled")?.addEventListener("change", () => {
-        if ($("exam-enabled")?.checked && $("async-race-enabled")) {
-          $("async-race-enabled").checked = false;
-        }
-        syncExamUi();
-        syncRaceUi();
-      });
-      $("aa-enabled")?.addEventListener("change", () => {
-        if ($("aa-enabled")?.checked && $("async-race-enabled")) {
-          $("async-race-enabled").checked = false;
-        }
-        syncRaceUi();
-      });
+      quizSelect.addEventListener("change", () => loadQuizTags(quizSelect.value));
+      document.querySelector(".room-builder").addEventListener("change", syncRules);
+      $("powerup-setup").addEventListener("input", syncRules);
+      syncRules();
     }
 
     return {
@@ -216,7 +201,7 @@
       readRoomConfig,
       selectedQuizTitle,
       lock,
-      updateStartButtonLabel,
+      startButtonLabel,
     };
   }
 

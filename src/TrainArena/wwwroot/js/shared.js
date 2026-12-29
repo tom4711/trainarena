@@ -68,6 +68,17 @@
     };
   }
 
+  /** A nickname keeps the same colour from the lobby to the final score. */
+  function avatar(nickname) {
+    const badge = document.createElement("span");
+    badge.className = "avatar";
+    badge.setAttribute("aria-hidden", "true");
+    const chars = Array.from(nickname || "?");
+    badge.dataset.slot = String(chars.reduce((n, c) => (n * 31 + c.codePointAt(0)) % 6, 0));
+    badge.textContent = chars[0].toLocaleUpperCase("de");
+    return badge;
+  }
+
   /**
    * Leaderboard rows. With `animate`, rows start at the order and scores before this question,
    * then move to their new place while the score counts up.
@@ -83,7 +94,9 @@
         `<span class="nick"></span>` +
         `<span class="gain"></span>` +
         `<span class="score"></span>`;
-      li.querySelector(".nick").textContent = e.nickname;
+      const name = document.createElement("span");
+      name.textContent = e.nickname;
+      li.querySelector(".nick").append(avatar(e.nickname), name);
       li.querySelector(".score").textContent = String(e.score);
       if (e.roundPoints > 0) li.querySelector(".gain").textContent = `+${e.roundPoints}`;
       li.classList.toggle("is-me", isSameNickname(e.nickname, me));
@@ -138,6 +151,7 @@
       place.innerHTML =
         `<span class="podium-name"></span><span class="podium-score"></span>` +
         `<span class="podium-step"><span class="visually-hidden">Platz </span>${i + 1}</span>`;
+      place.prepend(avatar(e.nickname));
       place.querySelector(".podium-name").textContent = e.nickname;
       place.querySelector(".podium-score").textContent = `${e.score} Punkte`;
       box.appendChild(place);
@@ -229,28 +243,26 @@
   }
 
   /** IHK grading table at the end of an exam; hides the box without results. */
-  function renderIhkResults(box, results) {
+  function renderIhkResults(box, results, me = "") {
     if (!box) return;
-    if (!results || !results.length) {
-      box.classList.add("hidden");
-      box.innerHTML = "";
-      return;
-    }
-    box.classList.remove("hidden");
-    box.innerHTML =
-      "<h3>IHK-Ergebnis</h3><ol>" +
-      results
-        .map(
-          (r) =>
-            `<li><strong></strong> — ${r.points}/100 · Note ${r.grade} · ${
-              r.passed ? "bestanden" : "nicht bestanden"
-            }</li>`,
-        )
-        .join("") +
-      "</ol>";
-    [...box.querySelectorAll("li strong")].forEach((el, i) => {
-      el.textContent = results[i].nickname;
+    box.replaceChildren();
+    box.classList.toggle("hidden", !results?.length);
+    if (!results?.length) return;
+    const heading = document.createElement("h3");
+    heading.textContent = "IHK-Ergebnis";
+    const list = document.createElement("ol");
+    results.forEach((r) => {
+      const row = document.createElement("li");
+      row.classList.toggle("is-me", isSameNickname(r.nickname, me));
+      row.innerHTML = '<strong></strong><span class="grade"></span><span class="outcome"></span>';
+      row.querySelector("strong").textContent = r.nickname;
+      row.querySelector(".grade").textContent = `${r.points}/100 · Note ${r.grade}`;
+      const outcome = row.querySelector(".outcome");
+      outcome.classList.toggle("passed", r.passed);
+      outcome.textContent = r.passed ? "Bestanden" : "Nicht bestanden";
+      list.append(row);
     });
+    box.append(heading, list);
   }
 
   /** "Automatisch in Ns" countdown until the next question. */
@@ -382,7 +394,37 @@
     if (kind === "text") return "Code-Output · Antwort eintippen";
     if (kind === "poll") return "Umfrage · keine richtige Antwort, keine Punkte";
     if (kind === "wordcloud") return "Wortwolke · ein Wort oder Begriff, keine Punkte";
+    if (kind === "estimate") return "Schätzen · eine Zahl eintippen";
     return "";
+  }
+
+  /** Estimate numbers in German classrooms: comma as decimal mark. */
+  function formatEstimate(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return "";
+    return n.toLocaleString("de-DE", { maximumFractionDigits: 10 });
+  }
+
+  /** Reads a typed estimate; comma or point is the decimal mark. */
+  function parseEstimate(raw) {
+    const text = String(raw ?? "").trim().replace(/\s+/g, "").replace(",", ".");
+    if (!text || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) return null;
+    const n = Number(text);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function estimateRevealText(msg) {
+    const unit = msg?.unit ? ` ${msg.unit}` : "";
+    const target = formatEstimate(msg?.target);
+    const band = formatEstimate(msg?.tolerance);
+    let text = `Zielwert: ${target}${unit}`;
+    if (band) text += ` (± ${band}${unit})`;
+    const closest = msg?.closest || [];
+    if (closest.length) {
+      const names = closest.map((c) => `${c.nickname} (${formatEstimate(c.value)}${unit})`).join(", ");
+      text += ` · Am nächsten: ${names}`;
+    }
+    return text;
   }
 
   /** Polls and word clouds have no right answer and give no points. */
@@ -418,7 +460,7 @@
   }
 
   /** Typed answers as a ranked list (code output: right ones marked). */
-  function renderTypedAnswers(container, textAnswers) {
+  function renderTypedAnswers(container, textAnswers, estimateUnit = null) {
     container.innerHTML = "";
     container.className = "typed-answers";
     const items = textAnswers || [];
@@ -430,19 +472,25 @@
     items.slice(0, 8).forEach((a) => {
       const li = document.createElement("li");
       li.className = a.correct ? "is-correct" : "is-wrong";
-      const code = document.createElement("code");
-      code.textContent = a.text;
-      li.append(a.correct ? "✓ " : "✗ ", code, ` × ${a.count}`);
+      const isEstimate = estimateUnit !== null;
+      const value = document.createElement(isEstimate ? "strong" : "code");
+      const number = isEstimate ? parseEstimate(a.text) : null;
+      value.textContent = number === null ? a.text : [formatEstimate(number), estimateUnit].filter(Boolean).join(" ");
+      li.append(a.correct ? "✓ " : "✗ ", value, ` × ${a.count}`);
       list.appendChild(li);
     });
     container.append(title, list);
   }
 
   window.TrainArenaShared = {
+    avatar,
     correctIndexesOf,
     kindLabel,
     isUnscoredKind,
     isTypedKind,
+    formatEstimate,
+    parseEstimate,
+    estimateRevealText,
     renderWordCloud,
     renderTypedAnswers,
     escapeHtml,

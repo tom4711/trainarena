@@ -22,6 +22,11 @@ test("the question form shows the fields of the chosen type", async ({ page }) =
   await expect(form.locator(".js-ignore-case")).toBeVisible();
   await expect(form.locator(".js-correct-select")).toBeHidden();
 
+  await type.selectOption("Estimate");
+  await expect(options).toBeHidden();
+  await expect(form.locator(".js-estimate-fields")).toBeVisible();
+  await expect(form.locator('input[name="estimateTarget"]')).toBeVisible();
+
   await type.selectOption("MultiSelect");
   await form.locator('textarea[name="text"]').fill("Welche sind Werttypen?");
   await form.locator('input[name="option0"]').fill("int");
@@ -63,4 +68,17 @@ test("deleting a quiz asks first", async ({ page }) => {
   page.once("dialog", (dialog) => dialog.accept());
   await row.locator('button:has-text("Löschen")').click();
   await expect(row).toHaveCount(0);
+});
+
+test("Quizsammlung: Suchen und Runde vorbereiten", async ({ page }) => {
+  await page.goto("/Editor");
+  const search = page.locator("#quiz-search");
+  await search.fill("gibt-es-nicht-458645");
+  await expect(page.locator("#no-quizzes")).toBeVisible();
+  await search.fill("AUSBILDUNG");
+  await expect(page.locator("#no-quizzes")).toBeHidden();
+  const row = page.locator(".quiz-row", { hasText: "Ausbildung Basics" });
+  await row.locator(".prepare-quiz").click();
+  await expect(page.locator("#summary-title")).toHaveText("Ausbildung Basics");
+  await expect(page.locator("#btn-create")).toBeEnabled();
 });

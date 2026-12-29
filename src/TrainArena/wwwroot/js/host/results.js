@@ -17,117 +17,115 @@
     const raceList = $("async-scoreboard-list");
     const countdown = shared.createAutoAdvanceCountdown($("board-auto-advance"));
 
-    function ihkBox() {
-      let box = $("ihk-results");
-      if (!box) {
-        box = document.createElement("div");
-        box.id = "ihk-results";
-        box.className = "ihk-results";
-        finishedEl.insertAdjacentElement("afterend", box);
-      }
-      return box;
-    }
-
     function clearReview() {
       reviewEl.classList.add("hidden");
-      reviewList.innerHTML = "";
+      reviewList.replaceChildren();
     }
 
     function renderReview(items) {
-      reviewList.innerHTML = "";
-      if (!items || !items.length) {
-        reviewEl.classList.add("hidden");
-        return;
-      }
+      clearReview();
+      if (!items?.length) return;
+      reviewEl.classList.remove("hidden");
       items.forEach((r) => {
-        if (r.kind === "poll" || r.kind === "wordcloud") {
-          reviewList.appendChild(renderUnscoredReview(r));
-          return;
-        }
-        const pct =
-          r.answeredCount > 0 ? Math.round((100 * r.correctCount) / r.answeredCount) + " %" : "—";
-        const block = document.createElement("article");
+        const unscored = shared.isUnscoredKind(r.kind);
+        const block = document.createElement("details");
         block.className = "review-item";
-        const correctSet = shared.correctIndexesOf(r);
-        const opts =
-          r.kind === "order"
-            ? // Ordering: the solution in order; count = how often the item sat at its place.
-              correctSet
-                .map((i, place) => {
-                  const count = (r.counts && r.counts[i]) || 0;
-                  return `<li class="is-correct"><span class="opt-index">${place + 1}</span> ${shared.escapeHtml((r.options || [])[i] ?? "")} <span class="muted">× ${count} an richtiger Stelle</span></li>`;
-                })
-                .join("")
-            : (r.options || [])
-                .map((opt, i) => {
-                  const count = (r.counts && r.counts[i]) || 0;
-                  const correct = correctSet.includes(i) ? "is-correct" : "";
-                  return `<li class="${correct}"><span class="opt-index">${i + 1}</span> ${shared.escapeHtml(opt)} <span class="muted">× ${count}</span></li>`;
-                })
-                .join("");
-        const tags = (r.tags || [])
-          .map((t) => `<span class="tag-chip">${shared.escapeHtml(t)}</span>`)
-          .join("");
-        const expl = r.explanation
-          ? `<div class="explanation"><strong>Erklärung:</strong> <span class="explanation-body"></span></div>`
-          : "";
-        const ihkPts = r.ihkPoints ? `<span class="muted"> · ${r.ihkPoints} IHK-Pkte</span>` : "";
+        block.open = items.length === 1;
         block.innerHTML = `
-      <h4><span class="review-num">${r.index + 1}.</span> <span class="review-qtext"></span></h4>
-      <p class="muted">${pct} richtig · ${r.answeredCount} von ${r.playerCount} geantwortet${r.kind === "multi" ? " · Mehrfachauswahl" : r.kind === "order" ? " · Sortieren" : r.kind === "text" ? " · Code-Output" : ""}${ihkPts}</p>
-      <div class="tag-row">${tags}</div>
-      <ol class="options review-options">${opts}</ol>
-      ${expl}`;
+          <summary>
+            <span class="review-num"></span>
+            <span class="review-question">
+              <span class="review-qtext"></span>
+              <span class="review-meta muted"></span>
+            </span>
+            <span class="review-rate"></span>
+          </summary>
+          <div class="review-body"></div>`;
+        block.querySelector(".review-num").textContent = String(r.index + 1);
         shared.renderRichText(block.querySelector(".review-qtext"), r.text);
-        if (r.kind === "text" && r.textAnswers?.length) {
+        const label = {
+          multi: "Mehrfachauswahl", order: "Sortieren", text: "Code-Output",
+          poll: "Umfrage", wordcloud: "Wortwolke", estimate: "Schätzen",
+        }[r.kind];
+        const meta = [label, `${r.answeredCount} von ${r.playerCount} geantwortet`];
+        if (unscored) meta.push("ohne Punkte");
+        if (r.ihkPoints) meta.push(`${r.ihkPoints} IHK-Punkte`);
+        block.querySelector(".review-meta").textContent = meta.filter(Boolean).join(" · ");
+
+        const count = unscored ? r.answeredCount : r.correctCount;
+        const total = unscored ? r.playerCount : r.answeredCount;
+        const rate = block.querySelector(".review-rate");
+        if (total > 0) {
+          const pct = Math.round(100 * count / total);
+          rate.textContent = `${pct} % ${unscored ? "Beteiligung" : "richtig"}`;
+          rate.style.setProperty("--rate", `${pct}%`);
+          rate.classList.toggle("unscored", unscored);
+        } else {
+          rate.textContent = "Keine Antworten";
+        }
+
+        const body = block.querySelector(".review-body");
+        if (r.kind === "estimate") {
+          const reveal = document.createElement("p");
+          reveal.className = "estimate-review";
+          reveal.textContent = shared.estimateRevealText(r);
+          body.append(reveal);
+        } else if (r.kind === "wordcloud") {
+          const cloud = document.createElement("div");
+          shared.renderWordCloud(cloud, r.textAnswers);
+          body.append(cloud);
+        } else {
+          body.append(reviewOptions(r));
+        }
+        if (["text", "estimate"].includes(r.kind) && r.textAnswers?.length) {
           const typed = document.createElement("div");
-          shared.renderTypedAnswers(typed, r.textAnswers);
-          block.querySelector(".review-options").insertAdjacentElement("afterend", typed);
+          shared.renderTypedAnswers(typed, r.textAnswers, r.kind === "estimate" ? r.unit || "" : null);
+          body.append(typed);
         }
         if (r.explanation) {
-          shared.renderRichText(block.querySelector(".explanation-body"), r.explanation);
+          const explanation = document.createElement("div");
+          explanation.className = "explanation";
+          shared.renderExplanation(explanation, r.explanation);
+          body.append(explanation);
         }
-        reviewList.appendChild(block);
+        if (r.tags?.length) {
+          const tags = document.createElement("div");
+          tags.className = "tag-row";
+          r.tags.forEach((tag) => {
+            const chip = document.createElement("span");
+            chip.className = "tag-chip";
+            chip.textContent = tag;
+            tags.append(chip);
+          });
+          body.append(tags);
+        }
+        reviewList.append(block);
       });
-      reviewEl.classList.remove("hidden");
     }
 
-    /** Poll / word cloud review: distribution or cloud, no "richtig". */
-    function renderUnscoredReview(r) {
-      const block = document.createElement("article");
-      block.className = "review-item";
-      const label = r.kind === "poll" ? "Umfrage" : "Wortwolke";
-      block.innerHTML = `
-      <h4><span class="review-num">${r.index + 1}.</span> <span class="review-qtext"></span></h4>
-      <p class="muted">${label} · ${r.answeredCount} von ${r.playerCount} geantwortet · ohne Punkte</p>
-      <div class="review-body"></div>`;
-      shared.renderRichText(block.querySelector(".review-qtext"), r.text);
-      const body = block.querySelector(".review-body");
-      if (r.kind === "poll") {
-        const total = (r.counts || []).reduce((n, c) => n + c, 0);
-        const list = document.createElement("ol");
-        list.className = "options review-options";
-        (r.options || []).forEach((opt, i) => {
-          const count = (r.counts && r.counts[i]) || 0;
-          const li = document.createElement("li");
+    function reviewOptions(r) {
+      const list = document.createElement("ol");
+      list.className = "options review-options";
+      const correct = shared.correctIndexesOf(r);
+      const ordered = r.kind === "order";
+      const indexes = ordered ? correct : (r.options || []).map((_, i) => i);
+      const total = (r.counts || []).reduce((n, value) => n + value, 0);
+      indexes.forEach((i, place) => {
+        const count = r.counts?.[i] || 0;
+        const li = document.createElement("li");
+        if (r.kind === "poll") {
           li.className = "is-poll";
-          li.style.setProperty("--poll-pct", `${total > 0 ? Math.round((100 * count) / total) : 0}%`);
-          li.innerHTML = `<span class="opt-index">${i + 1}</span> <span class="opt-text"></span> <span class="muted">× ${count}</span>`;
-          li.querySelector(".opt-text").textContent = opt;
-          list.appendChild(li);
-        });
-        body.appendChild(list);
-      } else {
-        shared.renderWordCloud(body, r.textAnswers);
-      }
-      if (r.explanation) {
-        const expl = document.createElement("div");
-        expl.className = "explanation";
-        expl.innerHTML = "<strong>Erklärung:</strong> <span class=\"explanation-body\"></span>";
-        shared.renderRichText(expl.querySelector(".explanation-body"), r.explanation);
-        block.appendChild(expl);
-      }
-      return block;
+          li.style.setProperty("--poll-pct", `${total ? (100 * count) / total : 0}%`);
+        } else if (correct.includes(i)) {
+          li.className = "is-correct";
+        }
+        li.innerHTML = '<span class="opt-index"></span><span class="opt-text"></span><span class="muted"></span>';
+        li.querySelector(".opt-index").textContent = String(place + 1);
+        li.querySelector(".opt-text").textContent = r.options?.[i] ?? "";
+        li.querySelector(".muted").textContent = `× ${count}${ordered ? " an richtiger Stelle" : ""}`;
+        list.append(li);
+      });
+      return list;
     }
 
     /** A new question starts: hide everything from the previous round. */
@@ -139,8 +137,7 @@
       boardHint.classList.add("hidden");
       btnNext.classList.add("hidden");
       finishedEl.classList.add("hidden");
-      finishedEl.textContent = "Runde beendet. Danke!";
-      shared.renderIhkResults(ihkBox(), null);
+      shared.renderIhkResults($("ihk-results"), null);
       clearReview();
     }
 
@@ -167,7 +164,7 @@
       countdown.clear();
       finishedEl.classList.add("hidden");
       clearReview();
-      shared.renderIhkResults(ihkBox(), null);
+      shared.renderIhkResults($("ihk-results"), null);
       raceList.innerHTML = "";
       (msg.entries || []).forEach((e, i) => {
         const li = document.createElement("li");
@@ -187,14 +184,22 @@
       boardHint.classList.add("hidden");
       btnNext.classList.add("hidden");
       finishedEl.classList.remove("hidden");
-      if (msg.examMode) {
-        finishedEl.textContent = "Prüfung beendet — IHK-Bewertung unten.";
+      $("result-mode").textContent = msg.examMode ? "Prüfung beendet" : wasRace ? "Rennen beendet" : "Finale";
+      $("result-title").textContent = $("room-quiz").textContent || "Auswertung";
+      const stats = [`${msg.entries.length} Spieler`];
+      const scored = (msg.review || []).filter((r) => !shared.isUnscoredKind(r.kind));
+      const answers = scored.reduce((sum, r) => sum + r.answeredCount, 0);
+      if (answers) {
+        const correct = scored.reduce((sum, r) => sum + r.correctCount, 0);
+        stats.push(`${Math.round(100 * correct / answers)} % richtig (${correct}/${answers})`);
       }
-      shared.renderIhkResults(ihkBox(), msg.examMode ? msg.ihkResults : null);
+      $("result-stats").textContent = stats.join(" · ");
+      shared.renderIhkResults($("ihk-results"), msg.examMode ? msg.ihkResults : null);
       // An exam ends with grades, not with winners.
-      const hasPodium = !msg.examMode && shared.renderPodium(podium, msg.entries);
-      livePanel.classList.toggle("is-finale", hasPodium);
+      if (!msg.examMode) shared.renderPodium(podium, msg.entries);
+      livePanel.classList.add("is-finale");
       renderReview(msg.review);
+      window.scrollTo(0, 0);
     }
 
     function onAutoAdvanceScheduled(msg) {

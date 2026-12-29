@@ -15,8 +15,9 @@
     const joinError = $("join-error");
 
     const params = new URLSearchParams(location.search);
-    if (params.get("code")) codeInput.value = params.get("code").toUpperCase();
-    let roomCode = sessionStorage.getItem(STORAGE_CODE) || codeInput.value.trim().toUpperCase();
+    const linkedRoom = params.get("code")?.trim().toUpperCase();
+    const previousRoom = sessionStorage.getItem(STORAGE_CODE);
+    let roomCode = linkedRoom || previousRoom || "";
     state.nickname = sessionStorage.getItem(STORAGE_NICK) || "";
     if (roomCode) codeInput.value = roomCode;
     if (state.nickname) nickInput.value = state.nickname;
@@ -35,12 +36,14 @@
     }
 
     async function joinOrRejoin(code, nick, preferRejoin) {
-      if (code !== roomCode || nick !== state.nickname) sessionStorage.removeItem(STORAGE_TOKEN);
+      if (code !== sessionStorage.getItem(STORAGE_CODE) || nick !== state.nickname) sessionStorage.removeItem(STORAGE_TOKEN);
       roomCode = code;
       state.nickname = nick;
       sessionStorage.setItem(STORAGE_CODE, code);
       sessionStorage.setItem(STORAGE_NICK, nick);
       $("me").textContent = nick;
+      $("wait-avatar").replaceChildren(window.TrainArenaShared.avatar(nick));
+      $("wait-code").textContent = code;
       if (preferRejoin) {
         await hub.rejoinRoom(code, nick, storedToken());
       } else {
@@ -85,7 +88,7 @@
 
     /** After connecting: rejoin the room of the last session, if any. */
     async function resume() {
-      if (!roomCode || !state.nickname) return;
+      if (!roomCode || roomCode !== previousRoom || !state.nickname) return;
       try {
         await joinOrRejoin(roomCode, state.nickname, true);
       } catch {
@@ -122,6 +125,11 @@
     }
 
     function bind() {
+      $("another-room").addEventListener("click", () => {
+        sessionStorage.removeItem(STORAGE_CODE);
+        sessionStorage.removeItem(STORAGE_TOKEN);
+        location.assign("/player/");
+      });
       btnJoin.addEventListener("click", () => {
         tryJoin();
       });

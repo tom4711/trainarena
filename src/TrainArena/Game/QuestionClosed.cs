@@ -16,7 +16,11 @@ public sealed record QuestionClosed(
     QuestionKind Kind = QuestionKind.Single,
     IReadOnlyList<string>? AcceptedAnswers = null,
     IReadOnlyList<int>? Counts = null,
-    IReadOnlyList<TextAnswerCount>? TextAnswers = null);
+    IReadOnlyList<TextAnswerCount>? TextAnswers = null,
+    double? EstimateTarget = null,
+    double? EstimateTolerance = null,
+    string? EstimateUnit = null,
+    IReadOnlyList<ClosestGuess>? Closest = null);
 
 /// <summary>How many players typed one (normalized) answer; <see cref="Correct"/> only for code output.</summary>
 public sealed record TextAnswerCount(string Text, int Count, bool Correct);

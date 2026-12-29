@@ -20,6 +20,15 @@ public sealed class Question
     /// <summary>Typed answers only: accept the answer regardless of upper/lower case.</summary>
     public bool IgnoreCase { get; set; }
 
+    /// <summary>Estimate only: the right numeric value.</summary>
+    public double? EstimateTarget { get; set; }
+
+    /// <summary>Estimate only: allowed absolute distance from <see cref="EstimateTarget"/>.</summary>
+    public double? EstimateTolerance { get; set; }
+
+    /// <summary>Estimate only: optional unit shown next to the input, e.g. "Hosts".</summary>
+    public string? EstimateUnit { get; set; }
+
     public int TimeLimitSeconds { get; set; } = 20;
     public int SortOrder { get; set; }
 

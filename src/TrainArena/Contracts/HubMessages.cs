@@ -26,7 +26,8 @@ public sealed record QuestionStartedMessage(
     DateTimeOffset StartedAtUtc,
     DateTimeOffset EndsAtUtc,
     string? ImageUrl,
-    string Kind = QuestionKinds.Single);
+    string Kind = QuestionKinds.Single,
+    string? Unit = null);
 
 /// <summary>The host paused question <paramref name="Index"/>; <paramref name="RemainingMs"/> are left on the clock.</summary>
 public sealed record QuestionPausedMessage(int Index, int RemainingMs);
@@ -46,7 +47,13 @@ public sealed record QuestionEndedMessage(
     string Kind = QuestionKinds.Single,
     IReadOnlyList<string>? AcceptedAnswers = null,
     int[]? Counts = null,
-    IReadOnlyList<TextAnswerDto>? TextAnswers = null);
+    IReadOnlyList<TextAnswerDto>? TextAnswers = null,
+    double? Target = null,
+    double? Tolerance = null,
+    string? Unit = null,
+    IReadOnlyList<ClosestGuessDto>? Closest = null);
+
+public sealed record ClosestGuessDto(string Nickname, double Value);
 
 public sealed record TextAnswerDto(string Text, int Count, bool Correct);
 
@@ -76,7 +83,11 @@ public sealed record QuestionReviewDto(
     int IhkPoints = 0,
     string Kind = QuestionKinds.Single,
     int[]? CorrectIndexes = null,
-    IReadOnlyList<TextAnswerDto>? TextAnswers = null);
+    IReadOnlyList<TextAnswerDto>? TextAnswers = null,
+    double? Target = null,
+    double? Tolerance = null,
+    string? Unit = null,
+    IReadOnlyList<ClosestGuessDto>? Closest = null);
 
 public sealed record IhkResultDto(string Nickname, int Points, int Grade, bool Passed);
 
@@ -172,4 +183,5 @@ public static class QuestionKinds
     public const string Text = "text";
     public const string Poll = "poll";
     public const string WordCloud = "wordcloud";
+    public const string Estimate = "estimate";
 }

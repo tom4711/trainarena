@@ -151,7 +151,10 @@ Trennzeichen darf Komma, Semikolon oder Tabulator sein, der Zeichensatz UTF-8 od
 | Feld | Pflicht | Beschreibung |
 |------|---------|--------------|
 | `text` | ja | Fragetext (mehrzeilig ok). Code als Markdown-Fence im Text, z. B. ` ```csharp ` … ` ``` ` |
-| `displayKind` | nein | `mc` (Standard), `trueFalse` (auch `true_false`, `tf`, `wahrfalsch`, `wahr_falsch`), `multi` (Mehrfachauswahl; auch `multiselect`, `mehrfachauswahl`), `order` (Sortieren; auch `ordering`, `sortieren`, `reihenfolge`), `text` (Code-Output/Freitext; auch `code`, `freitext`), `poll` (Umfrage; auch `umfrage`) oder `wordcloud` (Wortwolke; auch `wortwolke`) |
+| `displayKind` | nein | `mc` (Standard), `trueFalse` (auch `true_false`, `tf`, `wahrfalsch`, `wahr_falsch`), `multi` (Mehrfachauswahl; auch `multiselect`, `mehrfachauswahl`), `order` (Sortieren; auch `ordering`, `sortieren`, `reihenfolge`), `text` (Code-Output/Freitext; auch `code`, `freitext`), `estimate` (Schätzen; auch `schaetzen`, `schätzen`), `poll` (Umfrage; auch `umfrage`) oder `wordcloud` (Wortwolke; auch `wortwolke`) |
+| `target` | bei `estimate` | Zielwert der Schätzfrage |
+| `tolerance` | bei `estimate` | erlaubte Abweichung vom Zielwert (`0` = genau treffen) |
+| `unit` | nein | nur `estimate`: optionale Einheit, z. B. `Hosts` |
 | `options` | bei `mc` | 2–6 Strings, **ohne Lücken** in der Liste. Bei `trueFalse` entfallen — es werden automatisch `Wahr` / `Falsch` gesetzt |
 | `correctIndex` | bei `mc` und `trueFalse` | **0-basierter** Index der richtigen Option |
 | `ignoreCase` | nein | nur `text`: `true` = Groß-/Kleinschreibung egal (Standard: exakt) |
@@ -166,13 +169,15 @@ Bei `text` sind die 1–6 `options` die **akzeptierten Antworten**; die Spieler 
 
 Bei `order` stehen 3–6 `options` **in der richtigen Reihenfolge**; jeder Raum zeigt sie gemischt, die Spieler tippen sie der Reihe nach an. Gewertet wird nur die komplett richtige Reihenfolge, 50/50 gibt es dafür nicht.
 
+Bei `estimate` tippen die Spieler eine Zahl. Richtig ist `|Antwort − target| ≤ tolerance`. Die Auflösung zeigt den Zielwert und wer am nächsten lag. Freitext bleibt eine exakte Zeichenkette; Schätzen ist ein eigener Typ. 50/50 gibt es dafür nicht. Im Prüfungsmodus zählt die Frage wie die anderen Typen richtig oder falsch.
+
 Ungültige Fragen werden übersprungen; gültige werden trotzdem importiert (Hinweis mit Anzahl und Grund der übersprungenen Einträge). Erlaubt sind höchstens **1000** Zeichen im Fragetext, **400** je Antwort und **400** für alle Tags zusammen.
 
 Host und Player rendern Code-Fences mit Syntax-Highlighting (Prism, lokal unter `wwwroot/lib/prism/`).
 
-**Editor (zusätzlich zum Import):** Fragetyp **Multiple Choice** (2–6 Optionen, genau eine richtig), **Wahr/Falsch**, **Mehrfachauswahl** (2–6 Optionen, mehrere richtig; gewertet wird nur die exakt richtige Auswahl, wie bei der IHK) **Sortieren** (3–6 Begriffe in richtiger Reihenfolge eintragen), **Code-Output / Freitext**, **Umfrage** oder **Wortwolke**; optionale **Erklärung**, **Themen-Tags** und **IHK-Punkte**. **50/50** skaliert mit der Antwortanzahl: bei ≥4 Optionen zwei falsche ausblenden, bei 3 eine; bei 2 Optionen deaktiviert. Bei Mehrfachauswahl bleibt immer mindestens eine falsche Option sichtbar.
+**Editor (zusätzlich zum Import):** Fragetyp **Multiple Choice** (2–6 Optionen, genau eine richtig), **Wahr/Falsch**, **Mehrfachauswahl** (2–6 Optionen, mehrere richtig; gewertet wird nur die exakt richtige Auswahl, wie bei der IHK) **Sortieren** (3–6 Begriffe in richtiger Reihenfolge eintragen), **Code-Output / Freitext**, **Schätzen** (Zielwert, Toleranz, optional Einheit), **Umfrage** oder **Wortwolke**; optionale **Erklärung**, **Themen-Tags** und **IHK-Punkte**. **50/50** skaliert mit der Antwortanzahl: bei ≥4 Optionen zwei falsche ausblenden, bei 3 eine; bei 2 Optionen deaktiviert. Bei Mehrfachauswahl bleibt immer mindestens eine falsche Option sichtbar.
 
-**CSV:** optionale Spalte `Typ` (`mc`, `multi`, …). Bei `multi` enthält die Richtig-Spalte alle richtigen Optionen, z. B. `A;C`; bei `order` bleibt sie leer und die Optionen stehen in richtiger Reihenfolge. Ohne `Typ`-Spalte zählt wie bisher nur die erste Angabe.
+**CSV:** optionale Spalte `Typ` (`mc`, `multi`, …). Bei `multi` enthält die Richtig-Spalte alle richtigen Optionen, z. B. `A;C`; bei `order` bleibt sie leer und die Optionen stehen in richtiger Reihenfolge. Bei `estimate` stehen Zielwert und Toleranz in `OptionA`/`OptionB` oder in den Spalten `Zielwert`/`Toleranz`; `OptionC` bzw. `Einheit` ist optional. Ohne `Typ`-Spalte zählt wie bisher nur die erste Angabe.
 
 ## Download (self-contained)
 

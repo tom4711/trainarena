@@ -44,6 +44,7 @@ public static class GameErrorMessages
         GameError.QuestionAlreadyAdvanced => "Frage bereits weitergeschaltet",
         GameError.InvalidPhase => "Ungültige Phase",
         GameError.InvalidCorrectIndex => "Ungültiger Index der richtigen Antwort",
+        GameError.InvalidEstimateQuestion => "Schätzfrage braucht einen gültigen Zielwert und eine Toleranz von 0 oder mehr.",
         GameError.OptionsRange => "Frage muss 2–6 Optionen haben",
         GameError.CannotStartQuestion => "Frage kann in der aktuellen Phase nicht gestartet werden",
         GameError.NoQuestionAvailable => "Keine Frage verfügbar",

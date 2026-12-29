@@ -113,6 +113,10 @@ test("normale Runde: Neuladen, Rangliste und CSV-Export", async ({ newPage }) =>
   await expect(ada.locator("#done")).toBeVisible();
   await expect(bob.locator("#my-place")).toHaveText("Dein Platz: 2 von 2");
   await expect(host.locator("#review-list > *")).toHaveCount(QUESTION_COUNT);
+  const firstReview = host.locator("#review-list details").first();
+  await expect(firstReview.locator(".review-rate")).toHaveText("50 % richtig");
+  await firstReview.locator("summary").click();
+  await expect(firstReview.locator(".review-options")).toBeVisible();
 
   const downloading = host.waitForEvent("download");
   await host.click("#btn-export-results");
@@ -204,3 +208,57 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1280, height: 72
     await expect(host.locator("#finished")).toBeVisible();
   });
 }
+
+test("Schätzen: Vorschau, mobile Eingabe, Auflösung und Review", async ({ newPage }) => {
+  const host = await newPage("Host");
+  const player = await newPage("Mia");
+  const title = `Zahlenrunde ${Date.now()}`;
+  await host.goto("/Editor");
+  await host.fill('input[name="title"]', title);
+  await host.click('button:has-text("Anlegen")');
+  const form = host.locator("#add-question-form");
+  await form.locator('[name="displayKind"]').selectOption("Estimate");
+  await form.locator('[name="text"]').fill("Wie lang ist ein Marathon?");
+  await form.locator('[name="estimateTarget"]').fill("42,195");
+  await form.locator('[name="estimateTolerance"]').fill("0,5");
+  await form.locator('[name="estimateUnit"]').fill("km");
+  const preview = form.locator(".question-preview-panel");
+  await expect(preview).toContainText("km");
+  await expect(preview).not.toContainText(/42[.,]195|0[.,]5/);
+  await form.locator('button[type="submit"]').click();
+  await expect(host.locator(".q-estimate-card")).toContainText("42,195");
+
+  const code = await createRoom(host, async (page) => {
+    await page.selectOption("#quiz-select", { label: `${title} (1 Frage)` });
+    await page.check("#aa-enabled");
+    await page.check("#async-race-enabled");
+    await expect(page.locator("#aa-enabled")).toBeDisabled();
+    await page.check("#exam-enabled");
+    await expect(page.locator("#aa-enabled")).toBeChecked();
+    await expect(page.locator("#pu-enabled")).toBeDisabled();
+    await page.check('input[name="mode"][value="live"]');
+    await expect(page.locator("#pu-enabled")).toBeChecked();
+    await page.uncheck("#aa-enabled");
+  });
+  await player.setViewportSize({ width: 390, height: 844 });
+  await join(player, code, "Mia");
+  await host.click("#btn-start");
+  await expect(player.locator('[data-powerup="fifty_fifty"]')).toBeHidden();
+  await player.fill(".estimate-input input", "42,4");
+  await expect(player.locator(".estimate-input span")).toHaveText("km");
+  await expect(host.locator("#live")).not.toContainText(/42[.,]195/);
+  await player.click(".typed-answer button");
+  await expect(player.locator("#verdict")).toContainText("Richtig!");
+  await expect(host.locator("#reveal")).toContainText("42,195 km (± 0,5 km)");
+  await expect(host.locator("#reveal-extra")).toContainText("42,4 km");
+  await host.click("#btn-next");
+  await expect(host.locator("#review-list")).toContainText("100 % richtig");
+  await expect(host.locator("#review-list")).toContainText("42,4 km");
+  await expect(host.locator(".estimate-review")).toBeVisible();
+  await expect(player.locator("#my-place")).toContainText("1 von 1");
+  await player.click("#another-room");
+  await expect(player.locator("#code")).toHaveValue("");
+  await expect(player.locator("#nickname")).toHaveValue("Mia");
+  await host.click("#new-round");
+  await expect(host.locator("#btn-create")).toBeEnabled();
+});

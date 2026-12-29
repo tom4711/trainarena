@@ -1,9 +1,9 @@
 (() => {
   const PLAYER_POWERUPS = [
     { id: "fifty_fifty", label: "50/50" },
-    { id: "double", label: "Double" },
+    { id: "double", label: "Doppelt" },
     { id: "extra_time", label: "Extra-Zeit" },
-    { id: "shield", label: "Shield" },
+    { id: "shield", label: "Schild" },
     { id: "disrupt", label: "Störimpuls" },
   ];
 
@@ -46,9 +46,10 @@
         const keepActive = active.has(id);
         const fiftyBlocked = id === "fifty_fifty" && !fiftyFiftyAllowed();
         btn.classList.toggle("is-active", keepActive);
+        btn.hidden = fiftyBlocked || (!keepActive && n <= 0);
         btn.disabled = keepActive || lock || n <= 0 || fiftyBlocked;
       });
-      const anyStock = PLAYER_POWERUPS.some((p) => countFor(p.id) > 0);
+      const anyStock = powerupsEl.querySelector("button:not([hidden])");
       powerupsEl.classList.toggle("hidden", !state.questionOpen || (!anyStock && active.size === 0));
     }
 

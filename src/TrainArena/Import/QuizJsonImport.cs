@@ -81,7 +81,10 @@ public static class QuizJsonImport
                 QuestionTags.NormalizeStorage(raw.Tags),
                 raw.Points,
                 raw.CorrectIndexes,
-                raw.IgnoreCase ?? false);
+                raw.IgnoreCase ?? false,
+                FormatNumber(raw.Target),
+                FormatNumber(raw.Tolerance),
+                raw.Unit);
             if (!QuestionDraft.TryCreate(input, out var draft, out var error))
             {
                 errors.Add($"{label}: {error} — übersprungen.");
@@ -178,7 +181,15 @@ public static class QuizJsonImport
         public List<string>? Tags { get; set; }
         public int? Points { get; set; }
         public bool? IgnoreCase { get; set; }
+        public double? Target { get; set; }
+        public double? Tolerance { get; set; }
+        public string? Unit { get; set; }
     }
+
+    private static string? FormatNumber(double? value) =>
+        value is { } n && double.IsFinite(n)
+            ? n.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : null;
 
     /// <summary>Packs also carry <c>fileName</c> and <c>contentType</c>; the format is read from the image itself.</summary>
     private sealed class QuizJsonImage

@@ -67,13 +67,12 @@
 
   hub.on(HubEvents.RoomCreated, (msg) => {
     rejoining = false;
-    lobby.rememberQuiz(setup.selectedQuizTitle());
+    lobby.rememberQuiz(setup.selectedQuizTitle(), setup.startButtonLabel());
     lastFinished = null;
     lastHostResults = null;
     updateExportButton();
     results.clearReview();
     enterRoom(msg.code, msg.hostToken);
-    setup.updateStartButtonLabel();
     lobby.setStatus("0 Spieler verbunden — warte auf Beitritte…");
     // User just clicked „Raum erstellen“ — unlock + start BGM (autoplay policy).
     audio.startBgm();
@@ -182,6 +181,13 @@
   hub.on(HubEvents.PowerUpError, (msg) => question.onPowerUpError(msg));
 
   setup.btnCreate.addEventListener("click", () => {
+    for (const input of document.querySelectorAll("#powerup-setup input")) {
+      if ($("pu-enabled").checked && !input.checkValidity()) {
+        if ($("powerup-setup").hidden) $("edit-power").click();
+        input.reportValidity();
+        return;
+      }
+    }
     const config = setup.readRoomConfig();
     if (!config.quizId) {
       lobby.setStatus("Bitte zuerst ein Quiz wählen.", "is-error");
@@ -222,6 +228,11 @@
     }
   });
 
+  $("new-round").addEventListener("click", () => {
+    lobby.forgetRoom();
+    location.reload();
+  });
+
   const btnShutdown = $("btn-shutdown");
   if (btnShutdown) {
     btnShutdown.addEventListener("click", async () => {
@@ -242,7 +253,8 @@
   Promise.all([hub.start(), setup.loadQuizzes()])
     .then(async () => {
       if (!roomCode) {
-        lobby.setStatus("Noch kein Raum.");
+        if (setup.quizSelect.disabled) return;
+        lobby.setStatus("Verbunden", "is-ok");
         return;
       }
       try {
@@ -254,7 +266,7 @@
       } catch {
         lobby.forgetRoom();
         roomCode = "";
-        lobby.setStatus("Noch kein Raum.");
+        lobby.setStatus("Verbunden", "is-ok");
       }
     })
     .catch((err) => {

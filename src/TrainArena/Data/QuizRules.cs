@@ -21,6 +21,7 @@ public static class QuizRules
     public const int MaxTypedAnswerLength = Game.PlayerAnswer.MaxTextLength;
     public const int MaxTagsLength = 400;
     public const int MaxExplanationLength = 2000;
+    public const int MaxEstimateUnitLength = 40;
 
     /// <summary>
     /// The one rule for a question's time limit (editor, CSV/JSON import, runtime): missing or
@@ -86,7 +87,10 @@ public static class QuizRules
         IReadOnlyList<string> options,
         int correctIndex,
         QuestionDisplayKind kind = QuestionDisplayKind.Mc,
-        IReadOnlyList<int>? correctIndexes = null)
+        IReadOnlyList<int>? correctIndexes = null,
+        double? estimateTarget = null,
+        double? estimateTolerance = null,
+        string? estimateUnit = null)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -101,6 +105,11 @@ public static class QuizRules
         ArgumentNullException.ThrowIfNull(options);
 
         var type = QuestionTypes.For(kind);
+        if (type.Solution == SolutionKind.Number)
+        {
+            return ValidateEstimate(estimateTarget, estimateTolerance, estimateUnit);
+        }
+
         if (!type.HasOptions)
         {
             return null; // free words, nothing to configure
@@ -141,6 +150,52 @@ public static class QuizRules
         };
 
         bool IsOption(int index) => index >= 0 && index < options.Count;
+    }
+
+    /// <summary>Reads a number from the editor, CSV or JSON; comma and point both count as the decimal mark.</summary>
+    public static bool TryParseNumber(string? raw, out double value)
+    {
+        value = 0;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return false;
+        }
+
+        var normalized = raw.Trim().Replace(" ", "", StringComparison.Ordinal).Replace(',', '.');
+        return double.TryParse(
+                normalized,
+                System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out value)
+            && double.IsFinite(value);
+    }
+
+    /// <summary>Trimmed unit, or null when empty. Longer than <see cref="MaxEstimateUnitLength"/> is rejected later.</summary>
+    public static string? NormalizeEstimateUnit(string? unit)
+    {
+        if (string.IsNullOrWhiteSpace(unit))
+        {
+            return null;
+        }
+
+        return unit.Trim();
+    }
+
+    private static string? ValidateEstimate(double? target, double? tolerance, string? unit)
+    {
+        if (target is not { } t || !double.IsFinite(t))
+        {
+            return "Schätzen braucht einen gültigen Zielwert.";
+        }
+
+        if (tolerance is not { } band || !double.IsFinite(band) || band < 0)
+        {
+            return "Schätzen braucht eine Toleranz von 0 oder mehr.";
+        }
+
+        return LengthOf(unit) > MaxEstimateUnitLength
+            ? $"Die Einheit darf höchstens {MaxEstimateUnitLength} Zeichen haben."
+            : null;
     }
 
     public static string FixedOptionsMessage(QuestionTypeDefinition type)

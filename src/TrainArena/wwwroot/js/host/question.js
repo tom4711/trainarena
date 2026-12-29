@@ -90,14 +90,18 @@
       optionsEl.classList.remove("is-revealed");
       revealExtra.classList.add("hidden");
       revealExtra.innerHTML = "";
-      if (shared.isTypedKind(questionKind)) {
+      if (shared.isTypedKind(questionKind) || questionKind === "estimate") {
         // Accepted answers are secret until the reveal; the beamer only says what to do.
         const li = document.createElement("li");
         li.className = "typed-placeholder muted";
         li.textContent =
           questionKind === "wordcloud"
             ? "Die Teilnehmer tippen ein Wort auf dem Handy — die Wortwolke erscheint bei der Auflösung."
-            : "Die Teilnehmer tippen ihre Antwort auf dem Handy ein.";
+            : questionKind === "estimate"
+              ? (msg.unit
+                ? `Die Teilnehmer schätzen eine Zahl in ${msg.unit}.`
+                : "Die Teilnehmer schätzen eine Zahl auf dem Handy.")
+              : "Die Teilnehmer tippen ihre Antwort auf dem Handy ein.";
         optionsEl.appendChild(li);
       }
       (msg.options || []).forEach((opt, i) => {
@@ -143,7 +147,7 @@
         revealOrder(correct, msg);
         return;
       }
-      if (questionKind === "text" || questionKind === "wordcloud" || questionKind === "poll") {
+      if (questionKind === "text" || questionKind === "wordcloud" || questionKind === "poll" || questionKind === "estimate") {
         revealNewKinds(msg);
         return;
       }
@@ -164,11 +168,17 @@
 
     /** Code output, word cloud and poll: no tile is "correct" in the usual sense. */
     function revealNewKinds(msg) {
+      optionsEl.querySelector(".typed-placeholder")?.remove();
       if (questionKind === "text") {
         const accepted = msg.acceptedAnswers || [];
         revealEl.textContent = (accepted.length > 1 ? "Richtige Antworten: " : "Richtige Antwort: ") + accepted.join(" · ");
         revealEl.classList.remove("hidden");
         shared.renderTypedAnswers(revealExtra, msg.textAnswers);
+        revealExtra.classList.toggle("hidden", !(msg.textAnswers || []).length);
+      } else if (questionKind === "estimate") {
+        revealEl.textContent = shared.estimateRevealText(msg);
+        revealEl.classList.remove("hidden");
+        shared.renderTypedAnswers(revealExtra, msg.textAnswers, msg.unit || "");
         revealExtra.classList.toggle("hidden", !(msg.textAnswers || []).length);
       } else if (questionKind === "wordcloud") {
         optionsEl.innerHTML = "";

@@ -16,6 +16,7 @@ public sealed record QuestionKindTraits(
     private static readonly QuestionKindTraits Text = new(1, MaxOptionCount, IsTyped: true); // accepted answers
     private static readonly QuestionKindTraits Poll = new(2, MaxOptionCount, IsScored: false);
     private static readonly QuestionKindTraits WordCloud = new(0, 0, IsScored: false, IsTyped: true);
+    private static readonly QuestionKindTraits Estimate = new(0, 0);
 
     public static QuestionKindTraits For(QuestionKind kind) => kind switch
     {
@@ -25,6 +26,7 @@ public sealed record QuestionKindTraits(
         QuestionKind.Text => Text,
         QuestionKind.Poll => Poll,
         QuestionKind.WordCloud => WordCloud,
+        QuestionKind.Estimate => Estimate,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Fragetyp ohne Regeln."),
     };
 }

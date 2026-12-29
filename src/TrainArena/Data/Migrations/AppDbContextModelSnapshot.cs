@@ -15,12 +15,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219181829_AddTypedAndPollQuestions";
+    public override string LastMigrationId => "20261228161006_AddEstimateQuestions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
-        modelBuilder.HasAnnotation("ProductVersion", "11.0.0");
+        modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
 
         modelBuilder.Entity("TrainArena.Data.Entities.Question", b =>
             {
@@ -36,6 +36,16 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("DisplayKind")
                     .HasColumnType("INTEGER");
+
+                b.Property<double?>("EstimateTarget")
+                    .HasColumnType("REAL");
+
+                b.Property<double?>("EstimateTolerance")
+                    .HasColumnType("REAL");
+
+                b.Property<string>("EstimateUnit")
+                    .HasMaxLength(40)
+                    .HasColumnType("TEXT");
 
                 b.Property<string>("Explanation")
                     .HasMaxLength(2000)

@@ -27,6 +27,15 @@ public sealed class QuizQuestion
     /// <summary>Typed answers (<see cref="QuestionKind.Text"/>): compare without case.</summary>
     public bool IgnoreCase { get; init; }
 
+    /// <summary>Estimate: the right value. Secret until the reveal.</summary>
+    public double EstimateTarget { get; init; }
+
+    /// <summary>Estimate: allowed absolute distance from <see cref="EstimateTarget"/>.</summary>
+    public double EstimateTolerance { get; init; }
+
+    /// <summary>Estimate: optional unit shown while answering.</summary>
+    public string? EstimateUnit { get; init; }
+
     /// <summary>False for polls and word clouds: no right answer, no points, no streak.</summary>
     public bool IsScored => Traits.IsScored;
 
@@ -57,6 +66,9 @@ public enum QuestionKind
 
     /// <summary>Type a word; no right answer, no points; the reveal shows a word cloud.</summary>
     WordCloud,
+
+    /// <summary>Type a number; right when it stays within <see cref="QuizQuestion.EstimateTolerance"/> of the target.</summary>
+    Estimate,
 }
 
 public enum GamePhase

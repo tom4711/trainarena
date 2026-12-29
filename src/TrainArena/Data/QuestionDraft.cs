@@ -14,7 +14,10 @@ public sealed record QuestionInput(
     string? Tags = null,
     int? Points = null,
     IReadOnlyList<int>? CorrectIndexes = null,
-    bool IgnoreCase = false);
+    bool IgnoreCase = false,
+    string? EstimateTarget = null,
+    string? EstimateTolerance = null,
+    string? EstimateUnit = null);
 
 /// <summary>
 /// A checked and normalized question that is not stored yet. The editor and both importers create it
@@ -38,6 +41,9 @@ public sealed record QuestionDraft
     public required IReadOnlyList<string> Tags { get; init; }
     public required int Points { get; init; }
     public required bool IgnoreCase { get; init; }
+    public required double? EstimateTarget { get; init; }
+    public required double? EstimateTolerance { get; init; }
+    public required string? EstimateUnit { get; init; }
 
     /// <summary>Checks and normalizes <paramref name="input"/>; false sets a user-facing <paramref name="error"/>.</summary>
     public static bool TryCreate(
@@ -60,8 +66,36 @@ public sealed record QuestionDraft
             _ => 0,
         };
         var tags = QuestionTags.NormalizeStorage(input.Tags);
+        double? estimateTarget = null;
+        double? estimateTolerance = null;
+        var estimateUnit = type.Solution == SolutionKind.Number ? QuizRules.NormalizeEstimateUnit(input.EstimateUnit) : null;
+        if (type.Solution == SolutionKind.Number)
+        {
+            if (!string.IsNullOrWhiteSpace(input.EstimateTarget) && !QuizRules.TryParseNumber(input.EstimateTarget, out _))
+            {
+                error = "Schätzen braucht einen gültigen Zielwert.";
+                return false;
+            }
 
-        error = QuizRules.ValidateQuestion(input.Text ?? "", options, correctIndex, type.Kind, correctIndexes)
+            if (!string.IsNullOrWhiteSpace(input.EstimateTolerance) && !QuizRules.TryParseNumber(input.EstimateTolerance, out _))
+            {
+                error = "Schätzen braucht eine Toleranz von 0 oder mehr.";
+                return false;
+            }
+
+            if (QuizRules.TryParseNumber(input.EstimateTarget, out var target))
+            {
+                estimateTarget = target;
+            }
+
+            if (QuizRules.TryParseNumber(input.EstimateTolerance, out var tolerance))
+            {
+                estimateTolerance = tolerance;
+            }
+        }
+
+        error = QuizRules.ValidateQuestion(
+                input.Text ?? "", options, correctIndex, type.Kind, correctIndexes, estimateTarget, estimateTolerance, estimateUnit)
             ?? QuizRules.ValidateTags(tags);
         if (error is not null)
         {
@@ -80,6 +114,9 @@ public sealed record QuestionDraft
             Tags = QuestionTags.Parse(tags),
             Points = QuizRules.NormalizePoints(input.Points),
             IgnoreCase = type.HasIgnoreCase && input.IgnoreCase,
+            EstimateTarget = estimateTarget,
+            EstimateTolerance = estimateTolerance,
+            EstimateUnit = estimateUnit,
         };
         return true;
     }
@@ -97,6 +134,9 @@ public sealed record QuestionDraft
         question.Tags = Tags.Count == 0 ? null : QuestionTags.NormalizeStorage(Tags);
         question.Points = Points;
         question.IgnoreCase = IgnoreCase;
+        question.EstimateTarget = EstimateTarget;
+        question.EstimateTolerance = EstimateTolerance;
+        question.EstimateUnit = EstimateUnit;
         QuizRules.ApplyOptions(question, Options);
     }
 }

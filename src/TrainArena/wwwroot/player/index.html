@@ -16,30 +16,34 @@
     <div class="brand-row">
       <img class="brand-mark" src="/assets/brand/logo-icon.png?v=20261008" width="64" height="64" alt="TrainArena" />
       <h1>TrainArena</h1>
+      <button id="btn-audio-mute" type="button" class="secondary audio-mute" aria-pressed="false">Ton an</button>
       <button type="button" class="theme-toggle" data-theme-toggle aria-label="Design wechseln" aria-pressed="false">
           <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
           <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"></path></svg>
       </button>
     </div>
-    <p class="tagline">Spieler</p>
 
     <section id="join" class="panel">
-      <label>Raum-Code
-        <input id="code" maxlength="6" autocomplete="off" placeholder="ABC123" inputmode="text" enterkeyhint="next" />
-      </label>
-      <label>Nickname
-        <input id="nickname" maxlength="24" autocomplete="nickname" placeholder="Dein Name" enterkeyhint="go" />
-      </label>
-      <button id="btn-join" type="button">Beitreten</button>
-      <p class="hint">Tipp: Gleicher Nickname nach Verbindungsabbruch = Wiedereinstieg.</p>
-      <button id="btn-audio-mute" type="button" class="secondary audio-mute" aria-pressed="false">SFX an</button>
-      <p id="join-error" class="error" role="alert" aria-live="assertive"></p>
+      <div class="arena-art"><span></span><img src="/assets/brand/logo-icon-arena.png" alt="" /></div>
+      <div class="join-fields">
+        <h2>Mitspielen</h2>
+        <label>Raumcode
+          <input id="code" maxlength="6" autocomplete="off" placeholder="ABC123" inputmode="text" enterkeyhint="next" autocapitalize="characters" spellcheck="false" />
+        </label>
+        <label>Nickname
+          <input id="nickname" maxlength="24" autocomplete="nickname" placeholder="Dein Name" enterkeyhint="go" />
+        </label>
+        <button id="btn-join" type="button">Beitreten</button>
+        <p id="join-error" class="error" role="alert" aria-live="assertive"></p>
+        <p class="hint">Verbindung verloren? Mit demselben Namen kommst du wieder ins Spiel.</p>
+      </div>
     </section>
 
     <section id="wait" class="panel hidden">
-      <div class="wait-dot" aria-hidden="true"></div>
-      <p>Verbunden als <strong id="me"></strong>.</p>
-      <p class="hint" style="margin-top:0.45rem">Warte auf die nächste Frage…</p>
+      <div id="wait-avatar" aria-hidden="true"></div>
+      <h2 id="me"></h2>
+      <p class="wait-info">Raum <strong id="wait-code"></strong> · <span id="wait-count"></span></p>
+      <p class="hint">Warte auf die nächste Frage…</p>
     </section>
 
     <section id="question" class="panel hidden">
@@ -52,24 +56,25 @@
       </div>
       <div id="q-text" class="q-text" role="heading" aria-level="2"></div>
       <img id="q-image" class="q-image hidden" alt="" />
-      <div id="powerups" class="powerups hidden" aria-label="Power-Ups"></div>
       <p id="verdict" class="verdict hidden" role="status"></p>
       <p id="q-hint" class="q-hint hidden"></p>
       <div id="answers" class="answers"></div>
       <button type="button" id="btn-submit-choices" class="submit-choices hidden" disabled>Abgeben</button>
+      <div id="powerups" class="powerups hidden" aria-label="Power-Ups"></div>
       <p id="answer-status" class="muted" aria-live="polite"></p>
       <div id="question-explanation" class="explanation hidden" aria-live="polite"></div>
     </section>
 
     <section id="board" class="panel hidden board">
       <div id="podium" class="podium hidden" role="list" aria-label="Siegerpodest"></div>
+      <p id="my-place" class="my-place hidden"></p>
       <h2>Rangliste</h2>
       <ol id="board-list"></ol>
       <p id="wait-host" class="muted hidden">Warte auf den Host (nächste Frage)…</p>
       <p id="board-auto-advance" class="timer hidden" aria-live="polite"></p>
-      <p id="my-place" class="my-place hidden"></p>
       <p id="done" class="hidden">Runde beendet — danke!</p>
       <div id="ihk-results" class="ihk-results hidden" aria-live="polite"></div>
+      <button id="another-room" type="button" class="hidden">Anderem Raum beitreten</button>
     </section>
 
     <div id="target-picker" class="target-picker hidden" role="dialog" aria-modal="true" aria-labelledby="target-picker-title">

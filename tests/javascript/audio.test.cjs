@@ -56,7 +56,7 @@ for (const [role, defaultVolume] of [["host", 0.22], ["player", 0.55]]) {
   }
 }
 
-async function loadPlayer() {
+async function loadPlayer({ search = "", stored = {} } = {}) {
   // Keep the volume nonzero so join/unlock regressions are independent of defaults.
   const env = createEnvironment({ "trainarena.player.audio.volume": "0.55" });
   const events = new Map();
@@ -75,12 +75,13 @@ async function loadPlayer() {
       setAttribute() {},
       removeAttribute() {},
       appendChild() {},
+      replaceChildren(...children) { this.children = children; },
       scrollIntoView() {},
       addEventListener: (event, handler) => events.set(`${id}:${event}`, handler),
     });
     return elements.get(id);
   }
-  const session = new Map();
+  const session = new Map(Object.entries(stored));
   const connection = {
     on: (event, handler) => messages.set(event, handler),
     onreconnected: (handler) => { reconnectedHandler = handler; },
@@ -96,7 +97,7 @@ async function loadPlayer() {
     clearTimeout,
     setInterval,
     clearInterval,
-    location: { search: "" },
+    location: { search },
     URLSearchParams,
     sessionStorage: {
       getItem: (key) => session.get(key) ?? null,
@@ -111,6 +112,7 @@ async function loadPlayer() {
       },
     },
   });
+  env.context.window.scrollTo = () => {};
   env.context.window.matchMedia = () => ({ matches: false });
   for (const file of [
     "js/shared.js",
@@ -125,7 +127,7 @@ async function loadPlayer() {
   }
   // Finish initial connection setup before simulating a user gesture.
   await new Promise(setImmediate);
-  return { ...env, events, messages, calls, reconnected: () => reconnectedHandler() };
+  return { ...env, events, messages, calls, element, reconnected: () => reconnectedHandler() };
 }
 
 for (const gesture of ["click", "Enter"]) {
@@ -168,3 +170,20 @@ for (const [outcome, expected] of [["correct", "/audio/sfx-correct.ogg"], ["wron
     messages.get("GameFinished")({ entries: [], review: [] });
   });
 }
+
+test("player: a new room link takes priority over an old session", async () => {
+  const { calls, events, element } = await loadPlayer({
+    search: "?code=ROOM02",
+    stored: {
+      "trainarena.player.code": "ROOM01",
+      "trainarena.player.nickname": "Mia",
+      "trainarena.player.token": "previous-room",
+    },
+  });
+  assert.equal(calls.length, 0);
+  assert.equal(element("code").value, "ROOM02");
+  await events.get("btn-join:click")();
+  assert.deepEqual(Array.from(calls[0]), ["JoinRoom", "ROOM02", "Mia"]);
+  assert.equal(element("wait-code").textContent, "ROOM02");
+  assert.equal(element("wait-avatar").children[0].textContent, "M");
+});
