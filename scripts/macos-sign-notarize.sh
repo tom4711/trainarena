@@ -17,6 +17,7 @@ BINARY="$PUBLISH_DIR/TrainArena"
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 ENTITLEMENTS="${ENTITLEMENTS_PATH:-$ROOT/docs/macos/TrainArena.entitlements}"
 PLIST_TEMPLATE="$ROOT/docs/macos/Info.plist.template"
+APP_ICON="$ROOT/docs/macos/TrainArena.icns"
 APP_VERSION="${APP_VERSION:-0.0.0}"
 APP_BUNDLE="$PUBLISH_DIR/TrainArena.app"
 
@@ -34,6 +35,10 @@ if [[ ! -f "$BINARY" ]]; then
 fi
 if [[ ! -f "$ENTITLEMENTS" || ! -f "$PLIST_TEMPLATE" ]]; then
   echo "Missing entitlements or Info.plist template under docs/macos/" >&2
+  exit 1
+fi
+if [[ ! -f "$APP_ICON" ]]; then
+  echo "Missing app icon: $APP_ICON" >&2
   exit 1
 fi
 
@@ -80,6 +85,9 @@ for item in "$PUBLISH_DIR"/*; do
   mv "$item" "$RES_DIR/"
 done
 shopt -u dotglob nullglob
+
+# Finder uses Contents/Resources/TrainArena.icns via CFBundleIconFile.
+cp "$APP_ICON" "$RES_DIR/TrainArena.icns"
 
 sed "s/__VERSION__/${APP_VERSION//\//\\/}/g" "$PLIST_TEMPLATE" \
   > "$STAGING/TrainArena.app/Contents/Info.plist"

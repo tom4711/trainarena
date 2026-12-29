@@ -1,10 +1,11 @@
 TrainArena auf macOS starten
 ============================
 
-1. ZIP entpacken
-2. TrainArena.app per Doppelklick starten
+1. trainarena-osx-universal.dmg öffnen
+2. TrainArena.app auf den Ordner „Programme“ (Applications) ziehen
+3. Image auswerfen, dann TrainArena.app aus Programme starten
    (signiert + notarized + stapled — kein Gatekeeper-„Papierkorb“-Dialog)
-3. Der Browser öffnet sich automatisch mit der Host-Seite
+4. Der Browser öffnet sich automatisch mit der Host-Seite
    (manuell: http://127.0.0.1:5175/ — oder der Port aus der macOS-Benachrichtigung)
 
 Wichtig: TrainArena ist ein lokaler Webserver, kein Steam-/Game-Server-Dialog.
@@ -18,6 +19,6 @@ Daten/DB/Logs: ~/Library/Application Support/TrainArena/
   startup.log  — Startmeldungen / Fehler
   listen.url   — aktuelle Browser-URL
 
-Universal Binary (Apple Silicon + Intel): trainarena-osx-universal.zip
+Universal Binary (Apple Silicon + Intel): trainarena-osx-universal.dmg
 
 Details: docs/MACOS_SIGNING.md
