@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using TrainArena.Application;
 using TrainArena.Contracts;
@@ -54,6 +55,19 @@ public class EstimateGameTests
     {
         Assert.False(AnswerGrading.Grade(EstimateQ(), PlayerAnswer.Estimate(59.9)).Value);
         Assert.False(AnswerGrading.Grade(EstimateQ(tolerance: 0), PlayerAnswer.Estimate(62.1)).Value);
+        Assert.False(AnswerGrading.Grade(EstimateQ(target: 1, tolerance: 0.1), PlayerAnswer.Estimate(1.1000001)).Value);
+    }
+
+    [Fact]
+    public void Estimate_decimal_edge_is_correct_including_binary_rounding()
+    {
+        var tenth = EstimateQ(target: 1, tolerance: 0.1);
+        Assert.True(AnswerGrading.Grade(tenth, PlayerAnswer.Estimate(1.1)).Value);
+        Assert.True(AnswerGrading.Grade(tenth, PlayerAnswer.Estimate(0.9)).Value);
+
+        var third = EstimateQ(target: 0.3, tolerance: 0.1);
+        Assert.True(AnswerGrading.Grade(third, PlayerAnswer.Estimate(0.4)).Value);
+        Assert.True(AnswerGrading.Grade(third, PlayerAnswer.Estimate(0.2)).Value);
     }
 
     [Fact]
@@ -113,6 +127,63 @@ public class EstimateGameTests
         var review = Assert.Single(s.Review);
         Assert.Equal(1, review.CorrectCount);
         Assert.Equal("Ada", Assert.Single(review.Closest).Nickname);
+    }
+
+    [Fact]
+    public void Estimate_review_marks_the_decimal_edge_as_correct()
+    {
+        var s = new GameSession("ESTDEC", "host", Guid.NewGuid());
+        s.TryJoin("Ada", "p1");
+        s.SetQuestions([EstimateQ(target: 1, tolerance: 0.1, unit: null)]);
+        Assert.True(s.StartQuestion(s.PeekNextQuestion()!, Start).IsOk);
+        Assert.True(s.SubmitAnswer("p1", PlayerAnswer.Estimate(1.1), Start.AddSeconds(1)).Value > 0);
+        s.CloseQuestion();
+
+        var review = Assert.Single(s.Review);
+        Assert.Equal(1, review.CorrectCount);
+        Assert.True(Assert.Single(review.TextAnswers).Correct);
+    }
+
+    [Fact]
+    public void StartQuestion_rejects_an_invalid_estimate_with_a_dedicated_error()
+    {
+        var s = new GameSession("ESTBAD", "host", Guid.NewGuid());
+        var missing = EstimateQ(target: double.NaN, tolerance: 2);
+        Assert.Equal(GameError.InvalidEstimateQuestion, s.StartQuestion(missing, Start).Error);
+
+        var negative = EstimateQ(target: 62, tolerance: -1);
+        Assert.Equal(GameError.InvalidEstimateQuestion, s.StartQuestion(negative, Start).Error);
+
+        var message = GameErrorMessages.For(GameError.InvalidEstimateQuestion);
+        Assert.DoesNotContain("Index", message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Schätz", message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Mapper_rejects_an_estimate_without_target_or_tolerance()
+    {
+        var missingTarget = new Question
+        {
+            Text = "Hosts?",
+            DisplayKind = QuestionDisplayKind.Estimate,
+            EstimateTolerance = 2,
+        };
+        var missingTolerance = new Question
+        {
+            Text = "Hosts?",
+            DisplayKind = QuestionDisplayKind.Estimate,
+            EstimateTarget = 62,
+        };
+
+        Assert.Throws<InvalidOperationException>(() => QuizQuestionMapper.FromEntity(missingTarget));
+        Assert.Throws<InvalidOperationException>(() => QuizQuestionMapper.FromEntity(missingTolerance));
+        Assert.Equal(0, QuizQuestionMapper.FromEntity(new Question
+        {
+            Text = "Null ist ein gültiger Zielwert.",
+            DisplayKind = QuestionDisplayKind.Estimate,
+            EstimateTarget = 0,
+            EstimateTolerance = 0,
+        }).EstimateTarget);
     }
 
     [Fact]
@@ -292,5 +363,21 @@ public class EstimateHubTests : IClassFixture<TrainArenaWebAppFactory>
         var reveal = await ended;
         Assert.Equal(62, reveal.Target);
         Assert.Equal("Ada", Assert.Single(reveal.Closest!).Nickname);
+    }
+
+    [Fact]
+    public async Task CreateRoom_rejects_an_estimate_question_without_target()
+    {
+        var quizId = await _factory.SeedQuizAsync(new Question
+        {
+            Text = "Kaputt?",
+            DisplayKind = QuestionDisplayKind.Estimate,
+            EstimateTolerance = 2,
+            TimeLimitSeconds = 20,
+        });
+
+        var loaded = await _factory.Services.GetRequiredService<IQuizQuestionSource>().LoadForRoomAsync(quizId, []);
+        Assert.Equal(GameError.InvalidEstimateQuestion, loaded.Error);
+        Assert.False(loaded.IsOk);
     }
 }

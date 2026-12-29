@@ -478,11 +478,9 @@ public sealed class GameSession
 
         if (question.Kind == QuestionKind.Estimate)
         {
-            if (!double.IsFinite(question.EstimateTarget)
-                || !double.IsFinite(question.EstimateTolerance)
-                || question.EstimateTolerance < 0)
+            if (IsInvalidEstimate(question))
             {
-                return GameError.InvalidCorrectIndex;
+                return GameError.InvalidEstimateQuestion;
             }
         }
         else if (question.IsScored && question.CorrectIndexes.Count == 0
@@ -849,6 +847,7 @@ public sealed class GameSession
             if (Phase != GamePhase.Lobby) return GameError.InvalidPhase;
             if (_quizQuestions.Count == 0) return GameError.NoQuestions;
             if (_players.Count == 0) return GameError.NoPlayers;
+            if (_quizQuestions.Any(IsInvalidEstimate)) return GameError.InvalidEstimateQuestion;
 
             _race.Start(_players.Select(p => p.Nickname), _quizQuestions, nowUtc, _random);
 
@@ -1243,4 +1242,10 @@ public sealed class GameSession
             Points = q.Points,
         };
     }
+
+    private static bool IsInvalidEstimate(QuizQuestion question) =>
+        question.Kind == QuestionKind.Estimate
+        && (!double.IsFinite(question.EstimateTarget)
+            || !double.IsFinite(question.EstimateTolerance)
+            || question.EstimateTolerance < 0);
 }

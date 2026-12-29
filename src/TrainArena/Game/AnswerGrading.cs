@@ -20,7 +20,7 @@ public static class AnswerGrading
                 return GameError.InvalidOption;
             }
 
-            return Math.Abs(guess - question.EstimateTarget) <= question.EstimateTolerance;
+            return WithinEstimateBand(guess, question.EstimateTarget, question.EstimateTolerance);
         }
 
         if (question.IsTyped)
@@ -100,6 +100,42 @@ public static class AnswerGrading
 
         return -1;
     }
+
+    /// <summary>
+    /// Inclusive band |guess − target| ≤ tolerance. Classroom decimals are compared after
+    /// rounding to 10 places so binary dust cannot reject an answer that sits on the edge
+    /// (1 ± 0.1 includes 1.1).
+    /// </summary>
+    public static bool WithinEstimateBand(double guess, double target, double tolerance)
+    {
+        if (!double.IsFinite(guess) || !double.IsFinite(target) || !double.IsFinite(tolerance) || tolerance < 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            var roundedGuess = RoundEstimate(guess);
+            var roundedTarget = RoundEstimate(target);
+            var roundedTolerance = RoundEstimate(tolerance);
+            return Math.Abs(roundedGuess - roundedTarget) <= roundedTolerance;
+        }
+        catch (OverflowException)
+        {
+            var distance = Math.Abs(guess - target);
+            if (distance <= tolerance)
+            {
+                return true;
+            }
+
+            var scale = Math.Max(Math.Abs(distance), Math.Abs(tolerance));
+            var ulp = scale == 0 ? double.Epsilon : Math.BitIncrement(scale) - scale;
+            return distance - tolerance <= 8 * ulp;
+        }
+    }
+
+    private static decimal RoundEstimate(double value) =>
+        Math.Round((decimal)value, 10, MidpointRounding.AwayFromZero);
 
     /// <summary>
     /// Who came closest to the target. Empty when nobody submitted a valid estimate.

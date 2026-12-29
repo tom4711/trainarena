@@ -44,16 +44,22 @@ public sealed class EfQuizQuestionSource : IQuizQuestionSource
             return GameError.QuizNotFoundOrEmpty;
         }
 
-        var questions = quiz.Questions
+        var selected = quiz.Questions
             .OrderBy(q => q.SortOrder)
             .Where(q => tags.Count == 0 || QuestionTags.MatchesAny(q.Tags, tags))
-            .Select(QuizQuestionMapper.FromEntity)
             .ToList();
 
-        if (questions.Count == 0)
+        if (selected.Count == 0)
         {
             return GameError.NoQuestionsForTags;
         }
+
+        if (selected.Any(q => !QuizQuestionMapper.HasValidEstimate(q)))
+        {
+            return GameError.InvalidEstimateQuestion;
+        }
+
+        var questions = selected.Select(QuizQuestionMapper.FromEntity).ToList();
 
         return Result.Ok<IReadOnlyList<QuizQuestion>>(questions);
     }

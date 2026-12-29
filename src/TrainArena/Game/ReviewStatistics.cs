@@ -308,7 +308,7 @@ internal sealed class ReviewStatistics
             return false;
         }
 
-        return Math.Abs(value - question.EstimateTarget) <= question.EstimateTolerance;
+        return AnswerGrading.WithinEstimateBand(value, question.EstimateTarget, question.EstimateTolerance);
     }
 
     internal static string FormatEstimate(double value) =>

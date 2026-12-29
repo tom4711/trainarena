@@ -43,6 +43,7 @@ public enum GameError
     QuestionAlreadyAdvanced,
     InvalidPhase,
     InvalidCorrectIndex,
+    InvalidEstimateQuestion,
     OptionsRange,
     CannotStartQuestion,
     NoQuestionAvailable,

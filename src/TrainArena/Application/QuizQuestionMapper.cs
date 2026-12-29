@@ -15,6 +15,11 @@ public static class QuizQuestionMapper
         ArgumentNullException.ThrowIfNull(q);
         var kind = ToKind(q.DisplayKind);
         var correct = QuizRules.CorrectOptions(q);
+        if (kind == QuestionKind.Estimate)
+        {
+            RequireEstimate(q);
+        }
+
         return new QuizQuestion
         {
             Text = q.Text,
@@ -46,4 +51,18 @@ public static class QuizQuestionMapper
         QuestionDisplayKind.Estimate => QuestionKind.Estimate,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Fragetyp ohne Spielregel."),
     };
+
+    /// <summary>True when a stored estimate has a finite target and a finite tolerance of 0 or more.</summary>
+    public static bool HasValidEstimate(Question q) =>
+        q.DisplayKind != QuestionDisplayKind.Estimate
+        || (q.EstimateTarget is { } target && double.IsFinite(target)
+            && q.EstimateTolerance is { } tolerance && double.IsFinite(tolerance) && tolerance >= 0);
+
+    private static void RequireEstimate(Question q)
+    {
+        if (!HasValidEstimate(q))
+        {
+            throw new InvalidOperationException("Schätzfrage ohne gültigen Zielwert oder Toleranz.");
+        }
+    }
 }
