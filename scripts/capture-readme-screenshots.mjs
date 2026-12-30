@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 const root = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(root, "..");
 const outDir = path.join(repoRoot, "docs", "screenshots");
-const baseUrl = (process.env.TRAINARENA_URL || "http://127.0.0.1:5176").replace(/\/$/, "");
+const baseUrl = (process.env.TRAINARENA_URL || "http://127.0.0.1:5175").replace(/\/$/, "");
 
 async function waitForQuizSelect(page) {
   await page.waitForFunction(() => {
@@ -42,8 +42,9 @@ async function fetchFirstQuizId() {
 
 async function captureEditorCodePreview(browser, quizId) {
   const ctx = await browser.newContext({
-    viewport: { width: 1400, height: 900 },
+    viewport: { width: 1400, height: 980 },
     deviceScaleFactor: 2,
+    colorScheme: "light",
     reducedMotion: "no-preference",
   });
   const page = await ctx.newPage();
@@ -51,16 +52,23 @@ async function captureEditorCodePreview(browser, quizId) {
 
   const sample =
     "Welcher Typ hat x?\n\n```csharp\nint x = 5;\nConsole.WriteLine(x);\n```";
-  const textarea = page.locator("#add-question-form .js-question-text-input");
+  const form = page.locator("#add-question-form");
+  const textarea = form.locator(".js-question-text-input");
   await textarea.scrollIntoViewIfNeeded();
   await textarea.fill(sample);
-  await page.waitForSelector("#add-question-form .js-question-preview pre.q-code", {
+  const optionInputs = form.locator(".js-mc-options input[type='text'], .js-mc-options input:not([type])");
+  const optionCount = await optionInputs.count();
+  const answers = ["int", "string", "bool", "double"];
+  for (let i = 0; i < Math.min(optionCount, answers.length); i++) {
+    await optionInputs.nth(i).fill(answers[i]);
+  }
+  await page.waitForSelector("#add-question-form .js-question-preview pre, #add-question-form .js-question-preview .q-code", {
     timeout: 15_000,
   });
+  await textarea.click();
   await page.waitForTimeout(400);
 
-  const panel = page.locator("#add-question-form .question-compose");
-  await panel.screenshot({
+  await form.screenshot({
     path: path.join(outDir, "07-editor-code-preview.png"),
   });
   await ctx.close();
@@ -76,6 +84,7 @@ async function main() {
   const hostContext = await browser.newContext({
     viewport: { width: 1280, height: 900 },
     deviceScaleFactor: 2,
+    colorScheme: "light",
     reducedMotion: "no-preference",
   });
   const hostPage = await hostContext.newPage();
@@ -97,10 +106,11 @@ async function main() {
   if (!roomCode) throw new Error("Room code missing");
 
   const mobileContext = await browser.newContext({
-    viewport: { width: 390, height: 664 },
+    viewport: { width: 390, height: 844 },
     deviceScaleFactor: 3,
     isMobile: true,
     hasTouch: true,
+    colorScheme: "light",
     reducedMotion: "no-preference",
   });
   const playerJoinPage = await mobileContext.newPage();
