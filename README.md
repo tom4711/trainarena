@@ -187,11 +187,11 @@ Ohne .NET-SDK und ohne Docker: unter [Releases](https://github.com/tom4711/train
 |-----------|--------|
 | Windows x64 | `trainarena-win-x64.zip` |
 | Linux x64 | `trainarena-linux-x64.tar.gz` |
-| macOS (Apple Silicon + Intel) | `trainarena-osx-universal.zip` (`TrainArena.app`) |
+| macOS (Apple Silicon + Intel) | `trainarena-osx-universal.dmg` (`TrainArena.app`) |
 
-Entpacken, Binary starten (`TrainArena.exe` bzw. `./TrainArena` / `TrainArena.app`), dann Browser auf `http://<lan-ip>:5175/`. Firewall-Port **5175** freigeben. SQLite liegt standardmäßig neben der App (`trainarena.db`); unter macOS `.app` in `~/Library/Application Support/TrainArena/`. Optional `TRAINARENA_DB` setzen.
+Windows/Linux: Archiv entpacken, Binary starten (`TrainArena.exe` bzw. `./TrainArena`). **macOS:** DMG öffnen, `TrainArena.app` auf **Programme** ziehen, Image auswerfen, App aus Programme starten. Danach Browser auf `http://<lan-ip>:5175/`. Firewall-Port **5175** freigeben. SQLite liegt standardmäßig neben der App (`trainarena.db`); unter macOS `.app` in `~/Library/Application Support/TrainArena/`. Optional `TRAINARENA_DB` setzen. Kurzfassung: [`docs/macos-starten.txt`](docs/macos-starten.txt).
 
-**macOS:** Releases werden in CI als Universal Binary mit Developer ID signiert und notarized (Secrets siehe [`docs/MACOS_SIGNING.md`](docs/MACOS_SIGNING.md)).
+**macOS:** Releases werden in CI als Universal Binary mit Developer ID signiert und notarized; das DMG ist ebenfalls signiert, notarized und gestapelt (Secrets siehe [`docs/MACOS_SIGNING.md`](docs/MACOS_SIGNING.md)).
 
 Release bauen: Git-Tag `v*` pushen (z. B. `git tag v1.0.1 && git push origin v1.0.1`) — Workflow **Release** erzeugt die Archive. Trockenlauf: Actions → **Release** → **Run workflow**.
 
@@ -283,7 +283,7 @@ dotnet ef migrations add <Name> --project src/TrainArena --output-dir Data/Migra
 |----------|---------|--------|
 | **CI** (`.github/workflows/ci.yml`) | PR + Push `main` | `dotnet restore` / `build` / `test` |
 | **CI** Docker-Job | PR + Push `main` | Image mit MinVer-Version bauen, per Compose starten, `/health` prüfen und den Browser-Test (`tests/e2e`) dagegen laufen lassen (kein Registry-Push) |
-| **Release** (`.github/workflows/release.yml`) | Tag `v*` (oder manuell) | self-contained Publish; macOS auf `macos-15` mit Developer-ID-Signatur + Notary (siehe `docs/MACOS_SIGNING.md`) |
+| **Release** (`.github/workflows/release.yml`) | Tag `v*` (oder manuell) | self-contained Publish; macOS auf `macos-15` mit Developer-ID-Signatur + Notary, Download als DMG (siehe `docs/MACOS_SIGNING.md`) |
 
 ### Versionierung
 

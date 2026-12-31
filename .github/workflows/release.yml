@@ -29,7 +29,7 @@ jobs:
             artifact: trainarena-linux-x64.tar.gz
           - rid: osx-universal
             os: macos-15
-            artifact: trainarena-osx-universal.zip
+            artifact: trainarena-osx-universal.dmg
 
     steps:
       - uses: actions/checkout@v7
@@ -111,14 +111,34 @@ jobs:
           chmod +x scripts/macos-sign-notarize.sh
           scripts/macos-sign-notarize.sh "publish/${{ matrix.rid }}"
 
+      - name: Create, sign, and notarize DMG (macOS)
+        if: startsWith(matrix.rid, 'osx-')
+        env:
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${APPLE_CERTIFICATE_BASE64}" || -z "${APPLE_API_KEY_BASE64}" ]]; then
+            echo "::error::macOS signing secrets missing. See docs/MACOS_SIGNING.md"
+            exit 1
+          fi
+          chmod +x scripts/macos-create-dmg.sh
+          mkdir -p dist
+          scripts/macos-create-dmg.sh \
+            "publish/${{ matrix.rid }}/TrainArena.app" \
+            "dist/${{ matrix.artifact }}"
+
       - name: Pack archive
         run: |
           set -euo pipefail
           mkdir -p dist
           if [[ "${{ matrix.rid }}" == osx-* ]]; then
-            cp docs/macos-starten.txt "publish/${{ matrix.rid }}/macos-starten.txt"
-            # Zip preserves .app better than tar for Finder; contains stapled TrainArena.app.
-            (cd "publish/${{ matrix.rid }}" && zip -ry "../../dist/${{ matrix.artifact }}" TrainArena.app macos-starten.txt)
+            # DMG is built, signed, notarized, and stapled in the previous step.
+            test -f "dist/${{ matrix.artifact }}"
           elif [[ "${{ matrix.rid }}" == win-x64 ]]; then
             (cd "publish/${{ matrix.rid }}" && zip -r "../../dist/${{ matrix.artifact }}" .)
           else
